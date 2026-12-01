@@ -2658,62 +2658,6 @@ const askIdeon: ComponentDocEntry = {
   claudePrompt: "Use fvdr-ask-ideon for the branded global AI entry point. @Input() label:string='Ask Ideon'. @Input() disabled:boolean. @Output() clicked. Glass capsule with an animated iridescent mesh gradient; palette comes from --gradient-ideon-* / --ideon-* in tokens.css and can be overridden on the host. Project it into fvdr-header with the [header-actions] attribute. Never use it for non-AI actions or repeated row-level actions.",
 };
 
-const thinkingOrbs: ComponentDocEntry = {
-  id: 'thinking-orbs',
-  name: 'Thinking Orbs',
-  selector: 'fvdr-thinking-orbs',
-  category: 'ai',
-  status: 'beta',
-  description:
-    'Waiting indicator for every AI thinking / streaming state. Default preset "vortex" (designer hand-off): ~200 dots slide up their meridians to the north pole, fading out at the top and re-entering at the bottom, while the ball spins the other way — on a canvas, shrinking and fading with depth, in a white (dark: black) pill with a monospace label. variant="twinkle" keeps the earlier blinking ball.',
-  whenToUse: [
-    'The assistant is streaming and the label changes as it works',
-    'A wait with no measurable progress, where a bar would lie',
-    'Inline in a chat transcript, beside the Stop control',
-  ],
-  whenNotToUse: [
-    'A wait with a known percentage (use Progress)',
-    'A button in flight (use the button loading state)',
-    'Decoration — it reads as "the system is working right now"',
-  ],
-  anatomy: [
-    { index: 1, part: 'Orb canvas',  spec: '46×46 CSS px by default · backing store scaled by devicePixelRatio' },
-    { index: 2, part: 'Dot field',   spec: 'round(150 × dots) points (1.35 → 203) · spread 0.82 · depth 1.1 · depth drives radius and alpha · painted back-to-front' },
-    { index: 3, part: 'Vortex flow', spec: 'phase u = h1(i)+t pole→pole · azimuth h2(i)·τ + 2τt · alpha × sin(πu)^0.4 · ball turns −τt at 0.36 rad tilt · 4.4s ÷ 0.95 speed' },
-    { index: 4, part: 'Pill',        spec: 'padding 8px (20px right with a label) · border-radius: 9999px · --ai-orb-pill (white / black)' },
-    { index: 5, part: 'Label',       spec: '--font-family-mono 14px · line-height 1 · --ai-orb-label at 74% opacity · truncates in a narrow column' },
-  ],
-  states: [
-    { name: 'Running',        description: 'rAF loop drives one 4.4s period at 0.95 speed (≈4.6s) — dots drain to the pole as the ball counter-spins' },
-    { name: 'Stopped',        description: '[running]="false" cancels the frame and leaves the last frame on screen' },
-    { name: 'No pill',        description: '[showPill]="false" — bare orb on the surface behind it' },
-    { name: 'No label',       description: '[showLabel]="false" — square pill, orb only' },
-    { name: 'Theme change',   description: 'Dot colour is re-resolved from the token when the theme class flips' },
-    { name: 'Reduced motion', description: 'One static frame is drawn and the loop never starts' },
-  ],
-  tokens: [
-    { token: '--ai-orb-dot',          value: '#3BAE5B', usage: 'Default dot colour — dark theme #3DFF74 (resolved to a computed value for canvas)' },
-    { token: '--ai-orb-pill',         value: '#FFFFFF', usage: 'Pill fill — dark theme #000000' },
-    { token: '--ai-orb-label',        value: '#25242A', usage: 'Label colour at 74% — dark theme #F4F1EA' },
-    { token: '--font-family-mono',     value: 'IBM Plex Mono…', usage: 'Label font' },
-    { token: '--radius-full',         value: '9999px',  usage: 'Pill radius' },
-    { token: '--space-2',             value: '8px',     usage: 'Pill padding and orb→label gap' },
-    { token: '--space-5',             value: '20px',    usage: 'Pill padding-right when a label is shown' },
-    { token: '--font-size-base',      value: '14px',    usage: 'Label size' },
-  ],
-  usedIn: ['AI Assistant — streaming reasoning block (fvdr-ai-steps)'],
-  relatedComponents: ['progress', 'ask-ideon'],
-  codeSnippet: `<!-- Streaming state in a chat -->
-<fvdr-thinking-orbs [label]="liveLabel" [running]="streaming" [size]="32"></fvdr-thinking-orbs>
-
-<!-- Bare orb, no pill and no label -->
-<fvdr-thinking-orbs [showPill]="false" [showLabel]="false" [size]="46"></fvdr-thinking-orbs>
-
-<!-- Preset size, custom dot colour -->
-<fvdr-thinking-orbs label="Searching the data room…" dotColor="var(--color-info-500)"></fvdr-thinking-orbs>`,
-  claudePrompt: "Use fvdr-thinking-orbs for every indeterminate AI thinking/streaming wait. @Input() label:string='Thinking…'. @Input() showLabel:boolean=true. @Input() showPill:boolean=true. @Input() size:number=46 (orb box in CSS px). @Input() variant:'vortex'|'twinkle'='vortex' — vortex is the designer's default (dots drain up their meridians while the ball counter-spins; n 1.35, spread 0.82, depth 1.1, period 4.4s, speed 0.95, dotScale 0.775 — half the hand-off size). @Input() dots:number — override the preset dot multiplier, round(150*dots). @Input() dotColor:string='var(--ai-orb-dot)' — any CSS colour, resolved through the element so tokens work. @Input() running:boolean=true — false cancels the rAF loop. Pill/label ink: --ai-orb-pill / --ai-orb-label (74%), label in --font-family-mono. Canvas 2D port of the designer's WebGPU thinking-orbs; backing store capped at 2x DPR; one static frame under prefers-reduced-motion. Never use it for determinate progress — use fvdr-progress.",
-};
-
 // ─────────────────────────────────────────────────────────────────────────────
 // REGISTRY EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2833,9 +2777,8 @@ export const DS_REGISTRY: ComponentDocEntry[] = [
   bottomSheet,
   drawer,
   emptyState,
-  // AI Assistant — ask-ideon and thinking-orbs are the section's two original atoms
+  // AI Assistant — ask-ideon is the section's original atom
   askIdeon,
-  thinkingOrbs,
   ...DS_AI_REGISTRY,
 ];
 

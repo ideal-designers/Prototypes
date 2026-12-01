@@ -141,7 +141,7 @@ const aiSteps: ComponentDocEntry = {
     { token: '--space-5',              value: '20px',    usage: 'Step-list indent' },
   ],
   usedIn: ['AI Assistant (full screen)', 'AI Assistant (sidebar)', 'AI Assistant (floating)'],
-  relatedComponents: ['thinking-orbs', 'ai-tool-call', 'ai-bubble'],
+  relatedComponents: ['ai-tool-call', 'ai-bubble'],
   codeSnippet: `<fvdr-ai-steps
   [steps]="message.steps"
   [streaming]="message.streaming"
@@ -344,7 +344,7 @@ const aiOverview: ComponentDocEntry = {
     { token: '--space-4',              value: '16px',    usage: 'Body padding' },
   ],
   usedIn: ['Documents — AI search (docs-ai-search prototype)'],
-  relatedComponents: ['smart-search', 'ai-citation', 'ai-actions', 'ai-suggestions', 'ai-composer', 'thinking-orbs'],
+  relatedComponents: ['smart-search', 'ai-citation', 'ai-actions', 'ai-suggestions', 'ai-composer'],
   codeSnippet: `<!-- V1 — collapsible, above the results table -->
 <fvdr-ai-overview
   [(collapsed)]="overviewCollapsed"
@@ -731,7 +731,7 @@ const aiOrb = ai({
     'Loading a regular page or table (use the spinner icon)',
     'Decoration outside AI surfaces',
   ],
-  relatedComponents: ['thinking-orbs', 'ai-empty-state', 'ai-steps'],
+  relatedComponents: ['ai-empty-state', 'ai-steps'],
   anatomy: [
     { index: 1, part: 'Hero', spec: '120×120 box, 236px render with the glow spilling out · gentle 6s float' },
     { index: 2, part: 'Ball', spec: 'inline · size (default 20px) · render is 1.4× for its halo' },
