@@ -180,6 +180,7 @@ import { AiUsageMeterComponent } from './components/ai/ai-usage-meter/ai-usage-m
 import { AiScopePickerComponent } from './components/ai/ai-scope-picker/ai-scope-picker.component';
 import { AiSourcesPanelComponent } from './components/ai/ai-sources-panel/ai-sources-panel.component';
 import { AiCoverageComponent } from './components/ai/ai-coverage/ai-coverage.component';
+import { AiChatHeaderComponent } from './components/ai/ai-chat-header/ai-chat-header.component';
 
 // ─── Re-exports ───────────────────────────────────────────────────────────────
 
@@ -398,6 +399,7 @@ export type { AiScopePickerMode, AiScopeSelection } from './components/ai/ai-sco
 export { AiSourcesPanelComponent } from './components/ai/ai-sources-panel/ai-sources-panel.component';
 export type { AiSourcesView } from './components/ai/ai-sources-panel/ai-sources-panel.component';
 export { AiCoverageComponent } from './components/ai/ai-coverage/ai-coverage.component';
+export { AiChatHeaderComponent } from './components/ai/ai-chat-header/ai-chat-header.component';
 
 export { AI_SCOPE_ICON } from './components/ai/ai.models';
 export type {
@@ -516,6 +518,7 @@ export const DS_COMPONENTS = [
   AiScopePickerComponent,
   AiSourcesPanelComponent,
   AiCoverageComponent,
+  AiChatHeaderComponent,
 ];
 export { TooltipDirective } from './components/tooltip/tooltip.directive';
 export type { TooltipPosition } from './components/tooltip/tooltip.directive';

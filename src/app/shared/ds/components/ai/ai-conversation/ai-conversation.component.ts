@@ -19,6 +19,7 @@ import { AiErrorComponent } from '../ai-error/ai-error.component';
 import { AiEmptyStateComponent } from '../ai-empty-state/ai-empty-state.component';
 import { AiSourceListComponent } from '../ai-source-list/ai-source-list.component';
 import { AiPermissionNoteComponent } from '../ai-permission-note/ai-permission-note.component';
+import { AiSuggestionsComponent } from '../ai-suggestions/ai-suggestions.component';
 import { AiRating } from '../ai-actions/ai-actions.component';
 import { AiChatMessage, AiDocRef } from '../ai.models';
 
@@ -48,6 +49,7 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
     AiEmptyStateComponent,
     AiSourceListComponent,
     AiPermissionNoteComponent,
+    AiSuggestionsComponent,
   ],
   template: `
     <div class="conv" [class.conv--compact]="compact">
@@ -61,6 +63,10 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
         [compact]="compact"
         [busy]="streaming"
         [disabled]="disabled"
+        [scopeLabel]="scopeLabel"
+        [scopeResettable]="scopeResettable"
+        (scopeClicked)="scopeClicked.emit()"
+        (scopeReset)="scopeReset.emit()"
         (promptSubmitted)="promptSubmitted.emit($event)"
         (contextRequested)="contextRequested.emit()"
         (voiceRequested)="voiceRequested.emit()"
@@ -76,7 +82,7 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
 
               <fvdr-ai-bubble *ngIf="m.role === 'assistant'" role="assistant">
                 <fvdr-ai-steps
-                  *ngIf="m.steps?.length"
+                  *ngIf="m.steps?.length || m.streaming"
                   [steps]="m.steps || []"
                   [streaming]="!!m.streaming"
                   [expanded]="!!m.stepsExpanded"
@@ -107,27 +113,40 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
 
                 <p class="conv__cancelled" *ngIf="m.cancelled && !m.text">Response stopped.</p>
 
-                <fvdr-ai-source-list
-                  *ngIf="m.sources?.length"
-                  [sources]="m.sources || []"
-                  [expanded]="expandedSources.has(m.id)"
-                  (toggled)="toggleSources(m.id)"
-                  (docOpened)="docOpened.emit($event)"
-                ></fvdr-ai-source-list>
-
                 <fvdr-ai-permission-note
                   *ngIf="m.permissionNote || m.hiddenCount"
                   [message]="m.permissionNote || ''"
                   [hiddenCount]="m.hiddenCount"
                 ></fvdr-ai-permission-note>
 
+                <!-- Approved chat: "N sources" pill + copy · like · dislike · regenerate · time -->
                 <fvdr-ai-actions
                   *ngIf="m.done && !m.error"
+                  [sources]="m.sources?.length || 0"
+                  [timestamp]="m.timeLabel || ''"
                   [rating]="m.rating || null"
+                  (sourcesClicked)="toggleSources(m.id); sourcesRequested.emit(m)"
                   (regenerated)="regenerated.emit(m)"
                   (copyRequested)="copyRequested.emit(m)"
                   (rated)="rated.emit({ message: m, rating: $event })"
                 ></fvdr-ai-actions>
+
+                <fvdr-ai-suggestions
+                  *ngIf="m.done && m.followUps?.length"
+                  layout="list"
+                  title="What next?"
+                  [items]="m.followUps || []"
+                  (chosen)="promptSubmitted.emit($event)"
+                ></fvdr-ai-suggestions>
+
+                <fvdr-ai-source-list
+                  *ngIf="m.sources?.length && expandedSources.has(m.id)"
+                  [sources]="m.sources || []"
+                  [expanded]="true"
+                  (toggled)="toggleSources(m.id)"
+                  (docOpened)="docOpened.emit($event)"
+                ></fvdr-ai-source-list>
+
               </fvdr-ai-bubble>
 
             </ng-container>
@@ -147,10 +166,16 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
             [placeholder]="placeholder"
             [busy]="streaming"
             [disabled]="disabled"
+            [scopeLabel]="scopeLabel"
+            [scopeResettable]="scopeResettable"
             (submitted)="promptSubmitted.emit($event)"
+            (stopped)="stopRequested.emit()"
+            (scopeClicked)="scopeClicked.emit()"
+            (scopeReset)="scopeReset.emit()"
             (contextRequested)="contextRequested.emit()"
             (voiceRequested)="voiceRequested.emit()"
           ></fvdr-ai-composer>
+          <p class="conv__disclaimer">{{ disclaimer }}</p>
         </div>
       </ng-template>
     </div>
@@ -161,7 +186,8 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
     .conv { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 
     .conv__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-6) var(--space-6) var(--space-4); }
-    .conv__column { display: flex; flex-direction: column; gap: var(--space-6); max-width: 720px; margin: 0 auto; }
+    /* Approved chat: 760 reading column, 8 between a turn's parts */
+    .conv__column { display: flex; flex-direction: column; gap: var(--space-6); max-width: 760px; margin: 0 auto; }
 
     .conv__cancelled {
       margin: 0;
@@ -175,7 +201,8 @@ import { AiChatMessage, AiDocRef } from '../ai.models';
       padding: var(--space-3) var(--space-6) var(--space-5);
       background: var(--color-stone-0);
     }
-    .conv__dock > fvdr-ai-composer { max-width: 720px; width: 100%; margin: 0 auto; }
+    .conv__dock > fvdr-ai-composer { max-width: 760px; width: 100%; margin: 0 auto; }
+    .conv__disclaimer { margin: 0; text-align: center; font-size: var(--text-caption1-size); line-height: var(--text-caption1-lh); color: var(--color-text-secondary); }
 
     .conv__jump {
       position: absolute; left: 50%; transform: translateX(-50%);
@@ -207,7 +234,11 @@ export class AiConversationComponent implements AfterViewChecked {
   /** Narrow shells stack the starters and drop the reading-column cap. */
   @Input() compact = false;
   @Input() greeting = 'How can I help you today?';
-  @Input() placeholder = 'Ask AI assistant anything ...';
+  @Input() placeholder = 'Ask AI assistant';
+  /** Scope tab above the prompt (approved chat V1.1), e.g. "Entire project". Empty hides it. */
+  @Input() scopeLabel = '';
+  @Input() scopeResettable = false;
+  @Input() disclaimer = 'AI-generated – check for accuracy';
   @Input() suggestions: string[] = [];
   /** Per-turn answer body; falls back to markdown when absent. */
   @Input() answerTemplate?: TemplateRef<{ $implicit: AiChatMessage }>;
@@ -221,6 +252,10 @@ export class AiConversationComponent implements AfterViewChecked {
   @Output() docOpened = new EventEmitter<AiDocRef>();
   @Output() contextRequested = new EventEmitter<void>();
   @Output() voiceRequested = new EventEmitter<void>();
+  /** The "N sources" pill was clicked — open fvdr-ai-sources-panel if the shell has one. */
+  @Output() sourcesRequested = new EventEmitter<AiChatMessage>();
+  @Output() scopeClicked = new EventEmitter<void>();
+  @Output() scopeReset = new EventEmitter<void>();
 
   @ViewChild('scroll') scrollRef?: ElementRef<HTMLElement>;
   @ViewChild('composer') composer?: AiComposerComponent;

@@ -2,7 +2,8 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FileIconComponent, FvdrFileType } from '../../file-icon/file-icon.component';
 
-export type AiCitationVariant = 'inline' | 'pill' | 'chip';
+/** number — the grey [1] marker inside an answer (Figma approved chat, 1769:38978); the label goes to the tooltip. */
+export type AiCitationVariant = 'inline' | 'pill' | 'chip' | 'number';
 
 /**
  * Source reference under (or inside) an AI answer — the audit trail of a VDR answer.
@@ -26,14 +27,17 @@ export type AiCitationVariant = 'inline' | 'pill' | 'chip';
       class="cite"
       [class.cite--pill]="variant === 'pill'"
       [class.cite--chip]="variant === 'chip'"
+      [class.cite--number]="variant === 'number'"
       [attr.title]="title"
       [attr.aria-label]="ariaLabel"
       (click)="opened.emit()"
     >
       <span class="cite__index" *ngIf="index">{{ index }}</span>
+      <ng-container *ngIf="variant !== 'number'">
       <fvdr-file-icon class="cite__icon" *ngIf="showIcon" [type]="fileType"></fvdr-file-icon>
       <span class="cite__name"><ng-container *ngFor="let seg of segments; trackBy: trackSeg"><mark *ngIf="seg.hit; else plain" class="cite__mark">{{ seg.text }}</mark><ng-template #plain>{{ seg.text }}</ng-template></ng-container></span>
       <span class="cite__page" *ngIf="page">· p. {{ page }}</span>
+      </ng-container>
     </button>
   `,
   styles: [`
@@ -83,6 +87,16 @@ export type AiCitationVariant = 'inline' | 'pill' | 'chip';
     .cite--chip:hover { background: var(--color-hover-bg); border-color: var(--color-stone-500); color: var(--color-text-primary); }
     .cite--chip:hover .cite__name { text-decoration: none; }
     .cite--chip .cite__page { color: var(--color-text-primary); }
+
+    /* Number variant — 24px stone box with the source number, sits in the line of text */
+    .cite--number { vertical-align: middle; margin: 0 2px; }
+    .cite--number .cite__index {
+      min-width: var(--space-6); height: var(--space-6); padding: 0 var(--space-2); box-sizing: border-box;
+      background: var(--color-stone-300);
+      font-size: var(--text-caption1-size); line-height: var(--text-caption1-lh); font-weight: var(--text-caption1-weight);
+      color: var(--color-text-primary);
+    }
+    .cite--number:hover .cite__index { background: var(--color-stone-400); }
 
     .cite__mark { background: var(--color-highlight-mark, #FFDA07); color: inherit; padding: 0; }
 

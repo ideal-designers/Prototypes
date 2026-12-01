@@ -1,23 +1,25 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ThinkingOrbsComponent } from '../thinking-orbs/thinking-orbs.component';
+import { FvdrIconComponent } from '../../../icons/icon.component';
 import { AiStep } from './ai-step.model';
 
 /**
  * Streaming reasoning block.
  *   · streaming  → thinking-orbs pill (live step label) + step rows appearing one by one + Stop
- *   · completed  → single "Thought for Ns" row, click to audit every step (VDR traceability)
+ *   · completed  → single "Completed N steps · Ns ›" row, click to audit every step (VDR traceability)
  */
 @Component({
   selector: 'fvdr-ai-steps',
   standalone: true,
-  imports: [CommonModule, ThinkingOrbsComponent],
+  imports: [CommonModule, FvdrIconComponent],
   template: `
     <div class="steps">
       <!-- Live header -->
-      <div class="steps__live" *ngIf="streaming">
-        <fvdr-thinking-orbs class="steps__orbs" [label]="liveLabel" [running]="streaming" [size]="32"></fvdr-thinking-orbs>
-        <button type="button" class="steps__stop" (click)="stopped.emit()">Stop</button>
+      <!-- Figma approved chat (1269:171054): VDR mark + "Thinking…"; Stop lives in the composer -->
+      <div class="steps__live" *ngIf="streaming" role="status">
+        <fvdr-icon class="steps__mark" name="vdr-mark"></fvdr-icon>
+        <span class="steps__live-label">{{ liveLabel }}</span>
+        <button type="button" class="steps__stop" *ngIf="showStop" (click)="stopped.emit()">Stop</button>
       </div>
 
       <!-- Collapsed summary — still expands to the full audit trail -->
@@ -30,10 +32,11 @@ import { AiStep } from './ai-step.model';
         (click)="toggled.emit()"
       >
         <span>{{ summaryLabel }}</span>
+        <fvdr-icon class="steps__chevron" [class.steps__chevron--open]="expanded" name="chevron-right"></fvdr-icon>
       </button>
 
       <!-- Step rows -->
-      <ul class="steps__list" *ngIf="streaming || expanded">
+      <ul class="steps__list" *ngIf="expanded || (streaming && showLiveSteps)">
         <li class="steps__row" *ngFor="let s of steps" [class.steps__row--result]="s.kind === 'result'">
           <span class="steps__row-label">{{ s.label }}</span>
           <ng-container *ngIf="s.detail">
@@ -50,8 +53,12 @@ import { AiStep } from './ai-step.model';
     .steps { display: flex; flex-direction: column; gap: var(--space-2); }
 
     /* In-flight indicator — the orbs pill carries the live step label. */
-    .steps__live { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-    .steps__orbs { min-width: 0; }
+    .steps__live { display: flex; align-items: center; gap: var(--space-2); min-width: 0;
+      font-size: var(--text-body3-size); line-height: var(--text-body3-lh); color: var(--color-text-secondary); }
+    .steps__mark { flex: none; font-size: var(--space-4); color: var(--color-primary-500); animation: ai-mark-pulse 1.4s ease-in-out infinite; }
+    .steps__live-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @keyframes ai-mark-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+    @media (prefers-reduced-motion: reduce) { .steps__mark { animation: none; } }
     .steps__stop {
       margin-left: var(--space-1);
       border: 1px solid var(--color-divider);
@@ -71,10 +78,13 @@ import { AiStep } from './ai-step.model';
       border: none; background: transparent; cursor: pointer;
       padding: 0; margin: 0;
       font-family: var(--font-family);
-      font-size: var(--font-size-base, 14px);
+      font-size: var(--text-body3-size);
+      line-height: var(--text-body3-lh);
       color: var(--color-text-secondary);
     }
-    .steps__summary:hover { color: var(--color-text-primary); text-decoration: underline; }
+    .steps__summary:hover { color: var(--color-text-primary); }
+    .steps__chevron { font-size: var(--space-4); transition: transform .15s; }
+    .steps__chevron--open { transform: rotate(90deg); }
 
     .steps__list {
       list-style: none; margin: 0; padding: 0 0 0 var(--space-5);
@@ -105,18 +115,23 @@ export class AiStepsComponent {
   /** Measured streaming duration of the turn. */
   @Input() thoughtMs = 0;
 
+  /** Show an inline Stop next to "Thinking…". Off by default — the approved design stops from the composer. */
+  @Input() showStop = false;
+  /** List the steps live while streaming. Off by default — the approved design shows only "Thinking…". */
+  @Input() showLiveSteps = false;
+
   @Output() toggled = new EventEmitter<void>();
   @Output() stopped = new EventEmitter<void>();
 
   get liveLabel(): string {
-    return this.steps.at(-1)?.label ?? 'Thinking';
+    return this.showLiveSteps ? (this.steps.at(-1)?.label ?? 'Thinking…') : 'Thinking…';
   }
 
-  /** "Thought for 3s" — never "0s"; a stopped turn keeps reporting the step count. */
+  /** "Completed 4 steps · 34 s" (Figma approved chat) — never "0 s"; a stopped turn reports the step count. */
   get summaryLabel(): string {
-    if (this.cancelled) {
-      return `Stopped after ${this.steps.length} ${this.steps.length === 1 ? 'step' : 'steps'}`;
-    }
-    return `Thought for ${Math.max(1, Math.round(this.thoughtMs / 1000))}s`;
+    const n = this.steps.length;
+    const steps = `${n} ${n === 1 ? 'step' : 'steps'}`;
+    if (this.cancelled) return `Stopped after ${steps}`;
+    return `Completed ${steps} · ${Math.max(1, Math.round(this.thoughtMs / 1000))} s`;
   }
 }

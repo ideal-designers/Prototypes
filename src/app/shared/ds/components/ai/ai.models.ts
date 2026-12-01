@@ -71,6 +71,10 @@ export interface AiChatMessage {
   /** Wall-clock time the reasoning took, for "Thought for Ns". */
   thoughtMs?: number;
   rating?: AiRating;
+  /** Relative time under the answer, e.g. "1 minute ago". */
+  timeLabel?: string;
+  /** "What next?" follow-ups shown under the actions row. */
+  followUps?: string[];
   /** Sources behind the answer. */
   sources?: AiDocRef[];
   /** Set when retrieval was trimmed by the reader's access. */

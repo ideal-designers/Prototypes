@@ -29,14 +29,15 @@ export type AiBubbleRole = 'user' | 'assistant';
     .turn { display: flex; flex-direction: column; gap: var(--space-3); }
     .turn--user { align-items: flex-end; }
 
+    /* Figma AI-Assistant approved chat (1769:38963): stone fill, radius 16, padding 16, Body 2 */
     .bubble {
       max-width: 70%;
       background: var(--color-stone-200);
       color: var(--color-text-primary);
-      border-radius: var(--radius-lg);
-      padding: var(--space-3) var(--space-4);
-      font-size: var(--font-size-md, 15px);
-      line-height: var(--line-height-normal, 22px);
+      border-radius: var(--radius-xl);
+      padding: var(--space-4);
+      font-size: var(--text-body2-size);
+      line-height: var(--text-body2-lh);
     }
     .bubble__text { white-space: pre-wrap; }
 
@@ -46,6 +47,7 @@ export type AiBubbleRole = 'user' | 'assistant';
       background: transparent;
       border-radius: 0;
       padding: 0;
+      display: flex; flex-direction: column; gap: var(--space-2);   /* steps · answer · actions, 8 apart */
     }
 
     @media (max-width: 768px) {

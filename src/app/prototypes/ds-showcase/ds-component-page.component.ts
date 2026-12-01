@@ -3081,6 +3081,23 @@ interface SidebarGroup { category: (typeof DS_CATEGORIES)[number]; items: Compon
         <!-- AI CONVERSATION -->
         <ng-container *ngSwitchCase="'ai-conversation'">
           <div class="examples-group">
+            <h3 class="examples-group__title">Approved chat (Figma V1.1 · 2741:151412) — history · header · answer · prompt with scope</h3>
+            <div class="ai-frame ai-app">
+              <fvdr-ai-thread-list *ngIf="aiAppHistory" class="ai-app__rail" [threads]="aiAppThreads" [activeId]="aiAppActive"
+                (opened)="aiAppActive = $event.id" (collapsed)="aiAppHistory = false" (newChat)="onAiPrompt('New chat')"></fvdr-ai-thread-list>
+              <div class="ai-app__main">
+                <fvdr-ai-chat-header title="What was our revenue growth in FY2025?" [showHistoryToggle]="!aiAppHistory" [showSources]="true"
+                  (historyToggled)="aiAppHistory = true" (sourcesClicked)="onAiPrompt('Sources')"></fvdr-ai-chat-header>
+                <fvdr-ai-conversation class="ai-app__conv" [messages]="aiAppMessages" [answerTemplate]="aiAppAnswer"
+                  scopeLabel="Entire project" (scopeClicked)="onAiPrompt('Scope picker')"
+                  (promptSubmitted)="onAiPrompt($event)"></fvdr-ai-conversation>
+                <ng-template #aiAppAnswer let-m>
+                  <p class="ai-app__answer">FY2025 revenue was <b>$448M</b>, up 12% from $400M in FY2024<fvdr-ai-citation variant="number" [index]="1" label="1.1 Audited financial statements FY2025.pdf" [page]="14"></fvdr-ai-citation><fvdr-ai-citation variant="number" [index]="2" label="1.3 Revenue by channel FY2025.xlsx"></fvdr-ai-citation>. Growth came mainly from direct-to-consumer sales (+21%) and price increases in Europe (+4%). Wholesale was flat.</p>
+                </ng-template>
+              </div>
+            </div>
+          </div>
+          <div class="examples-group">
             <h3 class="examples-group__title">Active transcript — steps, answer, sources, permission note, actions</h3>
             <div class="ai-frame ai-frame--tall">
               <fvdr-ai-conversation
@@ -3476,8 +3493,8 @@ interface SidebarGroup { category: (typeof DS_CATEGORIES)[number]; items: Compon
         <!-- AI THREAD LIST -->
         <ng-container *ngSwitchCase="'ai-thread-list'">
           <div class="examples-group">
-            <h3 class="examples-group__title">Pinned first, then grouped by day — hover a row for its actions</h3>
-            <div class="examples-row examples-row--stack examples-row--chat" style="max-width:320px">
+            <h3 class="examples-group__title">Approved rail — Chats · New · Pinned / Recents; hover a row for Pin and “…”</h3>
+            <div class="ai-frame" style="width:280px; height:auto">
               <fvdr-ai-thread-list
                 [threads]="aiThreads"
                 [activeId]="aiThreadActive"
@@ -3490,7 +3507,7 @@ interface SidebarGroup { category: (typeof DS_CATEGORIES)[number]; items: Compon
           </div>
           <div class="examples-group">
             <h3 class="examples-group__title">Empty</h3>
-            <div class="examples-row examples-row--stack examples-row--chat" style="max-width:320px">
+            <div class="ai-frame" style="width:280px; height:auto">
               <fvdr-ai-thread-list [threads]="[]"></fvdr-ai-thread-list>
             </div>
           </div>
@@ -3545,6 +3562,23 @@ interface SidebarGroup { category: (typeof DS_CATEGORIES)[number]; items: Compon
             <h3 class="examples-group__title">Compact — the assistant header</h3>
             <div class="examples-row examples-row--chat">
               <fvdr-ai-usage-meter [used]="940" [limit]="1000" [compact]="true" (upgradeRequested)="onAiPrompt('Open billing')"></fvdr-ai-usage-meter>
+            </div>
+          </div>
+        </ng-container>
+
+        <!-- ═══ AI CHAT HEADER ═══ -->
+        <ng-container *ngSwitchCase="'ai-chat-header'">
+          <div class="examples-group">
+            <h3 class="examples-group__title">History rail closed — sidepanel · title ⌄ · sources</h3>
+            <div class="ai-frame" style="height:auto">
+              <fvdr-ai-chat-header title="What was our revenue growth in FY2025?" [showSources]="true"
+                (historyToggled)="onAiPrompt('Open sidebar')" (titleClicked)="onAiPrompt('Chat menu')" (sourcesClicked)="onAiPrompt('Sources')"></fvdr-ai-chat-header>
+            </div>
+          </div>
+          <div class="examples-group">
+            <h3 class="examples-group__title">Rail open — no sidepanel button</h3>
+            <div class="ai-frame" style="height:auto">
+              <fvdr-ai-chat-header title="Key Financial Highlights" [showHistoryToggle]="false"></fvdr-ai-chat-header>
             </div>
           </div>
         </ng-container>
@@ -4950,6 +4984,11 @@ interface SidebarGroup { category: (typeof DS_CATEGORIES)[number]; items: Compon
       overflow: hidden;
     }
     .ai-frame--tall  { height: 560px; }
+    .ai-app { display: flex; height: 640px; padding: 0; }
+    .ai-app__rail { flex: none; width: 280px; border-right: 1px solid var(--color-divider); overflow-y: auto; }
+    .ai-app__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .ai-app__conv { flex: 1; min-height: 0; }
+    .ai-app__answer { margin: 0; font-size: var(--text-body2-size); line-height: var(--text-body2-lh); color: var(--color-text-primary); }
     .ai-frame--short { height: 280px; }
     .ai-frame--narrow { max-width: 380px; }
     .ai-frame--row { display: flex; min-width: 0; }
@@ -5855,6 +5894,33 @@ export class DsComponentPageComponent implements OnInit, OnDestroy {
     { id: 't2', title: 'FY23 revenue summary', lastMessagePreview: 'Revenue grew 18% year on year, driven by…', updatedAt: 'Today' },
     { id: 't3', title: 'Due diligence report draft', lastMessagePreview: 'Corporate structure · Contracts · Employment', updatedAt: 'Yesterday' },
     { id: 't4', title: 'Missing NDAs', lastMessagePreview: 'Two counterparties have no NDA on file.', updatedAt: '2 Mar' },
+  ];
+
+  // ── Approved chat composition (Figma V1.1) ──
+  aiAppHistory = true;
+  aiAppActive = 'a2';
+  readonly aiAppThreads: AiThread[] = [
+    { id: 'a1', title: 'Open Q&A questions – Project Atlas', updatedAt: 'Today', pinned: true },
+    { id: 'a2', title: 'What was our revenue growth in FY2025?', updatedAt: 'Today' },
+    { id: 'a3', title: 'Key Financial Highlights', updatedAt: 'Today' },
+    { id: 'a4', title: 'Change of control clauses in customer contracts', updatedAt: 'Today' },
+    { id: 'a5', title: 'Pending litigation and contingent liabilities', updatedAt: 'Today' },
+    { id: 'a6', title: 'EBITDA adjustments: FY2023 vs FY2025', updatedAt: 'Today' },
+  ];
+  readonly aiAppMessages: AiChatMessage[] = [
+    { id: 'q1', role: 'user', text: 'What was our revenue growth in FY2025 and what drove it?' },
+    {
+      id: 'r1', role: 'assistant', text: 'FY2025 revenue was $448M.',
+      steps: [
+        { id: 'x1', label: 'Reading the question', kind: 'thought', done: true },
+        { id: 'x2', label: 'Searching 1. Financial', kind: 'thought', detail: '128 files', done: true },
+        { id: 'x3', label: 'Reading 2 documents', kind: 'thought', done: true },
+        { id: 'x4', label: 'Writing the answer', kind: 'result', done: true },
+      ],
+      thoughtMs: 34000, done: true, timeLabel: '1 minute ago',
+      followUps: ['Break down revenue by region', 'Show the full P&L'],
+      sources: [this.aiDocsRef('d1', 14), this.aiDocsRef('d4')],
+    },
   ];
 
   aiToolExpanded = false;

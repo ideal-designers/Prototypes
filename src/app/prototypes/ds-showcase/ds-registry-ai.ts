@@ -27,7 +27,7 @@ const aiComposer: ComponentDocEntry = {
   status: 'beta',
   figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=2735-57884',
   description:
-    'The prompt input. Auto-grows with the typed text, submits on Enter (Shift+Enter for a newline) and exposes add-context, voice and send affordances. Fluid — it fills whatever shell it is dropped into: full-screen, right sidebar or floating panel. Two layouts: `stacked` (default — textarea over an action bar, for chat shells) and `inline` (one row, 4px radius, mic + send at the right edge — for prompts embedded in a page, e.g. the AI Overview follow-up).',
+    'The prompt input. Auto-grows with the typed text, submits on Enter (Shift+Enter for a newline) and exposes add-context, voice and send affordances. Fluid — it fills whatever shell it is dropped into: full-screen, right sidebar or floating panel. Two layouts: `stacked` (default — textarea over an action bar, for chat shells) and `inline` (one row, 4px radius, mic + send at the right edge — for prompts embedded in a page, e.g. the AI Overview follow-up). Approved chat (Figma AI-Assistant V0–V1.1): layout="field" (default) — one line, 48 high, stone-500 border, radius 4, Body 2; arrow-up send at 40% until there is text; Stop (square) while busy; optional scope tab above ("Entire project ⌄" on a stone strip, radius 8) and Reset.',
   whenToUse: [
     'The single entry field of any AI conversation surface',
     'Docked at the bottom of an active transcript',
@@ -99,17 +99,18 @@ const aiComposer: ComponentDocEntry = {
   (submitted)="askFollowUp($event)"
 ></fvdr-ai-composer>`,
   claudePrompt:
-    'Implement fvdr-ai-composer (FVDR DS, AI Assistant section). Inputs: placeholder (default "Ask AI assistant anything ..."), busy:boolean (streaming — disables send), disabled:boolean (whole composer inert), showAddContext:boolean=true, showVoice:boolean=true, layout:"stacked"|"inline"="stacked" (export type AiComposerLayout), value:string (two-way with valueChange). Outputs: submitted:string (trimmed, clears the field), contextRequested, voiceRequested. Public focus() method puts the caret in the textarea. Enter submits, Shift+Enter inserts a newline. The textarea starts at rows=1 and auto-grows to max-height 160px, then scrolls. Container: --radius-lg, 1px --color-divider, --space-3 padding, border turns --color-primary-500 on :focus-within. Send button 32×32, --radius-md, background --color-primary-500 → --color-primary-600 on hover, muted to --color-primary-200 when it cannot send. Ghost buttons are 32×32 with --radius-sm and --color-hover-bg on hover. Use fvdr-icon (plus / mic / send) — never inline SVG. layout="inline" (.composer--inline) puts textarea and buttons in one row: flex-direction row, align-items center, gap --space-2, --radius-sm, padding --space-2 --space-2 --space-2 --space-4, hides the bar spacer and gives the send button --radius-sm.',
+    'Implement fvdr-ai-composer (FVDR DS, AI Assistant section). Inputs: placeholder (default "Ask AI assistant anything ..."), busy:boolean (streaming — disables send), disabled:boolean (whole composer inert), showAddContext:boolean=true, showVoice:boolean=true, layout:"stacked"|"inline"="stacked" (export type AiComposerLayout), value:string (two-way with valueChange). Outputs: submitted:string (trimmed, clears the field), contextRequested, voiceRequested. Public focus() method puts the caret in the textarea. Enter submits, Shift+Enter inserts a newline. The textarea starts at rows=1 and auto-grows to max-height 160px, then scrolls. Container: --radius-lg, 1px --color-divider, --space-3 padding, border turns --color-primary-500 on :focus-within. Send button 32×32, --radius-md, background --color-primary-500 → --color-primary-600 on hover, muted to --color-primary-200 when it cannot send. Ghost buttons are 32×32 with --radius-sm and --color-hover-bg on hover. Use fvdr-icon (plus / mic / send) — never inline SVG. layout="inline" (.composer--inline) puts textarea and buttons in one row: flex-direction row, align-items center, gap --space-2, --radius-sm, padding --space-2 --space-2 --space-2 --space-4, hides the bar spacer and gives the send button --radius-sm. Default layout is "field" (approved chat). Inputs: scopeLabel (shows the scope tab), scopeResettable, resetLabel; outputs stopped, scopeClicked, scopeReset. showAddContext / showVoice are off by default — they are not in the approved design. "stacked" and "inline" stay for older surfaces.',
 };
 
 const aiSteps: ComponentDocEntry = {
   id: 'ai-steps',
   name: 'AI Steps',
   selector: 'fvdr-ai-steps',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=1269-171054',
   category: 'ai',
   status: 'beta',
   description:
-    'The reasoning trace of an assistant turn. While streaming it shows the Thinking Orbs pill carrying the live step label plus a Stop button; when the turn finishes it collapses to a single "Thought for Ns" row that expands back into the full step list — the audit trail a data room needs.',
+    'The reasoning trace of an assistant turn. While streaming it shows the Thinking Orbs pill carrying the live step label plus a Stop button; when the turn finishes it collapses to a single "Thought for Ns" row that expands back into the full step list — the audit trail a data room needs. Approved chat (Figma AI-Assistant V0–V1.1): streaming shows the green VDR mark + "Thinking…"; done collapses to "Completed 4 steps · 34 s ›" (Body 3, secondary), the chevron turns when the steps are open. Stop lives in the composer.',
   whenToUse: [
     'Above every assistant answer that involved search, retrieval or multi-step work',
     'Whenever the user must be able to audit how an answer was reached',
@@ -161,17 +162,18 @@ const step: AiStep = {
   done: true,
 };`,
   claudePrompt:
-    'Implement fvdr-ai-steps (FVDR DS, AI Assistant section). Inputs: steps:AiStep[], streaming:boolean, expanded:boolean, cancelled:boolean, thoughtMs:number. Outputs: toggled, stopped. AiStep = { id, label, kind: "thought"|"result", detail?, done }. While streaming: render fvdr-thinking-orbs [label]=last step label [size]=32 [dots]=1.2 next to a small Stop button, and show every step row. When not streaming: render one summary button — "Thought for Ns" where N = max(1, round(thoughtMs/1000)), or "Stopped after N steps" when cancelled — which toggles the row list. Rows sit in a ul with a 1px --color-divider left rule, 20px indent, "label ▸ detail" layout, 13px, result rows bold in --color-text-primary. Rows animate in with a 0.2s opacity + translateY(-2px). Tokens only, no raw hex.',
+    'Implement fvdr-ai-steps (FVDR DS, AI Assistant section). Inputs: steps:AiStep[], streaming:boolean, expanded:boolean, cancelled:boolean, thoughtMs:number. Outputs: toggled, stopped. AiStep = { id, label, kind: "thought"|"result", detail?, done }. While streaming: render fvdr-thinking-orbs [label]=last step label [size]=32 [dots]=1.2 next to a small Stop button, and show every step row. When not streaming: render one summary button — "Thought for Ns" where N = max(1, round(thoughtMs/1000)), or "Stopped after N steps" when cancelled — which toggles the row list. Rows sit in a ul with a 1px --color-divider left rule, 20px indent, "label ▸ detail" layout, 13px, result rows bold in --color-text-primary. Rows animate in with a 0.2s opacity + translateY(-2px). Tokens only, no raw hex. Summary reads "Completed N steps · Ns". showStop (default false) brings back the inline Stop; showLiveSteps (default false) lists steps while streaming.',
 };
 
 const aiBubble: ComponentDocEntry = {
   id: 'ai-bubble',
   name: 'AI Bubble',
   selector: 'fvdr-ai-bubble',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=1769-38963',
   category: 'ai',
   status: 'beta',
   description:
-    'The container of a single conversation turn. A user turn is a right-aligned grey bubble capped at 70% of the column; an assistant turn is the full-width reading column with no tint, so answer blocks and reports can carry their own structure.',
+    'The container of a single conversation turn. A user turn is a right-aligned grey bubble capped at 70% of the column; an assistant turn is the full-width reading column with no tint, so answer blocks and reports can carry their own structure. Approved chat (Figma AI-Assistant V0–V1.1): user turn — stone-200 fill, radius 16, padding 16, Body 2; assistant turn — no fill, its parts 8 apart.',
   whenToUse: [
     'Wrapping every turn in a transcript',
     'Rendering a user prompt (text) or an assistant answer (projected content)',
@@ -218,10 +220,11 @@ const aiCitation: ComponentDocEntry = {
   id: 'ai-citation',
   name: 'AI Citation',
   selector: 'fvdr-ai-citation',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=1769-38978',
   category: 'ai',
   status: 'beta',
   description:
-    'A source reference from an AI answer to the document (and page) it came from. The trust primitive of the whole assistant: in a data room a generated sentence is worthless unless the reader can open the page it was drawn from. Three variants: inline (link), pill (bordered chip in a source row) and chip (grey 4px tag that sits mid-sentence in an AI Overview). `highlight` marks every occurrence of a keyword inside the name — for keyword-search results.',
+    'A source reference from an AI answer to the document (and page) it came from. The trust primitive of the whole assistant: in a data room a generated sentence is worthless unless the reader can open the page it was drawn from. Three variants: inline (link), pill (bordered chip in a source row) and chip (grey 4px tag that sits mid-sentence in an AI Overview). `highlight` marks every occurrence of a keyword inside the name — for keyword-search results. Approved chat (Figma AI-Assistant V0–V1.1): variant="number" — the 24px stone box with the source number inside the answer text; the file name goes to the tooltip.',
   whenToUse: [
     'Under or after every generated claim, key point or figure',
     'As a row of sources beneath a paragraph (pill variant)',
@@ -293,7 +296,7 @@ const aiCitation: ComponentDocEntry = {
   and expires in March.
 </p>`,
   claudePrompt:
-    'Implement fvdr-ai-citation (FVDR DS, AI Assistant section). Inputs: label:string (required, document name), page?:number|string, index?:number, fileType:FvdrFileType="pdf", showIcon:boolean=true, variant:"inline"|"pill"|"chip"="inline", highlight:string="" (keyword to mark, case-insensitive). Output: opened. Renders a button: optional index marker (min-width 16px, height 16px, --color-primary-50 background, 10px semibold --color-primary-700, --radius-sm), then fvdr-file-icon, then the name (12px, ellipsis, no wrap), then "· p. N" in --color-text-secondary. Inline variant is link-styled in --color-primary-500 and underlines the name on hover. Pill variant adds a 1px --color-divider border, --radius-full, white background, --color-text-secondary text, and fills --color-hover-bg on hover. Chip variant: height 24px, padding 2px --space-2, gap --space-2, --color-stone-200 background, 1px --color-divider border, --radius-sm, 14px/20px --color-text-primary (page too), vertical-align middle; hover → --color-hover-bg + --color-stone-500 border, no underline. highlight: split the label on an escaped, case-insensitive RegExp and wrap matches in <mark> with --color-highlight-mark background and inherited colour. title/aria-label read "Open <name>, page <n>" / "Source: …". Tokens only.',
+    'Implement fvdr-ai-citation (FVDR DS, AI Assistant section). Inputs: label:string (required, document name), page?:number|string, index?:number, fileType:FvdrFileType="pdf", showIcon:boolean=true, variant:"inline"|"pill"|"chip"="inline", highlight:string="" (keyword to mark, case-insensitive). Output: opened. Renders a button: optional index marker (min-width 16px, height 16px, --color-primary-50 background, 10px semibold --color-primary-700, --radius-sm), then fvdr-file-icon, then the name (12px, ellipsis, no wrap), then "· p. N" in --color-text-secondary. Inline variant is link-styled in --color-primary-500 and underlines the name on hover. Pill variant adds a 1px --color-divider border, --radius-full, white background, --color-text-secondary text, and fills --color-hover-bg on hover. Chip variant: height 24px, padding 2px --space-2, gap --space-2, --color-stone-200 background, 1px --color-divider border, --radius-sm, 14px/20px --color-text-primary (page too), vertical-align middle; hover → --color-hover-bg + --color-stone-500 border, no underline. highlight: split the label on an escaped, case-insensitive RegExp and wrap matches in <mark> with --color-highlight-mark background and inherited colour. title/aria-label read "Open <name>, page <n>" / "Source: …". Tokens only. variant="number" renders only [index] as a 24px stone-300 box (Caption 1) — use it inside answer prose.',
 };
 
 const aiOverview: ComponentDocEntry = {
@@ -558,7 +561,7 @@ const aiActions: ComponentDocEntry = {
   status: 'beta',
   figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=1068-131126',
   description:
-    'The action row under a finished assistant turn — regenerate, copy, and thumbs up/down. Copy confirms itself with a transient check; the rating is a toggle, so clicking the active thumb clears it. This is the feedback loop that tells us whether the assistant is trusted.',
+    'The action row under a finished assistant turn — regenerate, copy, and thumbs up/down. Copy confirms itself with a transient check; the rating is a toggle, so clicking the active thumb clears it. This is the feedback loop that tells us whether the assistant is trusted. Approved chat (Figma AI-Assistant V0–V1.1): "N sources" pill (stone fill, chain icon, Body 2) · copy · like · dislike · regenerate · "1 minute ago" (Caption, placeholder). Icon buttons carry fvdrTooltip.',
   whenToUse: [
     'Under every completed assistant answer',
     'Wherever answer-level feedback should be collected',
@@ -603,7 +606,7 @@ const aiActions: ComponentDocEntry = {
   <fvdr-btn variant="link" size="s" label="Export report" (clicked)="export()"></fvdr-btn>
 </fvdr-ai-actions>`,
   claudePrompt:
-    'Implement fvdr-ai-actions (FVDR DS, AI Assistant section). Inputs: showRegenerate:boolean=true, showCopy:boolean=true, showRating:boolean=true, rating:"up"|"down"|null=null, copiedTimeout:number=1600. Outputs: regenerated, copyRequested, rated:("up"|"down"|null). Row of 28×28 ghost icon buttons (--radius-sm, --color-text-secondary, hover --color-hover-bg + --color-text-primary) using fvdr-icon: refresh, copy, thumbs-up, thumbs-down. On copy: emit copyRequested, swap the icon to "check" in --color-primary-500 for copiedTimeout ms. Rating is a toggle — clicking the active thumb sets it back to null; the active thumb is --color-primary-500 with aria-pressed. Ends with an ng-content slot for extra answer actions. Tokens only, no raw hex.',
+    'Implement fvdr-ai-actions (FVDR DS, AI Assistant section). Inputs: showRegenerate:boolean=true, showCopy:boolean=true, showRating:boolean=true, rating:"up"|"down"|null=null, copiedTimeout:number=1600. Outputs: regenerated, copyRequested, rated:("up"|"down"|null). Row of 28×28 ghost icon buttons (--radius-sm, --color-text-secondary, hover --color-hover-bg + --color-text-primary) using fvdr-icon: refresh, copy, thumbs-up, thumbs-down. On copy: emit copyRequested, swap the icon to "check" in --color-primary-500 for copiedTimeout ms. Rating is a toggle — clicking the active thumb sets it back to null; the active thumb is --color-primary-500 with aria-pressed. Ends with an ng-content slot for extra answer actions. Tokens only, no raw hex. Inputs sources (count → pill) and timestamp; output sourcesClicked. Order: sources, copy, like, dislike, regenerate, time.',
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -630,8 +633,9 @@ const aiConversation = ai({
   id: 'ai-conversation',
   name: 'AI Conversation',
   selector: 'fvdr-ai-conversation',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=1769-38960',
   description:
-    'The transcript itself: scrollable turn list, auto-scroll to the newest turn, a docked composer, and the swap to the empty state when there are no messages. Owns scroll behaviour — including the "jump to latest" affordance when the user has scrolled up mid-stream.',
+    'The transcript itself: scrollable turn list, auto-scroll to the newest turn, a docked composer, and the swap to the empty state when there are no messages. Owns scroll behaviour — including the "jump to latest" affordance when the user has scrolled up mid-stream. Approved chat (Figma AI-Assistant V0–V1.1): 760 reading column; answer parts in order — steps summary, answer, actions row (sources pill … time), "What next?"; prompt docked at the bottom with "AI-generated – check for accuracy" under it.',
   whenToUse: [
     'Any surface that hosts a full assistant conversation',
     'Inside all three shells — full screen, right sidebar, floating panel',
@@ -669,15 +673,16 @@ const aiConversation = ai({
   (stopRequested)="engine.stop()"
 ></fvdr-ai-conversation>`,
   claudePrompt:
-    'Implement fvdr-ai-conversation (FVDR DS, AI Assistant section). Inputs: messages:AiChatMessage[], streaming:boolean, disabled:boolean, compact:boolean, greeting:string, placeholder:string, suggestions:string[], answerTemplate?:TemplateRef<{ $implicit: AiChatMessage }>. Outputs: promptSubmitted:string, stopRequested, stepsToggled:AiChatMessage, regenerated:AiChatMessage, copyRequested:AiChatMessage, rated:{message,rating}, docOpened:AiDocRef, contextRequested, voiceRequested. Renders fvdr-ai-empty-state at zero messages; otherwise a scroll container of fvdr-ai-bubble turns — fvdr-ai-steps, then answerTemplate or fvdr-ai-markdown, then fvdr-ai-source-list, fvdr-ai-permission-note and fvdr-ai-actions — with fvdr-ai-composer docked below. Track whether the reader is within 24px of the bottom: follow new content only then, otherwise show a "Jump to latest" pill. Reading column max-width 720px, dropped when compact. Source-list expansion is local view state keyed by turn id.',
+    'Implement fvdr-ai-conversation (FVDR DS, AI Assistant section). Inputs: messages:AiChatMessage[], streaming:boolean, disabled:boolean, compact:boolean, greeting:string, placeholder:string, suggestions:string[], answerTemplate?:TemplateRef<{ $implicit: AiChatMessage }>. Outputs: promptSubmitted:string, stopRequested, stepsToggled:AiChatMessage, regenerated:AiChatMessage, copyRequested:AiChatMessage, rated:{message,rating}, docOpened:AiDocRef, contextRequested, voiceRequested. Renders fvdr-ai-empty-state at zero messages; otherwise a scroll container of fvdr-ai-bubble turns — fvdr-ai-steps, then answerTemplate or fvdr-ai-markdown, then fvdr-ai-source-list, fvdr-ai-permission-note and fvdr-ai-actions — with fvdr-ai-composer docked below. Track whether the reader is within 24px of the bottom: follow new content only then, otherwise show a "Jump to latest" pill. Reading column max-width 720px, dropped when compact. Source-list expansion is local view state keyed by turn id. AiChatMessage gains timeLabel and followUps. Inputs scopeLabel, scopeResettable, disclaimer; outputs sourcesRequested, scopeClicked, scopeReset; Stop comes from the composer.',
 });
 
 const aiEmptyState = ai({
   id: 'ai-empty-state',
   name: 'AI Empty State',
   selector: 'fvdr-ai-empty-state',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=2741-63496',
   description:
-    'The zero-message screen: the vortex thinking orb (80px, bare — Figma AI-Assistant 115:9784), greeting, the composer, and scope-aware starter prompts. This is where the assistant teaches what it can do, so the starters must change with the scope the chat was opened from (data room vs folder vs single document).',
+    'The zero-message screen: the vortex thinking orb (80px, bare — Figma AI-Assistant 115:9784), greeting, the composer, and scope-aware starter prompts. This is where the assistant teaches what it can do, so the starters must change with the scope the chat was opened from (data room vs folder vs single document). Approved chat (Figma AI-Assistant V0–V1.1): VDR mark (32, primary) and the greeting in one row (Sub 1), the field prompt 32 below; scopeLabel adds the scope tab.',
   whenToUse: [
     'First open of the assistant, or after starting a new chat',
     'Teaching the three or four things worth asking in this scope',
@@ -712,7 +717,7 @@ const aiEmptyState = ai({
   (promptSubmitted)="send($event)"
 ></fvdr-ai-empty-state>`,
   claudePrompt:
-    'Implement fvdr-ai-empty-state (FVDR DS, AI Assistant section). Inputs: greeting:string="How can I help you today?", subtitle:string, placeholder:string, suggestions:string[], compact:boolean, busy:boolean, disabled:boolean. Outputs: promptSubmitted:string, contextRequested, voiceRequested. Public focus() forwards to the composer. Centred column: an 80px bare fvdr-thinking-orbs (vortex, [showPill]=false [showLabel]=false), 24px semibold greeting, then an actions block (max-width 680px) holding fvdr-ai-composer and fvdr-ai-suggestions. Composer and suggestions travel together so compact shells can dock the pair; compact drops the orb to 56px, the greeting to 16px and stacks the chips.',
+    'Implement fvdr-ai-empty-state (FVDR DS, AI Assistant section). Inputs: greeting:string="How can I help you today?", subtitle:string, placeholder:string, suggestions:string[], compact:boolean, busy:boolean, disabled:boolean. Outputs: promptSubmitted:string, contextRequested, voiceRequested. Public focus() forwards to the composer. Centred column: an 80px bare fvdr-thinking-orbs (vortex, [showPill]=false [showLabel]=false), 24px semibold greeting, then an actions block (max-width 680px) holding fvdr-ai-composer and fvdr-ai-suggestions. Composer and suggestions travel together so compact shells can dock the pair; compact drops the orb to 56px, the greeting to 16px and stacks the chips. The mark is fvdr-icon "vdr-mark" in --color-primary-500 (no orb animation). Inputs scopeLabel / scopeResettable; outputs scopeClicked / scopeReset.',
 });
 
 const aiOrb = ai({
@@ -761,7 +766,7 @@ const aiSuggestions = ai({
   selector: 'fvdr-ai-suggestions',
   figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=1165-164245',
   description:
-    'Starter and follow-up prompt chips. Two behaviours worth separating: a starter sends immediately, while a follow-up may instead pre-fill the composer so the user can edit it before sending.',
+    'Starter and follow-up prompt chips. Two behaviours worth separating: a starter sends immediately, while a follow-up may instead pre-fill the composer so the user can edit it before sending. Approved chat (Figma AI-Assistant V0–V1.1): layout="list" — "What next?" (Label S) over 40px rows: enter-arrow icon + Body 2, stone hover; 24 above.',
   whenToUse: [
     'Under the greeting in the empty state',
     'After an answer, to offer the obvious next question',
@@ -795,7 +800,7 @@ const aiSuggestions = ai({
   (chosen)="send($event)"
 ></fvdr-ai-suggestions>`,
   claudePrompt:
-    'Build fvdr-ai-suggestions: items:string[], layout:"wrap"|"stack"="wrap", behaviour:"send"|"prefill"="send", max:number=4; output chosen:string. Renders fvdr-chip variant="grey" size="l" [clickable]="true" per item. layout="stack" for narrow shells. Keyboard: each chip is a real button in tab order. layout="select" renders the multi-select card: title, allowCustom, customPlaceholder; outputs submitted(string[]), dismissed.',
+    'Build fvdr-ai-suggestions: items:string[], layout:"wrap"|"stack"="wrap", behaviour:"send"|"prefill"="send", max:number=4; output chosen:string. Renders fvdr-chip variant="grey" size="l" [clickable]="true" per item. layout="stack" for narrow shells. Keyboard: each chip is a real button in tab order. layout="select" renders the multi-select card: title, allowCustom, customPlaceholder; outputs submitted(string[]), dismissed. layout="list" + title="What next?" renders the follow-up rows under an answer (approved chat).',
 });
 
 const aiMarkdown = ai({
@@ -1396,9 +1401,9 @@ const aiThreadList = ai({
   id: 'ai-thread-list',
   name: 'AI Thread List',
   selector: 'fvdr-ai-thread-list',
-  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=2735-58325',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=2741-151417',
   description:
-    'Recent conversations: title, preview, relative time, grouped by day, with rename, pin and delete. In a VDR a thread is also a record of what was asked about the room, so deletion needs a confirm and pinning matters for long deals.',
+    'Recent conversations: title, preview, relative time, grouped by day, with rename, pin and delete. In a VDR a thread is also a record of what was asked about the room, so deletion needs a confirm and pinning matters for long deals. Approved chat (Figma AI-Assistant V0–V1.1): "Chats" header (Label M) + collapse · "New ⌘N" · collapsible "Pinned" / "Recents" (Caption 2, secondary) · 40px rows, Body 3, active primary-50; hover shows Pin and "…" (Rename, Delete).',
   whenToUse: [
     'The assistant\'s left rail or history drawer',
     'Resuming a conversation from earlier in a deal',
@@ -1437,7 +1442,7 @@ const aiThreadList = ai({
   (deleted)="confirmDelete($event)"
 ></fvdr-ai-thread-list>`,
   claudePrompt:
-    'Build fvdr-ai-thread-list: threads:AiThread[], activeId?:string, groupByDay:boolean=true; outputs opened, renamed, pinned, deleted. AiThread = { id, title, lastMessagePreview, updatedAt, pinned? }. Rows are 2-line buttons (title 14px --color-text-primary, preview 12px --color-text-secondary ellipsised) with a "more" fvdr-droplist on hover. Day group headings in 12px uppercase --color-text-secondary. Active row: bold title, no background fill (FVDR sidebar rule).',
+    'Use <fvdr-ai-thread-list> for the chat history rail (280 wide, divider on the right). Inputs: threads: AiThread[], activeId, title="Chats" (empty hides the header), collapsible=true, showNew=true, newShortcut="⌘N", groupByDay=false (Pinned / Recents). Outputs: opened, newChat, collapsed, pinned, renamed, deleted. Rows are one line with ellipsis; hover shows Pin / Unpin and a "…" droplist (Rename, Delete). Confirm deletion in the host.',
 });
 
 const aiFeedbackModal = ai({
@@ -1705,6 +1710,34 @@ const aiCoverage = ai({
     'Under every scoped answer put <fvdr-ai-coverage>: state "complete"|"narrowed"|"partial"|"not-found", used, inScope, scopeLabel (narrowed), missing: string[] (partial), hint (not-found). Outputs scopeRequested (View/Edit scope), expandScope, searchAll. Never let an answer that missed data look complete.',
 });
 
+const aiChatHeader = ai({
+  id: 'ai-chat-header',
+  name: 'AI Chat Header',
+  selector: 'fvdr-ai-chat-header',
+  figmaNode: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-Assistant?node-id=2741-189812',
+  description:
+    'The bar above a full-screen chat (Figma approved chat, "Actions top"): the sidepanel button while the history rail is closed, the chat title with a chevron that opens the chat menu, and the Sources icon on the right.',
+  whenToUse: [
+    'Top of the full-screen AI assistant, under the product header',
+    'Next to fvdr-ai-thread-list — the rail closes, this button opens it again',
+  ],
+  whenNotToUse: [
+    'Sidebar and floating shells — fvdr-ai-panel has its own header',
+  ],
+  relatedComponents: ['ai-thread-list', 'ai-conversation', 'ai-sources-panel'],
+  anatomy: [
+    { index: 1, part: 'Bar',        spec: '56 high · padding 8 16 8 8' },
+    { index: 2, part: 'Sidepanel',  spec: '40px icon button (sidepanel-left) · only while the rail is closed · tooltip "Open sidebar"' },
+    { index: 3, part: 'Title',      spec: 'Body 2 + chevron-down · 40 high · 16 sides · ellipsis · emits titleClicked' },
+    { index: 4, part: 'Sources',    spec: '40px icon button (note) on the right · tooltip "Sources" · emits sourcesClicked' },
+  ],
+  codeSnippet: `<fvdr-ai-chat-header [title]="chat.title" [showHistoryToggle]="!historyOpen" [showSources]="true"
+  (historyToggled)="historyOpen = true" (sourcesClicked)="sourcesOpen = true">
+</fvdr-ai-chat-header>`,
+  claudePrompt:
+    'Use <fvdr-ai-chat-header> above a full-screen chat: title, showHistoryToggle (true while the history rail is closed), showSources; outputs historyToggled, titleClicked, sourcesClicked. Extra icon actions go in ng-content, each with fvdrTooltip.',
+});
+
 export const DS_AI_SHIPPED: ComponentDocEntry[] = [
   aiComposer,
   aiSteps,
@@ -1743,6 +1776,7 @@ export const DS_AI_PLANNED: ComponentDocEntry[] = [
   // Shells, history & governance
   aiPanel,
   aiThreadList,
+  aiChatHeader,
   aiFeedbackModal,
   aiConsentBanner,
   aiUsageMeter,
