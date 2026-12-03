@@ -453,12 +453,12 @@ const SEED_RULES: FileTypeRule[] = [
           </div>
 
           <footer class="edit-bar" *ngIf="hasChanges">
+            <fvdr-btn variant="secondary" label="Cancel" (clicked)="cancelAll()" />
+            <fvdr-btn label="Save" (clicked)="saveAll()" />
             <div class="changes-count" role="status">
               <fvdr-icon name="finished" />
               <span>{{ changedFileCount }} {{ changedFileCount === 1 ? 'file' : 'files' }} will be changed</span>
             </div>
-            <fvdr-btn variant="secondary" label="Cancel" (clicked)="cancelAll()" />
-            <fvdr-btn label="Save" (clicked)="saveAll()" />
             <div class="warn" *ngIf="lowerAccessWarning as warning">
               <fvdr-icon name="warning" />
               <span>{{ warning }}</span>
