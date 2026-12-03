@@ -559,7 +559,7 @@ const SEED_RULES: FileTypeRule[] = [
     .group-row .grp { font-size: 16px; flex-shrink: 0; margin-right: var(--space-2); }
     .docs-head { gap: var(--space-4); }
     .doc-row {
-      min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 458px;
+      min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 458px);
       align-items: center; column-gap: var(--space-4);
       padding: 0 var(--space-4);
       border-bottom: 1px solid var(--color-divider);
