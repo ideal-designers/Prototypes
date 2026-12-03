@@ -109,6 +109,13 @@ const DOCUMENTS: DocRow[] = [
 ];
 
 
+/** File types a document of each kind can match in a rule (folders match none). */
+const DOC_TYPE_EXTENSIONS: Record<string, string[]> = {
+  xls: ['XLSX', 'CSV', 'XLS'],
+  pdf: ['PDF'],
+  doc: ['DOC', 'DOCX'],
+};
+
 const SEED_RULES: FileTypeRule[] = [
   { id: 1, enabled: true,  types: ['XLSX', 'CSV', 'XLS'], groups: [ALL_GROUPS], level: 5 },
   { id: 2, enabled: true,  types: ['DOC'], groups: ['Bidder Seller', 'Seller', 'Seller Unt'], level: 2 },
@@ -446,6 +453,10 @@ const SEED_RULES: FileTypeRule[] = [
           </div>
 
           <footer class="edit-bar" *ngIf="hasChanges">
+            <div class="changes-count" role="status">
+              <fvdr-icon name="finished" />
+              <span>{{ changedFileCount }} {{ changedFileCount === 1 ? 'file' : 'files' }} will be changed</span>
+            </div>
             <fvdr-btn variant="secondary" label="Cancel" (clicked)="cancelAll()" />
             <fvdr-btn label="Save" (clicked)="saveAll()" />
             <div class="warn" *ngIf="lowerAccessWarning as warning">
@@ -814,6 +825,16 @@ const SEED_RULES: FileTypeRule[] = [
       background: var(--color-stone-0);
       border-top: 1px solid var(--color-divider);
     }
+    .changes-count {
+      display: flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      background: var(--color-primary-50);
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-md); line-height: 24px;
+      color: var(--color-text-primary);
+      white-space: nowrap;
+    }
+    .changes-count fvdr-icon { color: var(--color-primary-500); font-size: 16px; flex-shrink: 0; }
     .warn {
       flex: 1; min-width: 0;
       display: flex; align-items: center; gap: var(--space-2);
@@ -882,6 +903,24 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   /** True when there is something to save: a new rule, or a saved rule whose values differ from its draft. */
   get hasChanges(): boolean {
     return Object.entries(this.drafts).some(([k, d]) => this.isDraftChanged(Number(k), d));
+  }
+
+  /**
+   * Number of files the pending changes touch: every document whose type is covered
+   * by a changed rule, before or after the change. Folders are not counted.
+   */
+  get changedFileCount(): number {
+    const covered = new Set<string>();
+    for (const [k, d] of Object.entries(this.drafts)) {
+      const key = Number(k);
+      if (!this.isDraftChanged(key, d)) continue;
+      d.types.forEach(t => covered.add(t));
+      this.rules.find(r => r.id === key)?.types.forEach(t => covered.add(t));
+    }
+    return this.documents.filter(doc =>
+      !!doc.type && doc.type !== 'folder'
+      && (DOC_TYPE_EXTENSIONS[doc.type] ?? []).some(t => covered.has(t))
+    ).length;
   }
 
   /** A new rule always counts as a change; a saved rule counts only when its draft differs from it. */
