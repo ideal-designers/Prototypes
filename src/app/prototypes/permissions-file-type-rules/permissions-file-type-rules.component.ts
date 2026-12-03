@@ -694,7 +694,13 @@ const SEED_RULES: FileTypeRule[] = [
     .perm-trigger { cursor: pointer; border-radius: var(--radius-sm); padding: 0 var(--space-2); }
     .perm-trigger:hover,
     .perm-trigger.is-open { background: var(--color-hover-bg); }
-    .perm-chev { margin-left: auto; color: var(--color-stone-600); }
+    .perm-chev {
+      margin-left: auto; color: var(--color-stone-600);
+      opacity: 0; transition: opacity 0.15s ease;
+    }
+    .tbl-row:hover .perm-chev,
+    .perm-trigger.is-open .perm-chev,
+    .tbl-row.is-editing .perm-chev { opacity: 1; }
     .tbl-row.is-editing .perm-chev { color: var(--color-primary-500); }
 
     .picker--perm {
