@@ -22,7 +22,7 @@ const SLUG = 'permissions-file-type-rules';
  */
 
 type View = 'documents' | 'rules';
-type Variant = 'read' | 'click' | 'inline';
+type Variant = 'click' | 'inline';
 type FieldKind = 'types' | 'groups' | 'perm';
 
 interface PermCol { label: string; icon: FvdrIconName }
@@ -97,7 +97,6 @@ const LEVEL_OPTIONS = LEVEL_LABELS.map((label, level) => ({ level, label, icon: 
 const DEFAULT_LEVEL = 2;
 
 const VARIANTS: SegmentItem[] = [
-  { id: 'read',   label: 'A · Read-only + Edit' },
   { id: 'click',  label: 'C · Click to edit' },
   { id: 'inline', label: 'D · Click to edit + dropdown' },
 ];
@@ -116,7 +115,6 @@ const DOCUMENTS: DocRow[] = [
   { name: 'Registration with tax authorities', index: '8', type: 'doc', level: 2, ruleManaged: true },
 ];
 
-const FOLDER_OPTIONS = DOCUMENTS.filter(d => d.type === 'folder').map(d => `${d.index} ${d.name}`);
 
 const SEED_RULES: FileTypeRule[] = [
   { id: 1, enabled: true,  types: ['XLSX', 'CSV', 'XLS'], groups: [ALL_GROUPS], level: 5 },
@@ -239,10 +237,10 @@ const SEED_RULES: FileTypeRule[] = [
               </div>
             </div>
 
-            <fvdr-info-banner
-              variant="info"
-              message="Rules apply to every new upload of the selected file types. Existing files are updated when you save a rule."
-            />
+            <div class="rules-note">
+              <fvdr-icon name="info" />
+              <p>Rules apply to every new upload of the selected file types. Existing files are updated when you save a rule.</p>
+            </div>
 
             <div class="rules-table" *ngIf="tableRows.length; else emptyState">
 
@@ -255,8 +253,7 @@ const SEED_RULES: FileTypeRule[] = [
                     <span>{{ c.label }}</span>
                   </div>
                 </div>
-                <span *ngIf="variant !== 'click'">Permission</span>
-                <span *ngIf="variant === 'read'"></span>
+                <span *ngIf="variant === 'inline'">Permissions</span>
               </div>
 
               <div
@@ -290,19 +287,23 @@ const SEED_RULES: FileTypeRule[] = [
                       <fvdr-search placeholder="Search" [(ngModel)]="pickerQuery" />
                       <div class="picker-list">
                         <div class="picker-cat" *ngFor="let cat of filteredCategories">
-                          <fvdr-checkbox
-                            [label]="cat.label"
-                            [checked]="allTypesOf(row.key, cat.types)"
-                            [indeterminate]="someTypesOf(row.key, cat.types)"
-                            (checkedChange)="toggleCategory(row.key, cat.types, $event)"
-                          />
-                          <div class="picker-sub">
+                          <div class="picker-row picker-row--cat">
+                            <fvdr-icon name="chevron-down" class="cat-chev" />
                             <fvdr-checkbox
-                              *ngFor="let t of cat.types"
-                              [label]="t"
-                              [checked]="isTypeSelected(row.key, t)"
-                              (checkedChange)="toggleType(row.key, t)"
+                              [label]="cat.label"
+                              [checked]="allTypesOf(row.key, cat.types)"
+                              [indeterminate]="someTypesOf(row.key, cat.types)"
+                              (checkedChange)="toggleCategory(row.key, cat.types, $event)"
                             />
+                          </div>
+                          <div class="picker-sub">
+                            <div class="picker-row" *ngFor="let t of cat.types">
+                              <fvdr-checkbox
+                                [label]="t"
+                                [checked]="isTypeSelected(row.key, t)"
+                                (checkedChange)="toggleType(row.key, t)"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -325,6 +326,17 @@ const SEED_RULES: FileTypeRule[] = [
                       </button>
                     </div>
                   </ng-template>
+                  <button
+                    *ngIf="variant === 'inline' && row.rule && !row.editing"
+                    type="button"
+                    class="row-del"
+                    aria-label="Delete rule"
+                    fvdrTooltip="Delete rule"
+                    tooltipPosition="top"
+                    (click)="deleteRule(row.key, $event)"
+                  >
+                    <fvdr-icon name="trash" />
+                  </button>
                 </div>
 
                 <!-- Groups -->
@@ -387,14 +399,7 @@ const SEED_RULES: FileTypeRule[] = [
                   </ng-template>
                 </div>
 
-                <!-- Permission level: a value in A (edited in the dialog), a dropdown in D, the bar in C -->
-                <div class="cell-field" *ngIf="variant === 'read'">
-                  <div class="perm-value">
-                    <fvdr-icon [name]="permIcon(levelOf(row))" />
-                    <span>{{ levelLabels[levelOf(row)] }}</span>
-                  </div>
-                </div>
-
+                <!-- Permission level: a dropdown in D, the bar in C -->
                 <div class="cell-field" *ngIf="variant === 'inline'">
                   <div class="perm-value perm-trigger" [class.is-open]="isPicker(row, 'perm')" (click)="openPicker(row, 'perm')">
                     <fvdr-icon [name]="permIcon(levelOf(row))" />
@@ -433,24 +438,6 @@ const SEED_RULES: FileTypeRule[] = [
                 </div>
                 </ng-container>
 
-                <!-- Row actions (A only) -->
-                <div class="cell-actions" *ngIf="variant === 'read'">
-                  <ng-container *ngIf="row.rule && !row.editing">
-                    <button type="button" class="more-btn" aria-label="Rule actions" (click)="toggleMenu(row.key, $event)">
-                      <fvdr-icon name="more" />
-                    </button>
-                    <div class="menu" *ngIf="menuFor === row.key">
-                      <button type="button" class="menu-item" (click)="startEdit(row, $event)">
-                        <fvdr-icon name="edit" />
-                        Edit
-                      </button>
-                      <button type="button" class="menu-item menu-item--danger" (click)="deleteRule(row.key, $event)">
-                        <fvdr-icon name="trash" />
-                        Delete
-                      </button>
-                    </div>
-                  </ng-container>
-                </div>
               </div>
             </div>
 
@@ -467,7 +454,7 @@ const SEED_RULES: FileTypeRule[] = [
 
           </div>
 
-          <footer class="edit-bar" *ngIf="hasDrafts">
+          <footer class="edit-bar">
             <fvdr-btn variant="secondary" label="Cancel" (clicked)="cancelAll()" />
             <fvdr-btn label="Save" (clicked)="saveAll()" />
             <div class="warn" *ngIf="lowerAccessWarning as warning">
@@ -478,141 +465,6 @@ const SEED_RULES: FileTypeRule[] = [
         </ng-template>
 
       </div>
-
-      <fvdr-modal
-        [visible]="modalOpen"
-        title="Set permissions by file type"
-        size="md"
-        confirmLabel="Apply"
-        cancelLabel="Cancel"
-        (confirmed)="applyModal()"
-        (cancelled)="closeModal()"
-        (closed)="onModalClosed()"
-      >
-        <div class="m-form">
-
-          <div class="m-field">
-            <span class="m-label">File types</span>
-            <div class="field" [class.is-open]="modalPicker === 'types'" [class.is-error]="!!modalErrors.types" (click)="toggleModalPicker('types')">
-              <span class="chip" *ngFor="let t of modalDraft.types">
-                {{ t }}
-                <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + t" (click)="modalRemoveType(t, $event)">
-                  <fvdr-icon name="close" />
-                </button>
-              </span>
-              <span class="field-placeholder" *ngIf="!modalDraft.types.length">Select</span>
-              <button *ngIf="modalDraft.types.length" type="button" class="clear-btn" aria-label="Clear file types" (click)="modalClearTypes($event)">
-                <fvdr-icon name="close" />
-              </button>
-              <fvdr-icon name="chevron-down" class="field-chev" />
-            </div>
-            <div class="field-error" *ngIf="modalErrors.types">{{ modalErrors.types }}</div>
-            <div class="m-panel" *ngIf="modalPicker === 'types'">
-              <fvdr-search placeholder="Search" [(ngModel)]="pickerQuery" />
-              <div class="picker-list">
-                <div class="picker-cat" *ngFor="let cat of filteredCategories">
-                  <fvdr-checkbox
-                    [label]="cat.label"
-                    [checked]="allModalTypesOf(cat.types)"
-                    [indeterminate]="someModalTypesOf(cat.types)"
-                    (checkedChange)="modalToggleCategory(cat.types, $event)"
-                  />
-                  <div class="picker-sub">
-                    <fvdr-checkbox
-                      *ngFor="let t of cat.types"
-                      [label]="t"
-                      [checked]="isModalTypeSelected(t)"
-                      (checkedChange)="modalToggleType(t)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="m-field">
-            <span class="m-label">Permission</span>
-            <div class="field perm-field m-full" [class.is-open]="modalPicker === 'perm'" (click)="toggleModalPicker('perm')">
-              <fvdr-icon [name]="permIcon(modalDraft.level)" />
-              <span>{{ levelLabels[modalDraft.level] }}</span>
-              <fvdr-icon name="chevron-down" class="field-chev" />
-            </div>
-            <div class="m-panel" *ngIf="modalPicker === 'perm'">
-              <button
-                *ngFor="let o of levelOptions"
-                type="button"
-                class="perm-option"
-                [class.is-selected]="o.level === modalDraft.level"
-                (click)="modalPickLevel(o.level)"
-              >
-                <fvdr-icon [name]="o.icon" />
-                <span>{{ o.label }}</span>
-              </button>
-            </div>
-          </div>
-
-          <fvdr-checkbox
-            label="Apply to files that have no access"
-            [checked]="modalDraft.applyNoAccess"
-            (checkedChange)="setApplyNoAccess($event)"
-          />
-
-          <div class="m-field">
-            <span class="m-label">Groups</span>
-            <div class="field" [class.is-open]="modalPicker === 'groups'" [class.is-error]="!!modalErrors.groups" (click)="toggleModalPicker('groups')">
-              <span class="chip chip--group" *ngFor="let g of modalDraft.groups">
-                <fvdr-icon [name]="g === allGroupsLabel ? 'users-groups' : 'nav-participants'" />
-                {{ g }}
-                <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + g" (click)="modalRemoveGroup(g, $event)">
-                  <fvdr-icon name="close" />
-                </button>
-              </span>
-              <span class="field-placeholder" *ngIf="!modalDraft.groups.length">Select</span>
-              <button *ngIf="modalDraft.groups.length" type="button" class="clear-btn" aria-label="Clear groups" (click)="modalClearGroups($event)">
-                <fvdr-icon name="close" />
-              </button>
-              <fvdr-icon name="chevron-down" class="field-chev" />
-            </div>
-            <div class="field-error" *ngIf="modalErrors.groups">{{ modalErrors.groups }}</div>
-            <div class="m-panel" *ngIf="modalPicker === 'groups'">
-              <fvdr-checkbox
-                [label]="allGroupsLabel"
-                [checked]="isModalGroupSelected(allGroupsLabel)"
-                (checkedChange)="modalToggleGroup(allGroupsLabel)"
-              />
-              <fvdr-checkbox
-                *ngFor="let g of groupOptions"
-                [label]="g"
-                [checked]="isModalGroupSelected(g)"
-                [disabled]="isModalGroupSelected(allGroupsLabel)"
-                (checkedChange)="modalToggleGroup(g)"
-              />
-            </div>
-          </div>
-
-          <div class="m-field">
-            <button type="button" class="m-link" (click)="toggleModalPicker('folders')">Select folders</button>
-            <div class="m-chips" *ngIf="modalDraft.folders.length">
-              <span class="chip" *ngFor="let f of modalDraft.folders">
-                <fvdr-icon name="folder" />
-                {{ f }}
-                <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + f" (click)="modalRemoveFolder(f, $event)">
-                  <fvdr-icon name="close" />
-                </button>
-              </span>
-            </div>
-            <div class="m-panel" *ngIf="modalPicker === 'folders'">
-              <fvdr-checkbox
-                *ngFor="let f of folderOptions"
-                [label]="f"
-                [checked]="modalDraft.folders.includes(f)"
-                (checkedChange)="modalToggleFolder(f)"
-              />
-            </div>
-          </div>
-
-        </div>
-      </fvdr-modal>
 
       <fvdr-toast-host />
     </div>
@@ -739,6 +591,17 @@ const SEED_RULES: FileTypeRule[] = [
     .rules-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
     .variant-switch { display: flex; align-items: center; gap: var(--space-3); }
     .variant-caption { font-size: var(--text-caption1-size); color: var(--color-text-secondary); }
+    .rules-note {
+      align-self: flex-start;
+      display: inline-flex; align-items: flex-start; gap: var(--space-2);
+      padding: 6px var(--space-2);
+      background: var(--primitive-indigo-50);
+      border-radius: var(--radius-sm);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-base); line-height: 20px;
+    }
+    .rules-note fvdr-icon { flex-shrink: 0; color: var(--color-text-secondary); }
+    .rules-note p { margin: 0; }
     .rules-table { display: flex; flex-direction: column; }
     .rule-grid {
       display: grid;
@@ -749,18 +612,18 @@ const SEED_RULES: FileTypeRule[] = [
       grid-template-columns: minmax(190px, 1fr) minmax(220px, 1.3fr) 434px;
     }
     .rule-grid.grid--inline {
-      grid-template-columns: minmax(190px, 1fr) minmax(220px, 1.3fr) 240px;
+      grid-template-columns: 204px minmax(260px, 1.7fr) minmax(220px, 1fr);
+      column-gap: 0;
     }
-    .rule-grid.grid--read {
-      grid-template-columns: minmax(190px, 1fr) minmax(220px, 1.3fr) 240px 40px;
-    }
-    .tbl-head {
+    .rule-grid.grid--inline > * { padding-left: var(--space-4); padding-right: var(--space-4); }
+        .tbl-head {
       min-height: 48px;
       background: var(--color-stone-200);
+      font-size: var(--font-size-base);
       font-weight: 600;
     }
     .tbl-row {
-      min-height: 56px;
+      min-height: 40px;
       border-bottom: 1px solid var(--color-divider);
       position: relative;
     }
@@ -769,18 +632,19 @@ const SEED_RULES: FileTypeRule[] = [
     .tbl-row.is-editing:hover { background: var(--color-primary-50); }
     .tbl-row.is-muted { opacity: 0.6; }
 
-    .cell-field { position: relative; min-width: 0; padding: var(--space-2) 0; }
-    .static { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: 36px; }
+    .cell-field { position: relative; min-width: 0; padding: var(--space-1) 0; }
+    .static { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: 32px; }
+    .rule-grid.grid--inline .static { padding-right: var(--space-6); }
     .tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
     .tag {
       display: inline-flex; align-items: center; gap: var(--space-1);
       height: 24px; padding: 0 var(--space-2);
       background: var(--color-stone-300);
       border-radius: var(--radius-sm);
-      font-size: var(--font-size-base); color: var(--color-text-primary);
+      font-size: var(--text-caption1-size); color: var(--color-text-primary);
       white-space: nowrap;
     }
-    .tag--group { background: var(--color-stone-200); border: 1px solid var(--color-stone-400); }
+    .tag--group { background: var(--color-stone-300); }
     .tag--group fvdr-icon { color: var(--color-info-500); }
 
     .edit-ic {
@@ -791,14 +655,25 @@ const SEED_RULES: FileTypeRule[] = [
     .tbl-row:hover .edit-ic,
     .edit-ic:focus-visible { opacity: 1; }
 
+    /* Delete rule (version D): trash on row hover, in the File type column */
+    .row-del {
+      position: absolute; right: var(--space-2); top: 50%; transform: translateY(-50%);
+      background: none; border: none; padding: var(--space-1); cursor: pointer;
+      display: inline-flex; color: var(--color-stone-600);
+      border-radius: var(--radius-sm); opacity: 0;
+    }
+    .row-del:hover { color: var(--color-error-600); background: var(--color-hover-bg); }
+    .tbl-row:hover .row-del,
+    .row-del:focus-visible { opacity: 1; }
+
     /* Input-style field: chips with remove buttons, chevron on the right */
     .field {
       position: relative;
-      min-height: 36px;
+      min-height: 32px;
       display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);
-      padding: var(--space-1) var(--space-8) var(--space-1) var(--space-2);
+      padding: 4px var(--space-8) 4px var(--space-3);
       background: var(--color-stone-0);
-      border: 1px solid var(--color-stone-400);
+      border: 1px solid var(--color-stone-500);
       border-radius: var(--radius-sm);
       cursor: text;
       font-size: var(--font-size-base);
@@ -814,11 +689,12 @@ const SEED_RULES: FileTypeRule[] = [
     .chip {
       display: inline-flex; align-items: center; gap: var(--space-1);
       height: 24px; padding: 0 var(--space-1) 0 var(--space-2);
+      font-size: var(--text-caption1-size);
       background: var(--color-stone-300);
       border-radius: var(--radius-sm);
       white-space: nowrap;
     }
-    .chip--group { background: var(--color-stone-200); border: 1px solid var(--color-stone-400); }
+    .chip--group { background: var(--color-stone-300); }
     .chip--group fvdr-icon { color: var(--color-info-500); }
     .chip-x {
       background: none; border: none; padding: 0; cursor: pointer;
@@ -832,42 +708,13 @@ const SEED_RULES: FileTypeRule[] = [
 
     .picker {
       position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 20;
-      width: 320px; max-height: 360px; overflow-y: auto;
+      width: 380px; max-height: 360px; overflow-y: auto;
       background: var(--color-stone-0);
-      border: 1px solid var(--color-divider);
-      border-radius: var(--radius-md);
-      padding: var(--space-3);
-      display: flex; flex-direction: column; gap: var(--space-2);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-popup);
+      display: flex; flex-direction: column;
     }
     .picker--groups { width: 280px; }
-
-    /* "Set permissions by file type" dialog (version A) */
-    .m-form { display: flex; flex-direction: column; gap: var(--space-4); }
-    .m-field { position: relative; display: flex; flex-direction: column; gap: var(--space-2); }
-    .m-label { font-size: var(--font-size-base); font-weight: 600; color: var(--color-text-primary); }
-    .m-full { width: 100%; }
-    .m-panel {
-      display: flex; flex-direction: column; gap: var(--space-2);
-      max-height: 240px; overflow-y: auto;
-      padding: var(--space-3);
-      border: 1px solid var(--color-divider);
-      border-radius: var(--radius-md);
-      background: var(--color-stone-0);
-    }
-    .m-panel .perm-option { height: 40px; }
-    .m-panel .picker-sub { padding-left: var(--space-6); }
-    .m-link {
-      align-self: flex-start;
-      background: none; border: none; padding: 0; cursor: pointer;
-      font: inherit; font-size: var(--font-size-base); color: var(--color-primary-500);
-    }
-    .m-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-    .clear-btn {
-      position: absolute; right: var(--space-8); top: 50%; transform: translateY(-50%);
-      background: none; border: none; padding: 0; cursor: pointer;
-      display: inline-flex; color: var(--color-stone-600);
-    }
-    .clear-btn:hover { color: var(--color-text-primary); }
 
     /* Single permission shown in preview (version A) */
     .perm-value {
@@ -879,17 +726,9 @@ const SEED_RULES: FileTypeRule[] = [
     .perm-trigger { cursor: pointer; border-radius: var(--radius-sm); padding: 0 var(--space-2); }
     .perm-trigger:hover,
     .perm-trigger.is-open { background: var(--color-hover-bg); }
-    .perm-chev {
-      margin-left: auto; color: var(--color-stone-600);
-      opacity: 0; transition: opacity 0.15s ease;
-    }
-    .perm-trigger:hover .perm-chev,
-    .perm-trigger.is-open .perm-chev { opacity: 1; }
+    .perm-chev { margin-left: auto; color: var(--color-stone-600); }
+    .tbl-row.is-editing .perm-chev { color: var(--color-primary-500); }
 
-    /* Permission dropdown (version A) */
-    .perm-field { width: 240px; cursor: pointer; flex-wrap: nowrap; }
-    .perm-field span { white-space: nowrap; }
-    .perm-field fvdr-icon { color: var(--color-text-secondary); }
     .picker--perm {
       width: 240px; max-height: none;
       padding: var(--space-1) 0; gap: 0;
@@ -905,35 +744,13 @@ const SEED_RULES: FileTypeRule[] = [
     .perm-option:hover { background: var(--color-hover-bg); }
     .perm-option.is-selected { background: var(--color-primary-50); }
     .perm-option fvdr-icon { color: var(--color-text-secondary); }
-    .picker-list { display: flex; flex-direction: column; gap: var(--space-2); }
-    .picker-sub { display: flex; flex-direction: column; gap: var(--space-2); padding-left: var(--space-6); }
-
-    /* ── Row actions (A) ── */
-    .cell-actions { position: relative; display: flex; justify-content: flex-end; }
-    .more-btn {
-      background: none; border: none; cursor: pointer;
-      width: 32px; height: 32px; padding: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      color: var(--color-text-secondary); border-radius: var(--radius-sm);
-    }
-    .more-btn:hover { background: var(--color-hover-bg); color: var(--color-text-primary); }
-    .menu {
-      position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 30;
-      min-width: 160px;
-      display: flex; flex-direction: column;
-      background: var(--color-stone-0);
-      border: 1px solid var(--color-divider);
-      border-radius: var(--radius-md);
-      padding: var(--space-1) 0;
-    }
-    .menu-item {
-      display: flex; align-items: center; gap: var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      background: none; border: none; cursor: pointer;
-      font: inherit; color: var(--color-text-primary); text-align: left; white-space: nowrap;
-    }
-    .menu-item:hover { background: var(--color-hover-bg); }
-    .menu-item--danger { color: var(--color-error-600); }
+    .picker > fvdr-search { display: block; padding: var(--space-4); background: var(--color-stone-100); border-bottom: 1px solid var(--color-divider); }
+    .picker-list { display: flex; flex-direction: column; padding: var(--space-2) 0; }
+    .picker-row { height: 40px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); }
+    .picker-row--cat { padding-left: var(--space-4); }
+    .cat-chev { color: var(--color-stone-600); flex-shrink: 0; }
+    .picker-sub { display: flex; flex-direction: column; }
+    .picker-sub .picker-row { padding-left: 48px; }
 
     /* ── Empty state ── */
     .empty {
@@ -961,9 +778,10 @@ const SEED_RULES: FileTypeRule[] = [
 
     /* ── Footer for pending changes ── */
     .edit-bar {
+      height: 72px; box-sizing: border-box;
       flex-shrink: 0;
-      display: flex; align-items: center; gap: var(--space-3);
-      padding: var(--space-4) var(--space-6);
+      display: flex; align-items: center; gap: var(--space-4);
+      padding: 0 var(--space-6);
       background: var(--color-stone-0);
       border-top: 1px solid var(--color-divider);
     }
@@ -998,7 +816,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   // ── State ─────────────────────────────────────────────────
   view: View = 'documents';
-  variant: Variant = 'read';
+  variant: Variant = 'inline';
   sidebarCollapsed = false;
 
   rules: FileTypeRule[] = SEED_RULES.map(r => ({ ...r, types: [...r.types], groups: [...r.groups] }));
@@ -1010,18 +828,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   /** Open type/group picker, if any. */
   picker: { id: number; kind: FieldKind } | null = null;
   pickerQuery = '';
-  /** Open row actions menu (version A). */
-  menuFor: number | null = null;
-
-  /** "Set permissions by file type" dialog, used for Add rule in version A. */
-  modalOpen = false;
-  modalDraft: ModalDraft = { types: [], groups: [], level: DEFAULT_LEVEL, applyNoAccess: false, folders: [] };
-  modalErrors: FieldErrors = {};
-  modalPicker: ModalPicker | null = null;
-  private ignoreNextModalClose = false;
-  /** Rule being edited in the dialog; null when adding a new rule. */
-  modalRuleId: number | null = null;
-  readonly folderOptions = FOLDER_OPTIONS;
 
   navItems: SidebarNavItem[] = [];
 
@@ -1036,7 +842,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   get hasDrafts(): boolean { return Object.keys(this.drafts).length > 0; }
 
   get gridClass(): string {
-    if (this.variant === 'read') return 'grid--read';
     return this.variant === 'inline' ? 'grid--inline' : 'grid--click';
   }
 
@@ -1066,7 +871,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   /** Warning shown in version C when a pending change lowers access for existing files. */
   get lowerAccessWarning(): string | null {
-    if (this.variant === 'read') return null;
     for (const rule of this.rules) {
       const d = this.drafts[rule.id];
       if (d && d.level < rule.level) {
@@ -1092,12 +896,12 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   /** Edit icon next to chips — only in C, only on rows that are not being edited. */
   pencilVisible(row: TableRow): boolean {
-    return this.variant !== 'read' && !row.editing && !!row.rule;
+    return !row.editing && !!row.rule;
   }
 
-  /** Permission segments respond to clicks: in C always, in A only while editing. */
+  /** Permission segments respond to clicks in every remaining version. */
   isLive(row: TableRow): boolean {
-    return this.variant !== 'read' || row.editing;
+    return true;
   }
 
   /** Permission dropdown (D): choosing a level sets the draft and closes the list. */
@@ -1153,8 +957,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   // ── Editing model ─────────────────────────────────────────
 
   private blank(): RuleState {
-    // Version A has no status control, so new rules start active there.
-    return { enabled: this.variant === 'read', types: [], groups: [], level: DEFAULT_LEVEL };
+    return { enabled: true, types: [], groups: [], level: DEFAULT_LEVEL };
   }
 
   /** Create a draft for a row (copying its saved values) if it does not have one yet. */
@@ -1180,168 +983,12 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   }
 
   addRule(): void {
-    this.menuFor = null;
-    if (this.variant === 'read') {
-      this.openModal();
-      return;
-    }
     if (this.drafts[0]) return;
     this.ensure(0, null);
   }
 
-  // ── "Set permissions by file type" dialog (version A) ─────
-
-  openModal(rule: FileTypeRule | null = null): void {
-    this.modalRuleId = rule ? rule.id : null;
-    this.modalDraft = rule
-      ? { types: [...rule.types], groups: [...rule.groups], level: rule.level, applyNoAccess: !!rule.applyNoAccess, folders: [...(rule.folders ?? [])] }
-      : { types: [], groups: [], level: DEFAULT_LEVEL, applyNoAccess: false, folders: [] };
-    this.modalErrors = {};
-    this.modalPicker = null;
-    this.modalOpen = true;
-  }
-
-  closeModal(): void {
-    this.modalOpen = false;
-    this.modalPicker = null;
-  }
-
-  /** The DS modal emits `closed` right after `confirmed`; a failed Apply must keep the dialog open. */
-  onModalClosed(): void {
-    if (this.ignoreNextModalClose) {
-      this.ignoreNextModalClose = false;
-      return;
-    }
-    this.closeModal();
-  }
-
-  toggleModalPicker(kind: ModalPicker): void {
-    this.modalPicker = this.modalPicker === kind ? null : kind;
-    this.pickerQuery = '';
-  }
-
-  isModalTypeSelected(type: string): boolean {
-    return this.modalDraft.types.includes(type);
-  }
-
-  allModalTypesOf(types: string[]): boolean {
-    return types.length > 0 && types.every(t => this.isModalTypeSelected(t));
-  }
-
-  someModalTypesOf(types: string[]): boolean {
-    return types.some(t => this.isModalTypeSelected(t)) && !this.allModalTypesOf(types);
-  }
-
-  modalToggleType(type: string): void {
-    const list = this.modalDraft.types;
-    this.modalDraft = { ...this.modalDraft, types: list.includes(type) ? list.filter(t => t !== type) : [...list, type] };
-    this.modalErrors = { ...this.modalErrors, types: undefined };
-  }
-
-  modalToggleCategory(types: string[], checked: boolean): void {
-    const rest = this.modalDraft.types.filter(t => !types.includes(t));
-    this.modalDraft = { ...this.modalDraft, types: checked ? [...rest, ...types] : rest };
-    this.modalErrors = { ...this.modalErrors, types: undefined };
-  }
-
-  isModalGroupSelected(group: string): boolean {
-    return this.modalDraft.groups.includes(group);
-  }
-
-  modalToggleGroup(group: string): void {
-    const list = this.modalDraft.groups;
-    let next: string[];
-    if (group === ALL_GROUPS) {
-      next = list.includes(ALL_GROUPS) ? [] : [ALL_GROUPS];
-    } else {
-      const without = list.filter(g => g !== ALL_GROUPS);
-      next = without.includes(group) ? without.filter(g => g !== group) : [...without, group];
-    }
-    this.modalDraft = { ...this.modalDraft, groups: next };
-    this.modalErrors = { ...this.modalErrors, groups: undefined };
-  }
-
-  modalToggleFolder(folder: string): void {
-    const list = this.modalDraft.folders;
-    this.modalDraft = { ...this.modalDraft, folders: list.includes(folder) ? list.filter(f => f !== folder) : [...list, folder] };
-  }
-
-  modalRemoveType(type: string, event: MouseEvent): void {
-    event.stopPropagation();
-    this.modalDraft = { ...this.modalDraft, types: this.modalDraft.types.filter(t => t !== type) };
-  }
-
-  modalRemoveGroup(group: string, event: MouseEvent): void {
-    event.stopPropagation();
-    this.modalDraft = { ...this.modalDraft, groups: this.modalDraft.groups.filter(g => g !== group) };
-  }
-
-  modalRemoveFolder(folder: string, event: MouseEvent): void {
-    event.stopPropagation();
-    this.modalDraft = { ...this.modalDraft, folders: this.modalDraft.folders.filter(f => f !== folder) };
-  }
-
-  modalClearTypes(event: MouseEvent): void {
-    event.stopPropagation();
-    this.modalDraft = { ...this.modalDraft, types: [] };
-  }
-
-  modalClearGroups(event: MouseEvent): void {
-    event.stopPropagation();
-    this.modalDraft = { ...this.modalDraft, groups: [] };
-  }
-
-  modalPickLevel(level: number): void {
-    this.modalDraft = { ...this.modalDraft, level };
-    this.modalPicker = null;
-  }
-
-  setApplyNoAccess(checked: boolean): void {
-    this.modalDraft = { ...this.modalDraft, applyNoAccess: checked };
-  }
-
-  applyModal(): void {
-    const d = this.modalDraft;
-    const errors: FieldErrors = {};
-    if (!d.types.length) errors.types = 'Choose at least one file type';
-    if (!d.groups.length) errors.groups = 'Choose at least one group';
-    this.modalErrors = errors;
-    if (errors.types || errors.groups) {
-      this.ignoreNextModalClose = true;
-      return;
-    }
-
-    const values = {
-      types: [...d.types],
-      groups: [...d.groups],
-      level: d.level,
-      applyNoAccess: d.applyNoAccess,
-      folders: [...d.folders],
-    };
-    if (this.modalRuleId === null) {
-      this.rules = [{ id: this.nextRuleId++, enabled: true, ...values }, ...this.rules];
-    } else {
-      const id = this.modalRuleId;
-      this.rules = this.rules.map(r => (r.id === id ? { ...r, ...values } : r));
-    }
-    this.toast.show({ variant: 'success', message: 'File type rule saved. Existing files were updated.' });
-    this.closeModal();
-  }
-
-  startEdit(row: TableRow, event: MouseEvent): void {
-    event.stopPropagation();
-    this.menuFor = null;
-    if (row.rule) this.openModal(row.rule);
-  }
-
-  toggleMenu(key: number, event: MouseEvent): void {
-    event.stopPropagation();
-    this.menuFor = this.menuFor === key ? null : key;
-  }
-
   deleteRule(key: number, event: MouseEvent): void {
     event.stopPropagation();
-    this.menuFor = null;
     this.rules = this.rules.filter(r => r.id !== key);
     const remaining = { ...this.drafts };
     delete remaining[key];
@@ -1435,7 +1082,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
     this.drafts = {};
     this.errors = {};
     this.picker = null;
-    this.menuFor = null;
   }
 
   saveAll(): void {
@@ -1480,14 +1126,11 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   onDocMouseDown(e: MouseEvent): void {
     const target = e.target as Element | null;
     if (this.picker && !target?.closest?.('.picker, .field, .perm-trigger')) this.picker = null;
-    if (this.menuFor !== null && !target?.closest?.('.menu, .more-btn')) this.menuFor = null;
   }
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.picker = null;
-    this.menuFor = null;
-    this.modalPicker = null;
   }
 
   ngOnInit(): void { this.tracker.trackPageView(SLUG); }
