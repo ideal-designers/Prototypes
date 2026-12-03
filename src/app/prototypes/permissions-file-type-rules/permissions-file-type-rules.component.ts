@@ -738,7 +738,7 @@ const SEED_RULES: FileTypeRule[] = [
 
     /* Single permission shown in preview (version A) */
     .perm-value {
-      min-height: 36px; width: 100%;
+      min-height: 36px; width: fit-content; max-width: 100%;
       display: flex; align-items: center; gap: var(--space-3);
       font-size: var(--font-size-base); color: var(--color-text-primary);
     }
