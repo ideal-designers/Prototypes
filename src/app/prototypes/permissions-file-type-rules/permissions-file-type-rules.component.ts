@@ -437,7 +437,7 @@ const SEED_RULES: FileTypeRule[] = [
         (cancelled)="cancelDelete()"
         (closed)="cancelDelete()"
       >
-        <p class="confirm-text">You can recover it later if necessary. Delete <strong>rule</strong>?</p>
+        <p class="confirm-text">You can't recover it later. Are you sure you want to delete rule?</p>
       </fvdr-modal>
 
       <fvdr-toast-host />
