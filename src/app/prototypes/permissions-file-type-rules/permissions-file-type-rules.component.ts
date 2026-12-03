@@ -699,6 +699,8 @@ const SEED_RULES: FileTypeRule[] = [
     .field-placeholder { color: var(--color-text-placeholder); padding: 0 var(--space-1); }
     .field-chev {
       position: absolute; right: var(--space-2); top: 50%;
+      transform: translateY(-50%);
+      display: block;
       color: var(--color-stone-600);
     }
     .chip {
