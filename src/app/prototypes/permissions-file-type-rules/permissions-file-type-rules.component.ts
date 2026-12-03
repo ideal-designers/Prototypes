@@ -255,6 +255,7 @@ const SEED_RULES: FileTypeRule[] = [
                 class="tbl-row rule-grid grid--inline"
                 [class.is-editing]="row.editing"
                 [class.is-muted]="hasDrafts && !row.editing"
+                (click)="enterEdit(row)"
               >
                 <!-- File types -->
                 <div class="cell-field">
@@ -623,6 +624,7 @@ const SEED_RULES: FileTypeRule[] = [
       position: relative;
     }
     .tbl-row:hover { background: var(--color-hover-bg); }
+    .tbl-row:not(.is-editing) { cursor: pointer; }
     .tbl-row.is-editing { background: var(--color-primary-50); }
     .tbl-row.is-editing:hover { background: var(--color-primary-50); }
     .tbl-row.is-muted { opacity: 0.6; }
@@ -913,6 +915,12 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   /** Fields render as inputs only while the row is being edited. */
   inputMode(row: TableRow): boolean {
     return row.editing;
+  }
+
+  /** Clicking a saved rule row anywhere switches it to edit state (the draft copies its saved values). */
+  enterEdit(row: TableRow): void {
+    if (!row.rule || row.editing) return;
+    this.ensure(row.key, row.rule);
   }
 
   /** Edit icon next to chips — only in C, only on rows that are not being edited. */
