@@ -393,7 +393,7 @@ const SEED_RULES: FileTypeRule[] = [
                     aria-label="Delete rule"
                     fvdrTooltip="Delete rule"
                     tooltipPosition="top"
-                    (click)="deleteRule(row.key, $event)"
+                    (click)="askDelete(row.key, $event)"
                   >
                     <fvdr-icon name="trash" />
                   </button>
@@ -425,6 +425,20 @@ const SEED_RULES: FileTypeRule[] = [
         </ng-template>
 
       </div>
+
+      <fvdr-modal
+        [visible]="pendingDeleteKey !== null"
+        title="Delete rule"
+        size="s"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        confirmVariant="danger"
+        (confirmed)="confirmDelete()"
+        (cancelled)="cancelDelete()"
+        (closed)="cancelDelete()"
+      >
+        <p class="confirm-text">You can recover it later if necessary. Delete <strong>rule</strong>?</p>
+      </fvdr-modal>
 
       <fvdr-toast-host />
     </div>
@@ -706,6 +720,8 @@ const SEED_RULES: FileTypeRule[] = [
     .picker-sub { display: flex; flex-direction: column; }
     .picker-sub .picker-row { padding-left: 48px; }
 
+    .confirm-text { margin: 0; font-size: var(--font-size-base); line-height: 24px; color: var(--color-text-primary); }
+
     /* ── Empty state ── */
     .empty {
       flex: 1;
@@ -780,6 +796,8 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   /** Open type/group picker, if any. */
   picker: { id: number; kind: FieldKind } | null = null;
   pickerQuery = '';
+  /** Rule waiting for delete confirmation. */
+  pendingDeleteKey: number | null = null;
 
   navItems: SidebarNavItem[] = [];
 
@@ -930,8 +948,19 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
     this.ensure(0, null);
   }
 
-  deleteRule(key: number, event: MouseEvent): void {
+  askDelete(key: number, event: MouseEvent): void {
     event.stopPropagation();
+    this.pendingDeleteKey = key;
+  }
+
+  cancelDelete(): void {
+    this.pendingDeleteKey = null;
+  }
+
+  confirmDelete(): void {
+    const key = this.pendingDeleteKey;
+    this.pendingDeleteKey = null;
+    if (key === null) return;
     this.rules = this.rules.filter(r => r.id !== key);
     const remaining = { ...this.drafts };
     delete remaining[key];
