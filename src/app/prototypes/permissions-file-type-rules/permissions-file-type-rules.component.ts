@@ -852,14 +852,32 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   /** True when there is something to save: a new rule, or a saved rule whose values differ from its draft. */
   get hasChanges(): boolean {
-    return Object.entries(this.drafts).some(([k, d]) => {
-      const rule = Number(k) < 0 ? undefined : this.rules.find(r => r.id === Number(k));
-      if (!rule) return true;
-      return rule.enabled !== d.enabled
-        || rule.level !== d.level
-        || !sameItems(rule.types, d.types)
-        || !sameItems(rule.groups, d.groups);
-    });
+    return Object.entries(this.drafts).some(([k, d]) => this.isDraftChanged(Number(k), d));
+  }
+
+  /** A new rule always counts as a change; a saved rule counts only when its draft differs from it. */
+  private isDraftChanged(key: number, d: RuleState): boolean {
+    const rule = key < 0 ? undefined : this.rules.find(r => r.id === key);
+    if (!rule) return true;
+    return rule.enabled !== d.enabled
+      || rule.level !== d.level
+      || !sameItems(rule.types, d.types)
+      || !sameItems(rule.groups, d.groups);
+  }
+
+  /** Drops edit drafts of saved rules that have no changes, so their rows leave edit state. */
+  private discardUnchangedDrafts(): void {
+    const kept: Record<number, RuleState> = {};
+    let removed = false;
+    for (const [k, d] of Object.entries(this.drafts)) {
+      const key = Number(k);
+      if (key > 0 && !this.isDraftChanged(key, d)) {
+        removed = true;
+        continue;
+      }
+      kept[key] = d;
+    }
+    if (removed) this.drafts = kept;
   }
 
   get breadcrumbs(): { id: string; label: string }[] {
@@ -1173,6 +1191,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   onDocMouseDown(e: MouseEvent): void {
     const target = e.target as Element | null;
     if (this.picker && !target?.closest?.('.picker, .field, .perm-trigger')) this.picker = null;
+    if (!target?.closest?.('.tbl-row')) this.discardUnchangedDrafts();
   }
 
   @HostListener('document:keydown.escape')
