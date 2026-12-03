@@ -366,7 +366,7 @@ const SEED_RULES: FileTypeRule[] = [
                             [disabled]="isGroupSelected(row.key, allGroupsLabel)"
                             (checkedChange)="toggleGroup(row.key, g)"
                           />
-                          <fvdr-icon name="nav-participants" class="grp-icon" />
+                          <fvdr-icon [name]="g === allGroupsLabel ? 'users-groups' : 'participants'" class="grp-icon" />
                           <span>{{ g }}</span>
                         </div>
                       </div>
@@ -735,7 +735,7 @@ const SEED_RULES: FileTypeRule[] = [
     .picker--groups { width: 380px; }
     .picker--groups > fvdr-search { background: var(--color-stone-0); }
     .picker-row--group.is-checked { background: var(--color-primary-50); }
-    .grp-icon { color: var(--color-info-500); flex-shrink: 0; }
+    .grp-icon { color: var(--primitive-indigo-500); font-size: 16px; flex-shrink: 0; }
 
     /* Single permission shown in preview (version A) */
     .perm-value {
