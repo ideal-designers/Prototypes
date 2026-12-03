@@ -51,6 +51,7 @@ interface DocRow {
   room?: boolean;
   level: number;
   ruleManaged?: boolean;
+  ruleNote?: string;
 }
 
 interface Cell { on: boolean; top: boolean }
@@ -94,8 +95,8 @@ const DOCUMENTS: DocRow[] = [
   { name: 'Organizational chart and management', index: '2', type: 'folder', level: 7 },
   { name: 'Corporate DD — Product and Services', index: '3', type: 'folder', level: 2 },
   { name: 'Financial DD — Accounts Receivables', index: '4', type: 'folder', level: 2 },
-  { name: 'Key contacts by function', index: '5', type: 'xls', level: 2 },
-  { name: 'Tax accounting.xlsx', index: '6', type: 'xls', level: 2 },
+  { name: 'Key contacts by function', index: '5', type: 'xls', level: 5, ruleManaged: true, ruleNote: 'Set by a file type rule (XLSX, CSV, XLS). You can change permissions manually.' },
+  { name: 'Tax accounting.xlsx', index: '6', type: 'xls', level: 5, ruleManaged: true, ruleNote: 'Set by a file type rule (XLSX, CSV, XLS). You can change permissions manually.' },
   { name: 'Tax returns.pdf', index: '7', type: 'pdf', level: 2 },
   { name: 'Registration with tax authorities', index: '8', type: 'doc', level: 2, ruleManaged: true },
 ];
@@ -195,7 +196,7 @@ const SEED_RULES: FileTypeRule[] = [
                     type="button"
                     class="rule-mark"
                     aria-label="Permissions set by a file type rule"
-                    fvdrTooltip="Permissions set by a file type rule. Change them in File type rules."
+                    [fvdrTooltip]="d.ruleNote ?? 'Permissions set by a file type rule. Change them in File type rules.'"
                     tooltipPosition="top"
                     (click)="setView('rules')"
                   >
@@ -203,7 +204,14 @@ const SEED_RULES: FileTypeRule[] = [
                   </button>
                 </div>
                 <div class="bar">
-                  <span class="bar-cell" *ngFor="let c of cells(d.level)" [class.on]="c.on" [class.top]="c.top"></span>
+                  <span
+                    class="bar-cell"
+                    *ngFor="let c of cells(d.level); let i = index"
+                    [class.on]="c.on"
+                    [class.top]="c.top"
+                    [class.editable]="d.ruleManaged"
+                    (click)="setDocLevel(d, i + 1)"
+                  ></span>
                 </div>
               </div>
             </section>
@@ -795,7 +803,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   readonly groupOptions = GROUP_OPTIONS;
   readonly allGroupsLabel = ALL_GROUPS;
   readonly documentGroups = DOCUMENT_GROUPS;
-  readonly documents = DOCUMENTS;
+  documents: DocRow[] = DOCUMENTS.map(d => ({ ...d }));
   /** Precomputed bar states per level (0–7) — keeps template bindings stable. */
   private readonly levelCells: Cell[][] = Array.from({ length: PERM_COLS.length + 1 }, (_, level) =>
     Array.from({ length: PERM_COLS.length }, (_, i) => ({ on: i < level, top: i === level - 1 })),
@@ -902,6 +910,12 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   }
 
   trackRow = (_: number, row: TableRow): number => row.key;
+
+  /** Manual override of a rule-managed document's permission level. */
+  setDocLevel(doc: DocRow, level: number): void {
+    if (!doc.ruleManaged) return;
+    doc.level = level;
+  }
 
   // ── Navigation ────────────────────────────────────────────
 
