@@ -151,17 +151,20 @@ const SEED_RULES: FileTypeRule[] = [
         <!-- ═══ Documents entry ═══ -->
         <div class="content" *ngIf="view === 'documents'; else rulesView">
           <div class="toolbar">
-            <button type="button" class="tool-btn">Copy from another group</button>
-            <button type="button" class="tool-btn">
-              <fvdr-icon name="download" />
-              Export
-            </button>
             <button type="button" class="tool-btn" (click)="setView('rules')">
               <fvdr-icon name="settings-filter" />
               File type rules
               <fvdr-counter [value]="ruleCount" size="s" />
             </button>
-            <fvdr-search class="toolbar-search" placeholder="Search" />
+            <button type="button" class="tool-btn">
+              <fvdr-icon name="download" />
+              Export
+            </button>
+            <button type="button" class="tool-btn">
+              <fvdr-icon name="view-as" />
+              View as
+            </button>
+            <button type="button" class="link-btn">Permissions log</button>
           </div>
 
           <div class="split">
@@ -507,10 +510,9 @@ const SEED_RULES: FileTypeRule[] = [
     }
 
     /* ── Shared buttons ── */
-    .toolbar { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
-    .toolbar-search { margin-left: auto; width: 320px; }
+    .toolbar { display: flex; align-items: center; gap: var(--space-4); flex-shrink: 0; }
     .tool-btn {
-      height: 36px; padding: 0 var(--space-3);
+      height: 40px; padding: 0 var(--space-3);
       display: inline-flex; align-items: center; gap: var(--space-2);
       white-space: nowrap;
       background: var(--color-stone-0);
