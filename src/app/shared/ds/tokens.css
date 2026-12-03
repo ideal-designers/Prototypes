@@ -353,6 +353,9 @@
 
   /* ── Indigo / Beta status ── */
   --primitive-indigo-50:   #eef0ff;
+  /* ── Group icon colours (Permissions → Groups, Figma 1902-87627) ── */
+  --primitive-indigo-400:  #6d81dc;
+  --primitive-pink-400:    #eb5db0;
 
   /* ── Muted dark-green (section labels on dark hero) ── */
   --primitive-green-muted-dark: #4a7a68;
