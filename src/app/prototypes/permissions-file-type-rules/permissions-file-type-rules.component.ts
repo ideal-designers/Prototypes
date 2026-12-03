@@ -213,15 +213,20 @@ const SEED_RULES: FileTypeRule[] = [
                     <fvdr-icon name="settings-filter" />
                   </button>
                 </div>
-                <div class="bar">
-                  <span
-                    class="bar-cell"
-                    *ngFor="let c of cells(d.level); let i = index"
-                    [class.on]="c.on"
-                    [class.top]="c.top"
-                    [class.editable]="d.ruleManaged"
-                    (click)="setDocLevel(d, i + 1)"
-                  ></span>
+                <div class="bar-wrap">
+                  <span class="bar-slot">
+                    <fvdr-icon *ngIf="d.level === 0" name="close" />
+                  </span>
+                  <div class="bar">
+                    <span
+                      class="bar-cell"
+                      *ngFor="let c of cells(d.level); let i = index"
+                      [class.on]="c.on"
+                      [class.top]="c.top"
+                      [class.editable]="d.ruleManaged"
+                      (click)="setDocLevel(d, i + 1)"
+                    ></span>
+                  </div>
                 </div>
               </div>
             </section>
@@ -553,7 +558,7 @@ const SEED_RULES: FileTypeRule[] = [
     .group-row .chev { color: var(--color-stone-600); }
     .docs-head { gap: var(--space-4); }
     .doc-row {
-      min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 434px;
+      min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 458px;
       align-items: center; column-gap: var(--space-4);
       padding: 0 var(--space-4);
       border-bottom: 1px solid var(--color-divider);
@@ -572,22 +577,34 @@ const SEED_RULES: FileTypeRule[] = [
     }
 
     /* ── Permission bar (7 levels) ── */
-    .perm-heads { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .perm-heads { display: grid; grid-template-columns: repeat(7, 1fr); width: 458px; padding-left: 24px; box-sizing: border-box; }
     .perm-head {
       display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
       font-size: var(--text-caption1-size); font-weight: 400; color: var(--color-text-secondary);
       text-align: center;
     }
-    .bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
     .perm-head fvdr-icon { font-size: 16px; color: var(--color-text-primary); }
+    /* Permission slider as in Figma: 24px action slot, then 7 segments in one 16px bar with 1px borders. */
+    .bar-wrap { display: flex; align-items: center; }
+    .bar-slot {
+      width: 24px; height: 16px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--color-error-600); font-size: 16px;
+    }
+    .bar {
+      flex: 1; min-width: 0; height: 16px; display: flex;
+      border: 1px solid var(--color-stone-500); border-radius: 4px; overflow: hidden;
+    }
     .bar-cell {
-      height: 16px; border-radius: 2px;
+      flex: 1; height: 100%;
+      border-right: 1px solid var(--color-stone-500);
       background: var(--color-stone-300);
     }
+    .bar-cell:last-child { border-right: none; }
     .bar-cell.on { background: var(--color-primary-200); }
     .bar-cell.top { background: var(--color-primary-500); }
     .bar-cell.editable { cursor: pointer; }
-    .bar-cell.editable:hover { outline: 1px solid var(--color-primary-500); outline-offset: 1px; }
+    .bar-cell.editable:hover { box-shadow: inset 0 0 0 1px var(--color-primary-500); }
 
     /* ── Rules page ── */
     .rules-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
