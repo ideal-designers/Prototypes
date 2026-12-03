@@ -210,17 +210,6 @@ const SEED_RULES: FileTypeRule[] = [
                     tooltipPosition="top"
                     (click)="setView('rules')"
                   >Rules applied</button>
-                  <button
-                    *ngIf="d.ruleManaged && d.type !== 'xls'"
-                    type="button"
-                    class="rule-mark"
-                    aria-label="Permissions set by a file type rule"
-                    [fvdrTooltip]="d.ruleNote ?? 'Permissions set by a file type rule. Change them in File type rules.'"
-                    tooltipPosition="top"
-                    (click)="setView('rules')"
-                  >
-                    <fvdr-icon name="settings-filter" />
-                  </button>
                 </div>
                 <div class="bar-wrap">
                   <span class="bar-slot">
@@ -580,10 +569,6 @@ const SEED_RULES: FileTypeRule[] = [
       width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
       border-radius: var(--radius-sm); background: var(--color-primary-500);
       color: var(--color-stone-0); font-size: var(--text-caption1-size); font-weight: 600;
-    }
-    .rule-mark {
-      background: none; border: none; padding: 0; cursor: pointer;
-      color: var(--color-primary-500); display: inline-flex;
     }
     .rule-badge {
       flex-shrink: 0; height: 16px; padding: 0 var(--space-1);
