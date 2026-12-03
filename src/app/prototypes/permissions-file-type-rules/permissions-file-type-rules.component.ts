@@ -543,7 +543,7 @@ const SEED_RULES: FileTypeRule[] = [
     }
     .group-list { list-style: none; margin: 0; padding: 0; }
     .group-row {
-      height: 48px; display: flex; align-items: center; gap: var(--space-2);
+      height: 40px; display: flex; align-items: center; gap: var(--space-2);
       padding: 0 var(--space-4);
       border-bottom: 1px solid var(--color-divider);
       cursor: pointer;
@@ -553,7 +553,7 @@ const SEED_RULES: FileTypeRule[] = [
     .group-row .chev { color: var(--color-stone-600); }
     .docs-head { gap: var(--space-4); }
     .doc-row {
-      min-height: 48px; display: grid; grid-template-columns: minmax(0, 1fr) 434px;
+      min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 434px;
       align-items: center; column-gap: var(--space-4);
       padding: 0 var(--space-4);
       border-bottom: 1px solid var(--color-divider);
@@ -579,13 +579,14 @@ const SEED_RULES: FileTypeRule[] = [
       text-align: center;
     }
     .bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .perm-head fvdr-icon { font-size: 16px; color: var(--color-text-primary); }
     .bar-cell {
-      height: 8px; border-radius: 2px;
+      height: 16px; border-radius: 2px;
       background: var(--color-stone-300);
     }
     .bar-cell.on { background: var(--color-primary-200); }
     .bar-cell.top { background: var(--color-primary-500); }
-    .bar-cell.editable { cursor: pointer; height: 16px; }
+    .bar-cell.editable { cursor: pointer; }
     .bar-cell.editable:hover { outline: 1px solid var(--color-primary-500); outline-offset: 1px; }
 
     /* ── Rules page ── */
@@ -721,7 +722,7 @@ const SEED_RULES: FileTypeRule[] = [
       display: flex; align-items: center; gap: var(--space-2);
       font-size: var(--font-size-base); color: var(--color-text-primary);
     }
-    .perm-value fvdr-icon { color: var(--color-text-secondary); }
+    .perm-value fvdr-icon { font-size: 16px; color: var(--color-text-primary); }
     .perm-trigger { cursor: pointer; border-radius: var(--radius-sm); padding: 0 var(--space-2); }
     .perm-trigger:hover,
     .perm-trigger.is-open { background: var(--color-hover-bg); }
@@ -748,7 +749,7 @@ const SEED_RULES: FileTypeRule[] = [
     }
     .perm-option:hover { background: var(--color-hover-bg); }
     .perm-option.is-selected { background: var(--color-primary-50); }
-    .perm-option fvdr-icon { color: var(--color-text-secondary); }
+    .perm-option fvdr-icon { font-size: 16px; color: var(--color-text-primary); }
     .picker > fvdr-search { display: block; padding: var(--space-4); background: var(--color-stone-100); border-bottom: 1px solid var(--color-divider); }
     .picker-list { display: flex; flex-direction: column; padding: var(--space-2) 0; }
     .picker-row { height: 40px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); }
