@@ -152,7 +152,7 @@ const SEED_RULES: FileTypeRule[] = [
             <button type="button" class="tool-btn" (click)="setView('rules')">
               <fvdr-icon name="settings-filter" />
               File type rules
-              <fvdr-counter [value]="enabledRuleCount" size="s" />
+              <fvdr-counter [value]="ruleCount" size="s" />
             </button>
             <fvdr-search class="toolbar-search" placeholder="Search" />
           </div>
@@ -833,7 +833,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   // ── Derived ───────────────────────────────────────────────
 
-  get enabledRuleCount(): number { return this.rules.filter(r => r.enabled).length; }
+  get ruleCount(): number { return this.rules.length; }
 
   get hasDrafts(): boolean { return Object.keys(this.drafts).length > 0; }
 
