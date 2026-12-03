@@ -739,7 +739,7 @@ const SEED_RULES: FileTypeRule[] = [
     /* Single permission shown in preview (version A) */
     .perm-value {
       min-height: 36px; width: 100%;
-      display: flex; align-items: center; gap: var(--space-2);
+      display: flex; align-items: center; gap: var(--space-3);
       font-size: var(--font-size-base); color: var(--color-text-primary);
     }
     .perm-value fvdr-icon { font-size: 16px; color: var(--color-text-primary); }
@@ -747,7 +747,7 @@ const SEED_RULES: FileTypeRule[] = [
     .perm-trigger:hover,
     .perm-trigger.is-open { background: var(--color-hover-bg); }
     .perm-chev {
-      margin-left: auto; color: var(--color-stone-600);
+      color: var(--color-stone-600);
       opacity: 0; transition: opacity 0.15s ease;
     }
     .tbl-row:hover .perm-chev,
