@@ -202,7 +202,16 @@ const SEED_RULES: FileTypeRule[] = [
                   <fvdr-file-icon *ngIf="d.type" [type]="d.type" />
                   <span class="doc-title">{{ d.name }}</span>
                   <button
-                    *ngIf="d.ruleManaged"
+                    *ngIf="d.ruleManaged && d.type === 'xls'"
+                    type="button"
+                    class="rule-badge"
+                    aria-label="Rules applied"
+                    [fvdrTooltip]="d.ruleNote ?? 'Permissions set by a file type rule. Change them in File type rules.'"
+                    tooltipPosition="top"
+                    (click)="setView('rules')"
+                  >Rules applied</button>
+                  <button
+                    *ngIf="d.ruleManaged && d.type !== 'xls'"
                     type="button"
                     class="rule-mark"
                     aria-label="Permissions set by a file type rule"
@@ -337,7 +346,7 @@ const SEED_RULES: FileTypeRule[] = [
                       (click)="openPicker(row, 'groups')"
                     >
                       <span class="chip chip--group" *ngFor="let g of stateOf(row).groups">
-                        <fvdr-icon [name]="g === allGroupsLabel ? 'users-groups' : 'nav-participants'" />
+                        <fvdr-icon [name]="g === allGroupsLabel ? 'users-groups' : 'participants'" />
                         {{ g }}
                         <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + g" (click)="removeChip(row, 'groups', g, $event)">
                           <fvdr-icon name="close" />
@@ -378,7 +387,7 @@ const SEED_RULES: FileTypeRule[] = [
                   <ng-template #staticGroups>
                     <div class="static">
                       <span class="tag tag--group" *ngFor="let g of stateOf(row).groups">
-                        <fvdr-icon [name]="g === allGroupsLabel ? 'users-groups' : 'nav-participants'" />
+                        <fvdr-icon [name]="g === allGroupsLabel ? 'users-groups' : 'participants'" />
                         {{ g }}
                       </span>
                       <button
@@ -576,6 +585,13 @@ const SEED_RULES: FileTypeRule[] = [
       background: none; border: none; padding: 0; cursor: pointer;
       color: var(--color-primary-500); display: inline-flex;
     }
+    .rule-badge {
+      flex-shrink: 0; height: 16px; padding: 0 var(--space-1);
+      border: none; border-radius: var(--radius-sm); cursor: pointer;
+      background: var(--color-primary-50); color: var(--color-primary-500);
+      font-family: inherit; font-size: var(--text-caption1-size); font-weight: 600; line-height: 16px;
+      white-space: nowrap;
+    }
 
     /* ── Permission bar (7 levels) ── */
     .perm-heads { display: grid; grid-template-columns: repeat(7, 1fr); width: 458px; padding-left: 24px; box-sizing: border-box; }
@@ -712,7 +728,7 @@ const SEED_RULES: FileTypeRule[] = [
       white-space: nowrap;
     }
     .chip--group { background: var(--color-stone-300); }
-    .chip--group fvdr-icon { color: var(--color-info-500); }
+    .chip--group fvdr-icon { color: var(--primitive-indigo-500); font-size: 16px; flex-shrink: 0; }
     .chip-x {
       background: none; border: none; padding: 0; cursor: pointer;
       display: inline-flex; color: var(--color-stone-600);
