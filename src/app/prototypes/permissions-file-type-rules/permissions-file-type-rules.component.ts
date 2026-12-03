@@ -325,19 +325,28 @@ const SEED_RULES: FileTypeRule[] = [
                     <div class="field-error" *ngIf="errors[row.key]?.groups">{{ errors[row.key]?.groups }}</div>
 
                     <div class="picker picker--groups" *ngIf="isPicker(row, 'groups')">
+                      <fvdr-search placeholder="Search" [(ngModel)]="pickerQuery" />
                       <div class="picker-list">
-                        <fvdr-checkbox
-                          [label]="allGroupsLabel"
-                          [checked]="isGroupSelected(row.key, allGroupsLabel)"
-                          (checkedChange)="toggleGroup(row.key, allGroupsLabel)"
-                        />
-                        <fvdr-checkbox
-                          *ngFor="let g of groupOptions"
-                          [label]="g"
-                          [checked]="isGroupSelected(row.key, g)"
-                          [disabled]="isGroupSelected(row.key, allGroupsLabel)"
-                          (checkedChange)="toggleGroup(row.key, g)"
-                        />
+                        <div class="picker-row">
+                          <fvdr-checkbox
+                            [label]="allGroupsLabel"
+                            [checked]="isGroupSelected(row.key, allGroupsLabel)"
+                            (checkedChange)="toggleGroup(row.key, allGroupsLabel)"
+                          />
+                        </div>
+                        <div
+                          class="picker-row picker-row--group"
+                          *ngFor="let g of filteredGroupOptions"
+                          [class.is-checked]="isGroupSelected(row.key, g)"
+                        >
+                          <fvdr-checkbox
+                            [checked]="isGroupSelected(row.key, g)"
+                            [disabled]="isGroupSelected(row.key, allGroupsLabel)"
+                            (checkedChange)="toggleGroup(row.key, g)"
+                          />
+                          <fvdr-icon name="nav-participants" class="grp-icon" />
+                          <span>{{ g }}</span>
+                        </div>
                       </div>
                     </div>
                   </ng-container>
@@ -682,7 +691,10 @@ const SEED_RULES: FileTypeRule[] = [
       box-shadow: var(--shadow-popup);
       display: flex; flex-direction: column;
     }
-    .picker--groups { width: 280px; }
+    .picker--groups { width: 380px; }
+    .picker--groups > fvdr-search { background: var(--color-stone-0); }
+    .picker-row--group.is-checked { background: var(--color-primary-50); }
+    .grp-icon { color: var(--color-info-500); flex-shrink: 0; }
 
     /* Single permission shown in preview (version A) */
     .perm-value {
@@ -829,6 +841,11 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
     return FILE_TYPE_CATEGORIES
       .map(c => ({ label: c.label, types: c.types.filter(t => t.toLowerCase().includes(q)) }))
       .filter(c => c.types.length > 0);
+  }
+
+  get filteredGroupOptions(): string[] {
+    const q = this.pickerQuery.trim().toLowerCase();
+    return q ? this.groupOptions.filter(g => g.toLowerCase().includes(q)) : this.groupOptions;
   }
 
   /** Rows for the rules table: the new draft (if any) on top, then the saved rules. */
