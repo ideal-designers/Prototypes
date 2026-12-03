@@ -230,7 +230,7 @@ const SEED_RULES: FileTypeRule[] = [
           <div class="content">
 
             <div class="rules-top">
-              <fvdr-btn label="Add rule" iconName="plus" [disabled]="!!drafts[0]" (clicked)="addRule()" />
+              <fvdr-btn label="Add rule" iconName="plus" [disabled]="!canAddRule" (clicked)="addRule()" />
             </div>
 
             <div class="rules-note">
@@ -825,6 +825,8 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   /** Pending edits per row. Key 0 is a new rule. */
   drafts: Record<number, RuleState> = {};
+  /** Keys for unsaved new rules, counting down from -1 (saved rules use their real id). */
+  private nextNewKey = -1;
   errors: Record<number, FieldErrors> = {};
   /** Open type/group picker, if any. */
   picker: { id: number; kind: FieldKind } | null = null;
@@ -847,7 +849,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   /** True when there is something to save: a new rule, or a saved rule whose values differ from its draft. */
   get hasChanges(): boolean {
     return Object.entries(this.drafts).some(([k, d]) => {
-      const rule = Number(k) === 0 ? undefined : this.rules.find(r => r.id === Number(k));
+      const rule = Number(k) < 0 ? undefined : this.rules.find(r => r.id === Number(k));
       if (!rule) return true;
       return rule.enabled !== d.enabled
         || rule.level !== d.level
@@ -878,7 +880,8 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   /** Rows for the rules table: the new draft (if any) on top, then the saved rules. */
   get tableRows(): TableRow[] {
     const rows: TableRow[] = [];
-    if (this.drafts[0]) rows.push({ key: 0, rule: null, editing: true });
+    const newKeys = Object.keys(this.drafts).map(Number).filter(k => k < 0).sort((a, b) => b - a);
+    for (const key of newKeys) rows.push({ key, rule: null, editing: true });
     for (const rule of this.rules) {
       rows.push({ key: rule.id, rule, editing: !!this.drafts[rule.id] });
     }
@@ -999,9 +1002,15 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Add is enabled once every unsaved new rule has its required fields (file types and groups) filled. */
+  get canAddRule(): boolean {
+    return Object.entries(this.drafts).every(([k, d]) => Number(k) >= 0 || (d.types.length > 0 && d.groups.length > 0));
+  }
+
   addRule(): void {
-    if (this.drafts[0]) return;
-    this.ensure(0, null);
+    if (!this.canAddRule) return;
+    // New rules get negative keys so several can be drafted at once; saving assigns real ids.
+    this.ensure(this.nextNewKey--, null);
   }
 
   askDelete(key: number, event: MouseEvent): void {
@@ -1131,7 +1140,7 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
     for (const key of keys) {
       const d = this.drafts[key];
       const values: RuleState = { enabled: d.enabled, types: [...d.types], groups: [...d.groups], level: d.level };
-      if (key === 0) {
+      if (key < 0) {
         rules = [{ id: this.nextRuleId++, ...values }, ...rules];
       } else {
         rules = rules.map(r => (r.id === key ? { ...r, ...values } : r));
