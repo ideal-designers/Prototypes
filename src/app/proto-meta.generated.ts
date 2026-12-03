@@ -131,7 +131,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Yuliia Porokhivnyk"
   },
   "permissions-file-type-rules": {
-    "updated": "2026-12-03T15:46:30+02:00",
+    "updated": "2026-12-03T15:53:20+02:00",
     "author": "Yuliia Porokhivnyk"
   },
   "added-column-hover": {
