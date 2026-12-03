@@ -87,6 +87,13 @@ const LEVEL_OPTIONS = LEVEL_LABELS.map((label, level) => ({ level, label, icon: 
 
 const DEFAULT_LEVEL = 2;
 
+/** Order-insensitive comparison of two lists of picked values. */
+function sameItems(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sorted = (list: string[]) => [...list].sort().join('\u0000');
+  return sorted(a) === sorted(b);
+}
+
 const DOCUMENT_GROUPS = ['Yellow Co.', 'Red Co.', 'Green Co.', 'Blue Co.', 'White team'];
 
 const DOCUMENTS: DocRow[] = [
@@ -431,7 +438,7 @@ const SEED_RULES: FileTypeRule[] = [
 
           </div>
 
-          <footer class="edit-bar">
+          <footer class="edit-bar" *ngIf="hasChanges">
             <fvdr-btn variant="secondary" label="Cancel" (clicked)="cancelAll()" />
             <fvdr-btn label="Save" (clicked)="saveAll()" />
             <div class="warn" *ngIf="lowerAccessWarning as warning">
@@ -836,6 +843,18 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   get ruleCount(): number { return this.rules.length; }
 
   get hasDrafts(): boolean { return Object.keys(this.drafts).length > 0; }
+
+  /** True when there is something to save: a new rule, or a saved rule whose values differ from its draft. */
+  get hasChanges(): boolean {
+    return Object.entries(this.drafts).some(([k, d]) => {
+      const rule = Number(k) === 0 ? undefined : this.rules.find(r => r.id === Number(k));
+      if (!rule) return true;
+      return rule.enabled !== d.enabled
+        || rule.level !== d.level
+        || !sameItems(rule.types, d.types)
+        || !sameItems(rule.groups, d.groups);
+    });
+  }
 
   get breadcrumbs(): { id: string; label: string }[] {
     return this.view === 'documents'
