@@ -179,7 +179,7 @@ const SEED_RULES: FileTypeRule[] = [
               <ul class="group-list">
                 <li class="group-row" *ngFor="let g of documentGroups; let i = index" [class.is-selected]="i === 0">
                   <fvdr-icon name="chevron-right" class="chev" />
-                  <fvdr-icon name="nav-participants" />
+                  <fvdr-icon name="group" class="grp" [style.color]="groupIconColor(g)" />
                   <span>{{ g }}</span>
                 </li>
               </ul>
@@ -548,14 +548,15 @@ const SEED_RULES: FileTypeRule[] = [
     }
     .group-list { list-style: none; margin: 0; padding: 0; }
     .group-row {
-      height: 40px; display: flex; align-items: center; gap: var(--space-2);
+      height: 40px; display: flex; align-items: center;
       padding: 0 var(--space-4);
       border-bottom: 1px solid var(--color-divider);
       cursor: pointer;
     }
     .group-row:hover { background: var(--color-hover-bg); }
     .group-row.is-selected { background: var(--color-primary-50); }
-    .group-row .chev { color: var(--color-stone-600); }
+    .group-row .chev { color: var(--color-stone-600); margin-right: var(--space-4); }
+    .group-row .grp { font-size: 16px; flex-shrink: 0; margin-right: var(--space-2); }
     .docs-head { gap: var(--space-4); }
     .doc-row {
       min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 458px;
@@ -832,6 +833,14 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   readonly groupOptions = GROUP_OPTIONS;
   readonly allGroupsLabel = ALL_GROUPS;
   readonly documentGroups = DOCUMENT_GROUPS;
+
+  /**
+   * Group icon colours from Figma node 1902-87627: Blue Co. is yellow (warning-700), the rest are blue.
+   * Figma also shows Red Co. and Green Co. in pink, which has no token yet; they stay blue until one is added.
+   */
+  groupIconColor(group: string): string {
+    return group === 'Blue Co.' ? 'var(--primitive-yellow-700)' : 'var(--color-info-primary)';
+  }
   documents: DocRow[] = DOCUMENTS.map(d => ({ ...d }));
   /** Precomputed bar states per level (0–7) — keeps template bindings stable. */
   private readonly levelCells: Cell[][] = Array.from({ length: PERM_COLS.length + 1 }, (_, level) =>
