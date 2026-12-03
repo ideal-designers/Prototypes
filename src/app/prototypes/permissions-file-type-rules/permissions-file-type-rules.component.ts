@@ -7,22 +7,12 @@ import { TrackerService } from '../../services/tracker.service';
 const SLUG = 'permissions-file-type-rules';
 
 /**
- * Permissions — File type rules, three interaction versions behind a switcher.
- *
- *  A · Read-only + Edit   Rules table is read-only. The row "…" menu opens Edit in the
- *                         "Set permissions by file type" dialog, prefilled with the rule.
- *  C · Click to edit      The table stays read-only until you click a permission
- *                         segment or the edit icon next to the chips.
- *  D · Click + dropdown   Same as C, but the permission bar is a dropdown. Rows are
- *                         read-only until you click the edit icon next to the chips
- *                         or the permission dropdown.
- *
- * All versions share one draft model: a change creates a draft for its row, and the
- * footer's Cancel / Save applies every draft at once.
+ * Permissions — File type rules. Click a file type or group to edit it inline,
+ * pick the permission from the dropdown, and use the trash icon in the last column
+ * to delete a rule. The footer's Cancel / Save applies every pending change at once.
  */
 
 type View = 'documents' | 'rules';
-type Variant = 'click' | 'inline';
 type FieldKind = 'types' | 'groups' | 'perm';
 
 interface PermCol { label: string; icon: FvdrIconName }
@@ -95,11 +85,6 @@ const PERM_ICONS: FvdrIconName[] = ['cancel', ...PERM_COLS.map(c => c.icon)];
 const LEVEL_OPTIONS = LEVEL_LABELS.map((label, level) => ({ level, label, icon: PERM_ICONS[level] }));
 
 const DEFAULT_LEVEL = 2;
-
-const VARIANTS: SegmentItem[] = [
-  { id: 'click',  label: 'C · Click to edit' },
-  { id: 'inline', label: 'D · Click to edit + dropdown' },
-];
 
 const DOCUMENT_GROUPS = ['Yellow Co.', 'Red Co.', 'Green Co.', 'Blue Co.', 'White team'];
 
@@ -231,10 +216,6 @@ const SEED_RULES: FileTypeRule[] = [
 
             <div class="rules-top">
               <fvdr-btn label="Add rule" iconName="plus" [disabled]="!!drafts[0]" (clicked)="addRule()" />
-              <div class="variant-switch">
-                <span class="variant-caption">Prototype version</span>
-                <fvdr-segment [items]="variantItems" [activeId]="variant" (activeIdChange)="setVariant($event)" />
-              </div>
             </div>
 
             <div class="rules-note">
@@ -244,22 +225,16 @@ const SEED_RULES: FileTypeRule[] = [
 
             <div class="rules-table" *ngIf="tableRows.length; else emptyState">
 
-              <div class="tbl-head rule-grid" [ngClass]="gridClass">
+              <div class="tbl-head rule-grid grid--inline">
                 <span>File type</span>
                 <span>Groups</span>
-                <div class="perm-heads" *ngIf="variant === 'click'">
-                  <div class="perm-head" *ngFor="let c of permCols">
-                    <fvdr-icon [name]="c.icon" />
-                    <span>{{ c.label }}</span>
-                  </div>
-                </div>
-                <span *ngIf="variant === 'inline'">Permissions</span>
+                <span>Permissions</span>
+                <span></span>
               </div>
 
               <div
                 *ngFor="let row of tableRows; trackBy: trackRow"
-                class="tbl-row rule-grid"
-                [ngClass]="gridClass"
+                class="tbl-row rule-grid grid--inline"
                 [class.is-editing]="row.editing"
                 [class.is-muted]="hasDrafts && !row.editing"
               >
@@ -326,17 +301,6 @@ const SEED_RULES: FileTypeRule[] = [
                       </button>
                     </div>
                   </ng-template>
-                  <button
-                    *ngIf="variant === 'inline' && row.rule && !row.editing"
-                    type="button"
-                    class="row-del"
-                    aria-label="Delete rule"
-                    fvdrTooltip="Delete rule"
-                    tooltipPosition="top"
-                    (click)="deleteRule(row.key, $event)"
-                  >
-                    <fvdr-icon name="trash" />
-                  </button>
                 </div>
 
                 <!-- Groups -->
@@ -400,7 +364,7 @@ const SEED_RULES: FileTypeRule[] = [
                 </div>
 
                 <!-- Permission level: a dropdown in D, the bar in C -->
-                <div class="cell-field" *ngIf="variant === 'inline'">
+                <div class="cell-field">
                   <div class="perm-value perm-trigger" [class.is-open]="isPicker(row, 'perm')" (click)="openPicker(row, 'perm')">
                     <fvdr-icon [name]="permIcon(levelOf(row))" />
                     <span>{{ levelLabels[levelOf(row)] }}</span>
@@ -420,24 +384,20 @@ const SEED_RULES: FileTypeRule[] = [
                   </div>
                 </div>
 
-                <!-- Clickable segments in C. -->
-                <ng-container *ngIf="variant === 'click'">
-                <div class="bar">
-                  <span
-                    *ngFor="let c of cells(levelOf(row)); let i = index"
-                    class="bar-cell"
-                    [class.on]="c.on"
-                    [class.top]="c.top"
-                    [class.editable]="isLive(row)"
-                    [attr.role]="isLive(row) ? 'button' : null"
-                    [attr.aria-label]="isLive(row) ? levelLabels[i + 1] : null"
-                    [fvdrTooltip]="isLive(row) ? levelLabels[i + 1] : ''"
-                    tooltipPosition="top"
-                    (click)="onLevelClick(row, i + 1, $event)"
-                  ></span>
-                </div>
-                </ng-container>
 
+                <div class="cell-actions">
+                  <button
+                    *ngIf="row.rule && !row.editing"
+                    type="button"
+                    class="row-del"
+                    aria-label="Delete rule"
+                    fvdrTooltip="Delete rule"
+                    tooltipPosition="top"
+                    (click)="deleteRule(row.key, $event)"
+                  >
+                    <fvdr-icon name="trash" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -589,8 +549,6 @@ const SEED_RULES: FileTypeRule[] = [
 
     /* ── Rules page ── */
     .rules-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
-    .variant-switch { display: flex; align-items: center; gap: var(--space-3); }
-    .variant-caption { font-size: var(--text-caption1-size); color: var(--color-text-secondary); }
     .rules-note {
       align-self: flex-start;
       display: inline-flex; align-items: flex-start; gap: var(--space-2);
@@ -608,11 +566,8 @@ const SEED_RULES: FileTypeRule[] = [
       align-items: center; column-gap: var(--space-4);
       padding: 0 var(--space-4);
     }
-    .rule-grid.grid--click {
-      grid-template-columns: minmax(190px, 1fr) minmax(220px, 1.3fr) 434px;
-    }
     .rule-grid.grid--inline {
-      grid-template-columns: 204px minmax(260px, 1.7fr) minmax(220px, 1fr);
+      grid-template-columns: 204px minmax(260px, 1.7fr) minmax(220px, 1fr) 48px;
       column-gap: 0;
     }
     .rule-grid.grid--inline > * { padding-left: var(--space-4); padding-right: var(--space-4); }
@@ -634,7 +589,6 @@ const SEED_RULES: FileTypeRule[] = [
 
     .cell-field { position: relative; min-width: 0; padding: var(--space-1) 0; }
     .static { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: 32px; }
-    .rule-grid.grid--inline .static { padding-right: var(--space-6); }
     .tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
     .tag {
       display: inline-flex; align-items: center; gap: var(--space-1);
@@ -655,14 +609,14 @@ const SEED_RULES: FileTypeRule[] = [
     .tbl-row:hover .edit-ic,
     .edit-ic:focus-visible { opacity: 1; }
 
-    /* Delete rule (version D): trash on row hover, in the File type column */
+    /* Delete rule: trash in the last column, red on row hover */
+    .cell-actions { display: flex; align-items: center; justify-content: center; }
     .row-del {
-      position: absolute; right: var(--space-2); top: 50%; transform: translateY(-50%);
       background: none; border: none; padding: var(--space-1); cursor: pointer;
-      display: inline-flex; color: var(--color-stone-600);
+      display: inline-flex; color: var(--color-error-600);
       border-radius: var(--radius-sm); opacity: 0;
     }
-    .row-del:hover { color: var(--color-error-600); background: var(--color-hover-bg); }
+    .row-del:hover { background: var(--color-hover-bg); }
     .tbl-row:hover .row-del,
     .row-del:focus-visible { opacity: 1; }
 
@@ -808,7 +762,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   readonly allGroupsLabel = ALL_GROUPS;
   readonly documentGroups = DOCUMENT_GROUPS;
   readonly documents = DOCUMENTS;
-  readonly variantItems = VARIANTS;
   /** Precomputed bar states per level (0–7) — keeps template bindings stable. */
   private readonly levelCells: Cell[][] = Array.from({ length: PERM_COLS.length + 1 }, (_, level) =>
     Array.from({ length: PERM_COLS.length }, (_, i) => ({ on: i < level, top: i === level - 1 })),
@@ -816,7 +769,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
 
   // ── State ─────────────────────────────────────────────────
   view: View = 'documents';
-  variant: Variant = 'inline';
   sidebarCollapsed = false;
 
   rules: FileTypeRule[] = SEED_RULES.map(r => ({ ...r, types: [...r.types], groups: [...r.groups] }));
@@ -840,10 +792,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   get enabledRuleCount(): number { return this.rules.filter(r => r.enabled).length; }
 
   get hasDrafts(): boolean { return Object.keys(this.drafts).length > 0; }
-
-  get gridClass(): string {
-    return this.variant === 'inline' ? 'grid--inline' : 'grid--click';
-  }
 
   get breadcrumbs(): { id: string; label: string }[] {
     return this.view === 'documents'
@@ -947,11 +895,6 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
     this.cancelAll();
     this.view = view;
     this.buildNav();
-  }
-
-  setVariant(id: string): void {
-    this.variant = id as Variant;
-    this.cancelAll();
   }
 
   // ── Editing model ─────────────────────────────────────────
