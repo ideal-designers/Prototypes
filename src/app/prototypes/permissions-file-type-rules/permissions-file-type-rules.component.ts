@@ -834,12 +834,11 @@ export class PermissionsFileTypeRulesComponent implements OnInit, OnDestroy {
   readonly allGroupsLabel = ALL_GROUPS;
   readonly documentGroups = DOCUMENT_GROUPS;
 
-  /**
-   * Group icon colours from Figma node 1902-87627: Blue Co. is yellow (warning-700), the rest are blue.
-   * Figma also shows Red Co. and Green Co. in pink, which has no token yet; they stay blue until one is added.
-   */
+  /** Group icon colours from Figma (Permissions → Groups): Red Co. and Green Co. pink, Blue Co. yellow, others indigo. */
   groupIconColor(group: string): string {
-    return group === 'Blue Co.' ? 'var(--primitive-yellow-700)' : 'var(--color-info-primary)';
+    if (group === 'Red Co.' || group === 'Green Co.') return 'var(--primitive-pink-400)';
+    if (group === 'Blue Co.') return 'var(--primitive-yellow-700)';
+    return 'var(--primitive-indigo-400)';
   }
   documents: DocRow[] = DOCUMENTS.map(d => ({ ...d }));
   /** Precomputed bar states per level (0–7) — keeps template bindings stable. */
