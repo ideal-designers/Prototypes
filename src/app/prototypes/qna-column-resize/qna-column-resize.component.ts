@@ -580,7 +580,7 @@ interface ColDef { id: ResizableColId; label: string; }
     .reset-hint__cursor {
       position: absolute;
       left: 0; top: 0;
-      width: 14px; height: 20px;
+      width: 14px; height: 14px;
       transform-origin: 0 0; /* press toward the tip */
       /* White outline around the clipped arrow — keeps it legible on the gray header */
       filter:
