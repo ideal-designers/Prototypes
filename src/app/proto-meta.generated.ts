@@ -175,12 +175,12 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "preview": true
   },
   "qna-column-resize": {
-    "updated": "2026-11-10T13:05:28+02:00",
+    "updated": "2026-12-04T15:10:08+02:00",
     "author": "Yuliia Porokhivnyk",
     "preview": true
   },
   "qna-drawer-fullpage": {
-    "updated": "2026-11-10T12:24:37+02:00",
+    "updated": "2026-12-04T15:10:08+02:00",
     "author": "Yuliia Porokhivnyk"
   },
   "qna-setup-canvas": {
