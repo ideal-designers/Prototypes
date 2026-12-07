@@ -100,7 +100,7 @@ export type HmMessageType = 'warn' | 'promo';
     .ic { font-size: var(--font-size-4xl); cursor: default; }
     .box--c .ic { cursor: pointer; }
     .ic:focus-visible, .x:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: -2px; }
-    .ic__warn { color: var(--color-warning-icon); }
+    .ic__warn { color: var(--color-warning-icon); font-size: var(--font-size-2xl); }
     .ic__trophy { font-size: var(--font-size-2xl); display: inline-flex; transform-style: preserve-3d; animation: hm-trophy-spin 3s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
     @keyframes hm-trophy-spin {
       0%   { transform: perspective(120px) rotateY(0deg); }
