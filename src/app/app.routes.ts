@@ -314,6 +314,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./prototypes/ai-doc-scope/ai-doc-scope.component').then(m => m.AiDocScopeComponent),
   },
+    {
+    path: 'header-messages',
+    loadComponent: () =>
+      import('./prototypes/header-messages/header-messages.component').then(m => m.HeaderMessagesComponent),
+  },
   // PROTO_ROUTES_PLACEHOLDER
   {
     path: '**',

@@ -421,5 +421,13 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     status: 'wip',
     description: 'Choose which folders and files the AI assistant answers from — popover vs modal picker',
   },
+    {
+    slug: 'header-messages',
+    title: 'Header messages + Drawer',
+    module: 'Documents',
+    figma: 'https://www.figma.com/design/jCqXtPsLgRI4g7hqBGfxS6/Staging-Hub---FVDR---NT?node-id=40131-41382',
+    status: 'wip',
+    description: 'Warning + Promo messages in the header and breadcrumbs next to the document preview drawer (compact mode)',
+  },
   // REGISTRY_PLACEHOLDER
 ];
