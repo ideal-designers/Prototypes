@@ -2,7 +2,8 @@ import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, 
 import { CommonModule } from '@angular/common';
 import { DS_COMPONENTS } from '../../shared/ds';
 
-export type HmMessageType = 'warn' | 'promo';
+export type HmMessageType = 'warn' | 'billing' | 'promo';
+export type HmLang = 'en' | 'pt';
 
 /**
  * Header message — Figma "Inline / Expandable (Staging Hub only)" (40111:18312):
@@ -25,16 +26,24 @@ export type HmMessageType = 'warn' | 'promo';
       <button type="button" class="ic" [attr.aria-label]="titleText" [attr.aria-expanded]="compact ? open : null"
               [attr.tabindex]="compact ? 0 : -1" [attr.aria-hidden]="compact ? null : true" (click)="tap()">
         <fvdr-icon *ngIf="type === 'warn'" name="toast-warning" class="ic__warn"></fvdr-icon>
+        <fvdr-icon *ngIf="type === 'billing'" name="bell" class="ic__bell"></fvdr-icon>
         <fvdr-icon *ngIf="type === 'promo'" name="trophy-gradient" class="ic__trophy"></fvdr-icon>
       </button>
-      <span class="title" [class.title--promo]="type === 'promo'">{{ titleText }}</span>
+      <span class="title" [class.title--promo]="type === 'promo'">
+        <ng-container *ngIf="type === 'billing'">Your contract expires in <b class="title__b">15 days</b></ng-container>
+        <ng-container *ngIf="type !== 'billing'">{{ titleText }}</ng-container>
+      </span>
       <button type="button" class="x" aria-label="Close message" fvdrTooltip="Close" tooltipPosition="bottom" (click)="closeClick.emit()">
         <fvdr-icon [name]="type === 'promo' ? 'close-banner' : 'close'"></fvdr-icon>
       </button>
     </ng-template>
     <ng-template #moreTpl>
       <ng-container *ngIf="type === 'warn'">
-        <p class="desc">Your project may be suspended if the balance stays unpaid. Please pay the invoice or write to <a class="link">billing&#64;ideals.com</a> and we will help you sort it out.</p>
+        <p class="desc" *ngIf="lang === 'en'">Your project may be suspended if the balance stays unpaid. Please pay the invoice or write to <a class="link">billing&#64;ideals.com</a> and we will help you sort it out.</p>
+        <p class="desc" *ngIf="lang === 'pt'">Para evitar a interrupção do serviço por falta de pagamento, contacte <a class="link">accounts.receivable&#64;idealscorp.com</a></p>
+      </ng-container>
+      <ng-container *ngIf="type === 'billing'">
+        <p class="desc">Contract is set to expire on {{ expiryDate }}. To renew, contact <a class="link">AMemail&#64;idealscorp.com</a></p>
       </ng-container>
       <ng-container *ngIf="type === 'promo'">
         <p class="desc desc--promo">Every project pays off – put your team's points toward exclusive rewards in the advisory suite</p>
@@ -72,6 +81,7 @@ export type HmMessageType = 'warn' | 'promo';
     }
     :host(.is-gone) { margin-left: calc(-1 * var(--space-4)); }
     :host(.is-promo) { --hm-bg: var(--hm-to); }
+    :host(.is-billing) { --hm-bg: var(--color-stone-200); }
 
     .slot { position: relative; width: var(--fw); height: var(--space-10); transition: width 300ms var(--hm-ease), opacity 200ms ease; }
     .slot--c { width: var(--space-10); }
@@ -100,6 +110,8 @@ export type HmMessageType = 'warn' | 'promo';
     .ic { font-size: var(--font-size-4xl); cursor: default; }
     .box--c .ic { cursor: pointer; }
     .ic:focus-visible, .x:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: -2px; }
+    .ic__bell { color: var(--color-text-secondary); font-size: var(--font-size-2xl); }
+    .title__b { font-weight: var(--font-weight-semi); }
     .ic__warn { color: var(--color-warning-icon); font-size: var(--font-size-2xl); }
     .ic__trophy { font-size: var(--font-size-2xl); display: inline-flex; transform-style: preserve-3d; animation: hm-trophy-spin 3s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
     @keyframes hm-trophy-spin {
@@ -140,6 +152,7 @@ export class HmMessageComponent implements AfterViewInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
 
   @Input() type: HmMessageType = 'warn';
+  @Input() lang: HmLang = 'en';
   @Input() compact = false;
   @Input() points = '2,754';
   /** Collapses its slot (200ms) when the message was closed with the cross. */
@@ -152,6 +165,9 @@ export class HmMessageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('mMore') private mMore!: ElementRef<HTMLElement>;
 
   @HostBinding('class.is-promo') get isPromo(): boolean { return this.type === 'promo'; }
+  @HostBinding('class.is-billing') get isBilling(): boolean { return this.type === 'billing'; }
+
+  readonly expiryDate = 'Dec 23, 2026';
 
   fw = 0;   // hug width
   ch = 40;  // open height
@@ -164,7 +180,11 @@ export class HmMessageComponent implements AfterViewInit, OnDestroy {
   private tapOpen = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  get titleText(): string { return this.type === 'warn' ? 'Your account has an outstanding balance' : `${this.points} Ideals points ready to use`; }
+  get titleText(): string {
+    if (this.type === 'warn') return this.lang === 'pt' ? 'A sua conta tem um saldo em atraso por liquidar' : 'Your account has an outstanding balance';
+    if (this.type === 'billing') return 'Your contract expires in 15 days';
+    return `${this.points} Ideals points ready to use`;
+  }
 
   ngAfterViewInit(): void {
     this.measure();

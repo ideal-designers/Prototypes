@@ -4,31 +4,34 @@ import { FormsModule } from '@angular/forms';
 import { DS_COMPONENTS, SidebarNavItem } from '../../shared/ds';
 import { TrackerService } from '../../services/tracker.service';
 import { ProtoGroup, VdrProtoSwitcherComponent } from '../_shared/proto-switcher.component';
-import { HmMessageComponent } from './hm-message.component';
+import { HmLang, HmMessageComponent, HmMessageType } from './hm-message.component';
 
 type Scenario = 'short' | 'long';
+type MsgMode = 'warn' | 'billing' | 'promo';
 type FileKind = 'folder' | 'pdf' | 'doc' | 'xls' | 'ppt';
 interface DocRow { index: number; name: string; kind: FileKind; comments: number; labels: number; pages: number | null; added: string }
 interface Crumb { id: string; label: string; more?: boolean; hidden?: string[] }
 interface Candidate { items: Crumb[] }
 
 const DRAWER_W = 640;
-const GAP_CRUMBS = 24;   // last crumb → first message
-const GAP_MSG = 16;      // between messages
-const GAP_ICONS = 24;    // last message → icons block
+const GAP_BC = 16;       // min gap breadcrumbs → message
+const GAP_ICONS = 24;    // message → icons block
+const PRIORITY: HmMessageType[] = ['warn', 'billing', 'promo'];
+const ACTIVE: Record<MsgMode, HmMessageType[]> = { warn: ['warn', 'billing', 'promo'], billing: ['billing', 'promo'], promo: ['promo'] };
 const COMPACT_W = 40;
 
-const LEVELS: Record<Scenario, string[]> = {
-  short: ['Documents'],
-  long: ['Documents', '1. Corporate & organisational', '1.3 Finance', '1.3.2 Audit reports', 'FY 2025 statements'],
+const LEVELS = (s: Scenario, lang: HmLang): string[] => {
+  const root = lang === 'pt' ? 'Documentos' : 'Documents';
+  return s === 'short' ? [root] : [root, '1. Corporate & organisational', '1.3 Finance', '1.3.2 Audit reports', 'FY 2025 statements'];
 };
 
 /**
  * Header messages + Drawer — Figma "Staging Hub – FVDR – NT" 40131:41382 (screens), 40111:18312 (Inline / Expandable).
  *
  *  · Click any row of the Documents table → a preview drawer pushes the page (header included) to the left, 300ms.
- *  · Header zone: breadcrumbs · Warning · Promo · icons. With the drawer closed the messages are always full and the
- *    breadcrumbs shrink; with the drawer open: Promo collapses first, then Warning, then the breadcrumbs shrink.
+ *  · Header zone: breadcrumbs · ONE message · icons. Priority Warning → Billing → Promo (dismiss shows the next one).
+ *    Drawer closed: the message is always full, only the breadcrumbs shrink. Drawer open: full while it fits
+ *    (measured against the untruncated breadcrumbs), otherwise compact; then the breadcrumbs take the rest.
  *  · Full message hover: height bounce; compact message hover: opens right + down from its icon (icon never moves).
  */
 @Component({
@@ -68,8 +71,7 @@ const LEVELS: Record<Scenario, string[]> = {
           <!-- zero-width anchor: sits exactly 24px left of the icons block, so the messages stay glued to it while the header resizes -->
           <div class="hdr__anchor">
             <div class="msgs" role="region" aria-label="Messages">
-              <hm-message *ngIf="!warnHidden" #warnCmp type="warn" [compact]="warnCompact" [gone]="warnGone" (measured)="warnW = $event; layout()" (closeClick)="closeMsg('warn')"></hm-message>
-              <hm-message *ngIf="!promoHidden" #promoCmp type="promo" [compact]="promoCompact" [gone]="promoGone" [points]="points" (measured)="promoW = $event; layout()" (closeClick)="closeMsg('promo')"></hm-message>
+              <hm-message *ngFor="let m of shown; trackBy: trackMsg" #msgCmp [type]="m" [lang]="lang" [compact]="msgCompact" [gone]="msgGone" [points]="points" (measured)="msgW = $event; layout()" (closeClick)="closeMsg()"></hm-message>
             </div>
           </div>
           <div class="hdr__right" #icons>
@@ -249,7 +251,7 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
   @ViewChild('hdr', { static: true }) private hdrRef!: ElementRef<HTMLElement>;
   @ViewChild('icons', { static: true }) private iconsRef!: ElementRef<HTMLElement>;
   @ViewChild('bcHost', { static: true }) private bcHostRef!: ElementRef<HTMLElement>;
-  @ViewChildren('warnCmp,promoCmp') private msgCmps!: QueryList<HmMessageComponent>;
+  @ViewChildren('msgCmp') private msgCmps!: QueryList<HmMessageComponent>;
 
   readonly points = '2,754';
   scenario: Scenario = 'short';
@@ -258,13 +260,20 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
   moreOpen = false;
 
   // message state
-  warnW = 0; promoW = 0;
-  warnCompact = false; promoCompact = false;
-  warnGone = false; promoGone = false;       // closing (slot collapses, layout already ignores it)
-  warnHidden = false; promoHidden = false;   // removed from the DOM after the 200ms collapse
+  mode: MsgMode = 'warn';
+  lang: HmLang = 'en';
+  dismissed = new Set<HmMessageType>();
+  msgW = 0;                 // hug width of the shown message
+  msgCompact = false;
+  msgGone = false;          // closing (slot collapses, layout already ignores it)
+  get shown(): HmMessageType[] {
+    const m = PRIORITY.find(t => ACTIVE[this.mode].includes(t) && !this.dismissed.has(t));
+    return m ? [m] : [];
+  }
+  trackMsg = (_: number, m: HmMessageType) => m + this.lang;
 
   // breadcrumbs
-  candidates: Candidate[] = this.buildCandidates('short');
+  candidates: Candidate[] = this.buildCandidates('short', 'en');
   widths: number[] = [];
   crumbIdx = 0;
   crumbMax: number | null = null;
@@ -295,7 +304,11 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
   ];
 
   get groups(): ProtoGroup[] {
-    return [{ id: 'crumbs', label: 'Breadcrumbs', value: this.scenario, options: [{ id: 'short', label: '1 level' }, { id: 'long', label: '5+ levels' }] }];
+    return [
+      { id: 'crumbs', label: 'Breadcrumbs', value: this.scenario, options: [{ id: 'short', label: '1 level' }, { id: 'long', label: '5+ levels' }] },
+      { id: 'message', label: 'Message', value: this.mode, options: [{ id: 'warn', label: 'Warning' }, { id: 'billing', label: 'Billing' }, { id: 'promo', label: 'Promo' }] },
+      { id: 'lang', label: 'Language', value: this.lang, options: [{ id: 'en', label: 'EN' }, { id: 'pt', label: 'PT' }] },
+    ];
   }
 
   ngOnInit(): void { this.tracker.trackPageView('header-messages'); }
@@ -314,9 +327,17 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
   closeDrawer(): void { this.drawerOpen = false; this.layout(); }
 
   onOption(e: { group: string; value: string }): void {
-    if (e.group !== 'crumbs') return;
-    this.scenario = e.value as Scenario;
-    this.candidates = this.buildCandidates(this.scenario);
+    if (e.group === 'message') {
+      this.mode = e.value as MsgMode;
+      this.msgW = 0; this.msgGone = false; this.msgCompact = false;
+      this.cdr.detectChanges();
+      this.layout();
+      return;
+    }
+    if (e.group === 'lang') { this.lang = e.value as HmLang; this.msgW = 0; this.msgCompact = false; }
+    else if (e.group === 'crumbs') this.scenario = e.value as Scenario;
+    else return;
+    this.candidates = this.buildCandidates(this.scenario, this.lang);
     this.widths = [];
     this.moreOpen = false;
     this.cdr.detectChanges();
@@ -325,15 +346,21 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
 
   restart(): void {
     this.drawerOpen = false; this.selected = null; this.moreOpen = false;
-    this.warnGone = this.promoGone = this.warnHidden = this.promoHidden = false;
+    this.dismissed.clear(); this.msgGone = false; this.msgW = 0; this.msgCompact = false;
     this.cdr.detectChanges();
     this.layout();
   }
 
-  closeMsg(which: 'warn' | 'promo'): void {
-    if (which === 'warn') { this.warnGone = true; setTimeout(() => { this.warnHidden = true; this.cdr.markForCheck(); }, 220); }
-    else { this.promoGone = true; setTimeout(() => { this.promoHidden = true; this.cdr.markForCheck(); }, 220); }
+  closeMsg(): void {
+    const cur = this.shown[0];
+    if (!cur) return;
+    this.msgGone = true;
     this.layout();
+    setTimeout(() => {          // after the 200ms collapse the next message by priority takes its place
+      this.dismissed.add(cur); this.msgGone = false; this.msgW = 0; this.msgCompact = false;
+      this.cdr.detectChanges();
+      this.layout();
+    }, 220);
   }
 
   toggleMore(e: Event): void { e.stopPropagation(); this.moreOpen = !this.moreOpen; }
@@ -346,8 +373,8 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   /* ── breadcrumbs ── */
-  private buildCandidates(s: Scenario): Candidate[] {
-    const lv = LEVELS[s];
+  private buildCandidates(s: Scenario, lang: HmLang): Candidate[] {
+    const lv = LEVELS(s, lang);
     const item = (l: string, i: number): Crumb => ({ id: 'l' + i, label: l });
     const full: Candidate = { items: lv.map(item) };
     const out: Candidate[] = [full];
@@ -382,28 +409,19 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
     const headerW = winW - sidebarW - (this.drawerOpen ? this.drawerW : 0);
     const room = (headerW - padR - iconsW - GAP_ICONS) - padL;           // from the first crumb to the last message
 
-    const list: { key: 'warn' | 'promo'; w: number }[] = [];
-    if (!this.warnGone && !this.warnHidden && this.warnW) list.push({ key: 'warn', w: this.warnW });
-    if (!this.promoGone && !this.promoHidden && this.promoW) list.push({ key: 'promo', w: this.promoW });
-    const msgsW = (compact: Record<string, boolean>) => list.reduce((s, m, i) => s + (compact[m.key] ? COMPACT_W : m.w) + (i ? GAP_MSG : 0), 0);
-    const fitsFull = (compact: Record<string, boolean>) => {
-      const w = msgsW(compact);
-      return this.widths[0] + (w ? GAP_CRUMBS + w : 0) <= room;
-    };
+    const hasMsg = this.shown.length > 0 && !this.msgGone && this.msgW > 0;
+    const fullW = this.msgW;
+    // free space right of the UNtruncated breadcrumbs
+    const avail = room - (this.widths[0] + GAP_BC);
+    const compact = hasMsg && this.drawerOpen && avail < fullW;     // drawer closed → never compact
 
-    let state: Record<string, boolean> = { warn: false, promo: false };
-    if (list.length) {
-      const tries = [{ warn: false, promo: false }, { warn: false, promo: true }, { warn: true, promo: true }];
-      state = tries.find(t => fitsFull(t)) ?? tries[2];
-    }
-
-    const mw = msgsW(state);
-    const avail = room - (mw ? GAP_CRUMBS + mw : 0);
-    let idx = this.widths.findIndex(w => w <= avail);
+    const mw = !hasMsg ? 0 : compact ? COMPACT_W : fullW;
+    const availBc = room - (mw ? GAP_BC + mw : 0);
+    let idx = this.widths.findIndex(w => w <= availBc);
     let max: number | null = null;
-    if (idx < 0) { idx = this.widths.length - 1; max = Math.max(avail, 0); }
+    if (idx < 0) { idx = this.widths.length - 1; max = Math.max(availBc, 0); }
 
-    this.warnCompact = state['warn']; this.promoCompact = state['promo']; this.crumbIdx = idx; this.crumbMax = max;
+    this.msgCompact = compact; this.crumbIdx = idx; this.crumbMax = max;
     this.cdr.detectChanges();
   }
 }
