@@ -38,6 +38,8 @@ const WORK_TYPES: Record<string, string> = {
   docs: 'Documentation',
 };
 
+type CompareMetric = 'commits' | 'claude' | 'prototypes' | 'days';
+
 interface MonthBar { key: string; label: string; claude: number; manual: number; }
 interface Bar { label: string; value: number; }
 interface ProtoRow {
@@ -155,6 +157,45 @@ function sortedBars(map: Map<string, number>): Bar[] {
             </button>
           </div>
           <p *ngIf="!team().length" class="empty">No designer activity in {{ period() }}.</p>
+        </section>
+
+        <!-- ── Month-by-month comparison ── -->
+        <section class="section" *ngIf="comparison() as cmp">
+          <div class="block__head">
+            <h2 class="section__title">Month by month</h2>
+            <fvdr-segment variant="table" size="md" [items]="compareItems"
+                          [activeId]="compareMetric()" (activeIdChange)="compareMetric.set($any($event))" />
+          </div>
+          <div class="cmp-scroll">
+            <div class="cmp" role="table" [attr.aria-label]="'Month by month: ' + compareLabel()"
+                 [style.--cmp-months]="cmp.months.length">
+              <div class="cmp__row cmp__row--head" role="row">
+                <span role="columnheader">Designer</span>
+                <span *ngFor="let m of cmp.months" role="columnheader" class="cmp__month">{{ m }}</span>
+                <span role="columnheader" class="num">Total</span>
+              </div>
+              <div *ngFor="let r of cmp.rows; trackBy: byRow" class="cmp__row" role="row">
+                <button type="button" role="rowheader" class="cmp__name"
+                        [class.cmp__name--active]="r.d.idx === selected()?.idx" (click)="select(r.d)">
+                  <fvdr-avatar size="sm" [initials]="r.d.initials" [color]="r.d.color" textColor="var(--badge-fg-on-bold)" />
+                  <span>{{ r.d.name }}</span>
+                </button>
+                <span *ngFor="let c of r.cells; let i = index" role="cell"
+                      class="cmp__cell cmp__cell--l{{ c.level }}"
+                      [fvdrTooltip]="r.d.name + ' · ' + cmp.monthsFull[i] + ': ' + c.v + ' ' + compareLabel().toLowerCase()"
+                      tooltipPosition="top">{{ c.v || '–' }}</span>
+                <span role="cell" class="num cmp__total">{{ r.total }}</span>
+              </div>
+              <div class="cmp__row cmp__row--team" role="row">
+                <span role="rowheader" class="cmp__team-label">Whole team</span>
+                <span *ngFor="let v of cmp.team" role="cell" class="cmp__cell cmp__cell--team">{{ v || '–' }}</span>
+                <span role="cell" class="num cmp__total">{{ cmp.teamTotal }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="scale" aria-hidden="true">
+            <span>Less</span><i class="cmp__cell--l1"></i><i class="cmp__cell--l2"></i><i class="cmp__cell--l3"></i><i class="cmp__cell--l4"></i><span>More</span>
+          </div>
         </section>
 
         <!-- ── Designer detail ── -->
@@ -399,6 +440,55 @@ function sortedBars(map: Map<string, number>): Bar[] {
     .team__row--head:hover { background: none; }
     .team__name { display: flex; align-items: center; gap: var(--space-3); font-weight: var(--font-weight-semi); }
 
+    /* ── Month-by-month comparison (heat table, one sequential hue) ── */
+    .cmp-scroll { overflow-x: auto; }
+    .cmp { min-width: calc(220px + var(--cmp-months) * 56px + 72px); }
+    .cmp__row {
+      display: grid;
+      grid-template-columns: 220px repeat(var(--cmp-months), minmax(48px, 1fr)) 72px;
+      align-items: center; gap: 2px;
+      padding: 1px 0;
+      font-size: var(--text-body3-size);
+    }
+    .cmp__row--head {
+      height: 40px;
+      font-size: var(--text-caption1-size); font-weight: var(--font-weight-semi);
+      color: var(--color-text-secondary);
+    }
+    .cmp__month { text-align: center; }
+    .cmp__name {
+      display: flex; align-items: center; gap: var(--space-2); min-width: 0;
+      height: 36px; padding: 0 var(--space-2) 0 0;
+      border: 0; background: none; border-radius: var(--radius-sm);
+      font: inherit; color: var(--color-text-primary); text-align: left; cursor: pointer;
+    }
+    .cmp__name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cmp__name:hover span { color: var(--color-primary-500); }
+    .cmp__name:focus-visible { outline: 2px solid var(--color-primary-500); }
+    .cmp__name--active { font-weight: var(--font-weight-semi); }
+    .cmp__cell {
+      display: flex; align-items: center; justify-content: center;
+      height: 36px; border-radius: var(--radius-sm);
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text-primary);
+    }
+    .cmp__cell--l0 { color: var(--color-text-placeholder); }
+    .cmp__cell--l1 { background: var(--color-primary-50); }
+    .cmp__cell--l2 { background: var(--color-primary-100); }
+    .cmp__cell--l3 { background: var(--color-primary-300); }
+    .cmp__cell--l4 { background: var(--color-primary-500); color: var(--badge-fg-on-bold); font-weight: var(--font-weight-semi); }
+    .cmp__row--team { margin-top: var(--space-1); border-top: 1px solid var(--color-divider); padding-top: var(--space-1); }
+    .cmp__team-label { font-weight: var(--font-weight-semi); }
+    .cmp__cell--team { font-weight: var(--font-weight-semi); }
+    .cmp__total { padding-right: var(--space-2); font-weight: var(--font-weight-semi); }
+    .scale {
+      display: flex; align-items: center; justify-content: flex-end; gap: 2px;
+      margin-top: var(--space-3);
+      font-size: var(--text-caption1-size); color: var(--color-text-secondary);
+    }
+    .scale span { margin: 0 var(--space-1); }
+    .scale i { display: block; width: 16px; height: 12px; border-radius: 2px; }
+
     /* ── Detail ── */
     .detail__head {
       display: flex; align-items: center; justify-content: space-between;
@@ -550,6 +640,53 @@ export class StatsComponent implements OnInit {
   readonly period = signal<string>(this.years[0] ?? 'all');
   readonly periodLabel = computed(() => this.period() === 'all' ? 'All time' : `Year ${this.period()}`);
 
+  readonly compareItems: SegmentItem[] = [
+    { id: 'commits', label: 'Commits' },
+    { id: 'claude', label: 'With Claude' },
+    { id: 'prototypes', label: 'Prototypes created' },
+    { id: 'days', label: 'Active days' },
+  ];
+  readonly compareMetric = signal<CompareMetric>('commits');
+  readonly compareLabel = computed(() => this.compareItems.find(i => i.id === this.compareMetric())?.label ?? '');
+
+  /** Designer × month table for the selected metric, plus a whole-team row */
+  readonly comparison = computed(() => {
+    const p = this.period();
+    const metric = this.compareMetric();
+    const team = this.team();
+    if (!team.length) return null;
+    const commits = D.commits.filter(c => p === 'all' || c[0].startsWith(p));
+    const range = this.monthsFor(p, commits);
+    const monthOf = (key: string) => { const [y, m] = key.split('-'); return { short: MONTHS[+m - 1], full: `${MONTHS[+m - 1]} ${y}` }; };
+
+    const valueFor = (author: number | null, month: string): number => {
+      const own = commits.filter(c => c[0].startsWith(month) && (author === null || c[1] === author));
+      switch (metric) {
+        case 'claude': return own.filter(c => c[2] >= 0).length;
+        case 'days': return new Set(own.map(c => c[0])).size;
+        case 'prototypes': return Object.values(D.prototypes)
+          .filter(v => v.created.startsWith(month) && (author === null || v.author === author)).length;
+        default: return own.length;
+      }
+    };
+
+    const raw = team.map(d => ({ d, values: range.map(m => valueFor(d.idx, m)) }));
+    const max = Math.max(1, ...raw.flatMap(r => r.values));
+    const level = (v: number) => v === 0 ? 0 : Math.min(4, Math.ceil(v / max * 4));
+    const teamValues = range.map(m => valueFor(null, m));
+    // Months don't overlap, so summing monthly active days gives the period's distinct days
+    const total = (vals: number[]) => vals.reduce((a, b) => a + b, 0);
+    const span = range.length > 1 && range[0].slice(0, 4) !== range[range.length - 1].slice(0, 4);
+
+    return {
+      months: range.map(m => span ? `${monthOf(m).short} ’${m.slice(2, 4)}` : monthOf(m).short),
+      monthsFull: range.map(m => monthOf(m).full),
+      rows: raw.map(r => ({ d: r.d, cells: r.values.map(v => ({ v, level: level(v) })), total: total(r.values) })),
+      team: teamValues,
+      teamTotal: total(teamValues),
+    };
+  });
+
   private readonly selectedKey = signal<string | null>(null);
   /** slug → page_view count (Supabase proto_events); empty when tracking isn't configured */
   readonly views = signal<Record<string, number>>({});
@@ -631,6 +768,7 @@ export class StatsComponent implements OnInit {
   }
 
   byIdx = (_: number, d: DesignerStats) => d.idx;
+  byRow = (_: number, r: { d: DesignerStats }) => r.d.idx;
   bySlug = (_: number, p: ProtoRow) => p.slug;
 
   // ── Aggregation ──
@@ -733,6 +871,9 @@ export class StatsComponent implements OnInit {
     if (!environment.supabaseUrl || !environment.supabaseAnonKey) return;
     try {
       const sb = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+      // The tracker table may not exist (it doesn't on prod yet) — probe once before querying per prototype
+      const probe = await sb.from('proto_events').select('*', { count: 'exact', head: true }).limit(1);
+      if (probe.error) return;
       const slugs = Object.keys(D.prototypes);
       const counts = await Promise.all(slugs.map(async slug => {
         const { count, error } = await sb.from('proto_events')
