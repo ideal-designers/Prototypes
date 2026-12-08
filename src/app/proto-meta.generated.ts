@@ -240,7 +240,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Olena Zhyvodorova"
   },
   "header-messages": {
-    "updated": "2026-12-08T11:23:43+01:00",
+    "updated": "2026-12-08T14:54:21+01:00",
     "author": "Nikita Tonkonozhenko"
   }
 };
