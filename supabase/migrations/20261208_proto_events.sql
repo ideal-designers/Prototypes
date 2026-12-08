@@ -52,3 +52,6 @@ where event_type = 'page_view'
 group by proto_slug;
 
 grant select on proto_view_stats to anon;
+
+-- Make the REST API see the new table/view right away
+notify pgrst, 'reload schema';
