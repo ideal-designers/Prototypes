@@ -9,6 +9,23 @@ import { DS_COMPONENTS, ToastService } from '../../shared/ds';
 import type { SegmentItem } from '../../shared/ds';
 
 const D = DESIGNER_STATS;
+/** Designer avatar colours — DS badge palette (solid), assigned by order of first commit */
+const DESIGNER_COLORS = [
+  'var(--color-primary-500)',
+  'var(--badge-fg-blue)',
+  'var(--badge-fg-purple)',
+  'var(--badge-fg-orange)',
+  'var(--badge-fg-magenta)',
+  'var(--badge-fg-teal)',
+  'var(--badge-fg-indigo)',
+  'var(--badge-fg-coffee)',
+];
+/** author index → colour; earliest contributor gets the first colour, so colours stay stable as people join */
+const AUTHOR_COLOR = new Map<number, string>();
+for (const c of D.commits) {
+  if (!AUTHOR_COLOR.has(c[1])) AUTHOR_COLOR.set(c[1], DESIGNER_COLORS[AUTHOR_COLOR.size % DESIGNER_COLORS.length]);
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Conventional-commit type → what kind of work it was */
@@ -26,12 +43,14 @@ interface Bar { label: string; value: number; }
 interface ProtoRow {
   slug: string; title: string; module: string; figma?: string;
   created?: string; role: 'Author' | 'Contributor'; commits: number; live: boolean;
+  author?: { name: string; initials: string; color: string };
 }
 interface DesignerStats {
   idx: number;
   name: string;
   key: string;
   initials: string;
+  color: string;
   commits: number;
   claude: number;
   claudePct: number;
@@ -124,7 +143,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
                     [attr.aria-pressed]="d.idx === selected()?.idx"
                     (click)="select(d)">
               <span class="team__name" role="cell">
-                <fvdr-avatar size="md" [initials]="d.initials" />
+                <fvdr-avatar size="md" [initials]="d.initials" [color]="d.color" textColor="var(--badge-fg-on-bold)" />
                 {{ d.name }}
               </span>
               <span role="cell" class="num">{{ d.created.length }}</span>
@@ -143,7 +162,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
           <section class="section section--detail">
             <div class="detail__head">
               <div class="detail__who">
-                <fvdr-avatar size="lg" [initials]="d.initials" />
+                <fvdr-avatar size="lg" [initials]="d.initials" [color]="d.color" textColor="var(--badge-fg-on-bold)" />
                 <div>
                   <h2 class="detail__name">{{ d.name }}</h2>
                   <p class="head__meta">
@@ -249,7 +268,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
                 <div class="protos__row protos__row--head" role="row">
                   <span role="columnheader">Prototype</span>
                   <span role="columnheader">Module</span>
-                  <span role="columnheader">Role</span>
+                  <span role="columnheader">Author</span>
                   <span role="columnheader">Created</span>
                   <span role="columnheader" class="num">Commits</span>
                   <span role="columnheader" class="num" *ngIf="viewsAvailable()">Views</span>
@@ -261,8 +280,13 @@ function sortedBars(map: Map<string, number>): Bar[] {
                     <ng-template #plain>{{ p.title }}</ng-template>
                   </span>
                   <span role="cell" class="muted">{{ p.module }}</span>
-                  <span role="cell">
-                    <fvdr-badge [label]="p.role" [variant]="p.role === 'Author' ? 'primary' : 'stone'" />
+                  <span role="cell" class="protos__author" [class.protos__author--self]="p.role === 'Author'">
+                    <ng-container *ngIf="p.author; else noAuthor">
+                      <fvdr-avatar size="sm" [initials]="p.author.initials" [color]="p.author.color"
+                                   textColor="var(--badge-fg-on-bold)" />
+                      <span class="protos__author-name">{{ p.author.name }}</span>
+                    </ng-container>
+                    <ng-template #noAuthor><span class="muted">—</span></ng-template>
                   </span>
                   <span role="cell" class="muted">{{ p.created ? (p.created | date:'d MMM y') : '—' }}</span>
                   <span role="cell" class="num">{{ p.commits }}</span>
@@ -465,7 +489,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
     /* ── Prototype table ── */
     .protos__row {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 110px 110px 80px 80px 56px;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 110px 80px 80px 56px;
       align-items: center; gap: var(--space-3);
       min-height: 48px;
       padding: var(--space-2) var(--space-3);
@@ -480,6 +504,9 @@ function sortedBars(map: Map<string, number>): Bar[] {
     .protos__title { font-weight: var(--font-weight-semi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .protos__title a { color: var(--color-text-primary); text-decoration: none; }
     .protos__title a:hover { color: var(--color-primary-500); text-decoration: underline; }
+    .protos__author { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--color-text-secondary); }
+    .protos__author--self { color: var(--color-text-primary); font-weight: var(--font-weight-semi); }
+    .protos__author-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .icon-link {
       display: inline-flex; align-items: center; justify-content: center;
       width: 28px; height: 28px; border-radius: var(--radius-sm);
@@ -504,7 +531,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
     @media (max-width: 900px) {
       .team__row { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
       .team__row > :nth-child(5), .team__row > :nth-child(6), .team__row > :nth-child(7) { display: none; }
-      .protos__row { grid-template-columns: minmax(0, 2fr) 110px 80px 56px; }
+      .protos__row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 80px 56px; }
       .protos__row > :nth-child(2), .protos__row > :nth-child(4), .protos__row > :nth-child(6) { display: none; }
     }
   `],
@@ -670,12 +697,18 @@ export class StatsComponent implements OnInit {
         role: info?.author === idx ? 'Author' : 'Contributor',
         commits: touched.get(slug) ?? 0,
         live: !!reg,
+        author: info ? {
+          name: D.authors[info.author],
+          initials: initialsOf(D.authors[info.author]),
+          color: AUTHOR_COLOR.get(info.author) ?? DESIGNER_COLORS[0],
+        } : undefined,
       } as ProtoRow;
     }).sort((a, b) =>
       (a.role === b.role ? 0 : a.role === 'Author' ? -1 : 1) || b.commits - a.commits);
 
     return {
       idx, name, key: keyOf(name), initials: initialsOf(name),
+      color: AUTHOR_COLOR.get(idx) ?? DESIGNER_COLORS[0],
       commits: commits.length,
       claude,
       claudePct: commits.length ? Math.round(claude / commits.length * 100) : 0,
