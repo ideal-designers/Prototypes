@@ -36,6 +36,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./components/docs/docs.component').then(m => m.DocsComponent),
       },
+      {
+        path: 'stats',
+        loadComponent: () =>
+          import('./components/stats/stats.component').then(m => m.StatsComponent),
+      },
     ],
   },
   // Prototype routes are registered here dynamically via new-proto.js

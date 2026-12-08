@@ -5,17 +5,18 @@ import { filter, map } from 'rxjs';
 import { DS_COMPONENTS } from '../../shared/ds';
 import type { HeaderNavItem } from '../../shared/ds';
 
-type PortalSection = 'prototypes' | 'ds' | 'docs';
+type PortalSection = 'prototypes' | 'ds' | 'docs' | 'stats';
 
 const SECTION_ROUTES: Record<PortalSection, string> = {
   prototypes: '/',
   ds: '/ds',
   docs: '/docs',
+  stats: '/stats',
 };
 
 /**
  * Shared shell for the prototype platform's own pages — dashboard (/),
- * design system (/ds, /ds/:id) and session guide (/docs).
+ * design system (/ds, /ds/:id), session guide (/docs) and statistics (/stats).
  * One DS header with section nav; pages render below it.
  * Pages read `--portal-header-h` to offset sticky / full-height layouts.
  */
@@ -55,6 +56,7 @@ export class PortalShellComponent {
     { id: 'prototypes', label: 'Prototypes',     icon: 'nav-projects', activeIcon: 'nav-projects-active' },
     { id: 'ds',         label: 'Design system',  icon: 'grid-view' },
     { id: 'docs',       label: 'Session guide',  icon: 'documents', activeIcon: 'documents-active' },
+    { id: 'stats',      label: 'Statistics',     icon: 'nav-reports', activeIcon: 'nav-reports-active' },
   ];
 
   readonly active = toSignal(
@@ -74,5 +76,6 @@ function sectionOf(url: string): PortalSection {
   const path = url.split(/[?#]/)[0];
   if (path === '/ds' || path.startsWith('/ds/')) return 'ds';
   if (path.startsWith('/docs')) return 'docs';
+  if (path.startsWith('/stats')) return 'stats';
   return 'prototypes';
 }
