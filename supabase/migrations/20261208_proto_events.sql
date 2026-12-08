@@ -28,6 +28,11 @@ create index if not exists proto_events_slug_type on proto_events (proto_slug, e
 create index if not exists proto_events_session   on proto_events (session_id);
 create index if not exists proto_events_created   on proto_events (created_at desc);
 
+-- Projects with "auto-expose new tables" off don't grant API roles on new tables —
+-- without these the REST API can't see the table at all (404 PGRST205)
+grant select, insert on proto_events to anon, authenticated;
+grant usage, select on sequence proto_events_id_seq to anon, authenticated;
+
 -- Row-level security: the site (anon key) may insert events and read them (heatmap)
 alter table proto_events enable row level security;
 
@@ -51,7 +56,7 @@ from proto_events
 where event_type = 'page_view'
 group by proto_slug;
 
-grant select on proto_view_stats to anon;
+grant select on proto_view_stats to anon, authenticated;
 
 -- Make the REST API see the new table/view right away
 notify pgrst, 'reload schema';
