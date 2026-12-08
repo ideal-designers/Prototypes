@@ -245,7 +245,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
               <div class="kpi" *ngIf="viewsAvailable()">
                 <span class="kpi__label">Prototype views</span>
                 <span class="kpi__value">{{ viewsOf(d.created) | number }}</span>
-                <span class="kpi__sub">opens of their prototypes, all time</span>
+                <span class="kpi__sub">{{ visitorsOf(d.created) | number }} unique visitors · all time</span>
               </div>
             </div>
 
@@ -305,7 +305,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
             <!-- Prototypes -->
             <div class="block">
               <h3 class="block__title">Prototypes <span class="count">{{ d.protoRows.length }}</span></h3>
-              <div class="protos" role="table" aria-label="Prototypes">
+              <div class="protos" role="table" aria-label="Prototypes" [class.protos--views]="viewsAvailable()">
                 <div class="protos__row protos__row--head" role="row">
                   <span role="columnheader">Prototype</span>
                   <span role="columnheader">Module</span>
@@ -313,6 +313,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
                   <span role="columnheader">Created</span>
                   <span role="columnheader" class="num">Commits</span>
                   <span role="columnheader" class="num" *ngIf="viewsAvailable()">Views</span>
+                  <span role="columnheader" class="num" *ngIf="viewsAvailable()">Visitors</span>
                   <span role="columnheader" class="num">Figma</span>
                 </div>
                 <div *ngFor="let p of d.protoRows; trackBy: bySlug" class="protos__row" role="row">
@@ -332,6 +333,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
                   <span role="cell" class="muted">{{ p.created ? (p.created | date:'d MMM y') : '—' }}</span>
                   <span role="cell" class="num">{{ p.commits }}</span>
                   <span role="cell" class="num" *ngIf="viewsAvailable()">{{ views()[p.slug] ?? 0 | number }}</span>
+                  <span role="cell" class="num" *ngIf="viewsAvailable()">{{ visitors()[p.slug] ?? 0 | number }}</span>
                   <span role="cell" class="num">
                     <a *ngIf="p.figma" class="icon-link" [href]="p.figma" target="_blank" rel="noopener"
                        fvdrTooltip="Open in Figma" tooltipPosition="left" aria-label="Open in Figma">
@@ -361,7 +363,7 @@ function sortedBars(map: Map<string, number>): Bar[] {
             <li><b>Built with Claude</b> — commits whose message carries a <code>Co-Authored-By: Claude …</code> trailer, which Claude Code adds when it writes the change.</li>
             <li><b>Prototypes created</b> — the designer made the first commit in the prototype's folder. <b>Contributed to</b> counts every prototype they committed to.</li>
             <li><b>DS components created</b> — the designer made the first commit in the component's folder under <code>shared/ds/components</code>.</li>
-            <li><b>Lines changed</b> excludes generated files and lockfiles.<ng-container *ngIf="viewsAvailable()"> <b>Views</b> are page opens tracked on the live site.</ng-container></li>
+            <li><b>Lines changed</b> excludes generated files and lockfiles.<ng-container *ngIf="viewsAvailable()"> <b>Views</b> are prototype opens on the live site; <b>visitors</b> are distinct browsers (an anonymous id kept in the browser, no personal data). Tracking started 8 Dec 2026.</ng-container></li>
           </ul>
         </section>
       </div>
@@ -579,12 +581,15 @@ function sortedBars(map: Map<string, number>): Bar[] {
     /* ── Prototype table ── */
     .protos__row {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 110px 80px 80px 56px;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 110px 80px 56px;
       align-items: center; gap: var(--space-3);
       min-height: 48px;
       padding: var(--space-2) var(--space-3);
       border-bottom: 1px solid var(--color-divider);
       font-size: var(--text-body3-size);
+    }
+    .protos--views .protos__row {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 110px 80px 72px 72px 56px;
     }
     .protos__row--head {
       min-height: 40px;
@@ -622,7 +627,9 @@ function sortedBars(map: Map<string, number>): Bar[] {
       .team__row { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
       .team__row > :nth-child(5), .team__row > :nth-child(6), .team__row > :nth-child(7) { display: none; }
       .protos__row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 80px 56px; }
-      .protos__row > :nth-child(2), .protos__row > :nth-child(4), .protos__row > :nth-child(6) { display: none; }
+      .protos__row > :nth-child(2), .protos__row > :nth-child(4) { display: none; }
+      .protos--views .protos__row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 80px 72px 56px; }
+      .protos--views .protos__row > :nth-child(7) { display: none; }
     }
   `],
 })
@@ -688,9 +695,11 @@ export class StatsComponent implements OnInit {
   });
 
   private readonly selectedKey = signal<string | null>(null);
-  /** slug → page_view count (Supabase proto_events); empty when tracking isn't configured */
+  /** slug → page views / unique visitors (Supabase proto_view_stats); empty when tracking isn't set up */
   readonly views = signal<Record<string, number>>({});
-  readonly viewsAvailable = computed(() => Object.keys(this.views()).length > 0);
+  readonly visitors = signal<Record<string, number>>({});
+  /** true once the stats view answered — even with zero rows, so the columns show 0 rather than vanish */
+  readonly viewsAvailable = signal(false);
 
 
   readonly team = computed<DesignerStats[]>(() => {
@@ -726,6 +735,11 @@ export class StatsComponent implements OnInit {
     });
   }
 
+  visitorsOf(slugs: string[]): number {
+    const v = this.visitors();
+    return slugs.reduce((s, slug) => s + (v[slug] ?? 0), 0);
+  }
+
   viewsOf(slugs: string[]): number {
     const v = this.views();
     return slugs.reduce((s, slug) => s + (v[slug] ?? 0), 0);
@@ -753,7 +767,7 @@ export class StatsComponent implements OnInit {
         (d.models.length ? ` — ${d.models.map(m => `${m.label} ${m.value}`).join(', ')}` : ''),
       `• Lines changed: +${n(d.added)} / −${n(d.removed)}`,
       `• Design system components created: ${d.ds.length}${d.ds.length ? ' — ' + d.ds.join(', ') : ''}`,
-      ...(this.viewsAvailable() ? [`• Views of their prototypes: ${n(this.viewsOf(d.created))}`] : []),
+      ...(this.viewsAvailable() ? [`• Views of their prototypes: ${n(this.viewsOf(d.created))} (${n(this.visitorsOf(d.created))} unique visitors)`] : []),
       `• Type of work: ${d.types.map(t => `${t.label} ${t.value}`).join(', ')}`,
       '',
       `Source: git history of the FVDR Prototypes repo, generated ${fmt(this.generatedAt)}.`,
@@ -866,24 +880,21 @@ export class StatsComponent implements OnInit {
     };
   }
 
-  /** Page-view counts per prototype from the tracker table — best effort, hidden when unavailable. */
+  /** Views + unique visitors per prototype (Supabase view proto_view_stats) — hidden when unavailable. */
   private async loadViews(): Promise<void> {
     if (!environment.supabaseUrl || !environment.supabaseAnonKey) return;
     try {
       const sb = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
-      // The tracker table may not exist (it doesn't on prod yet) — probe once before querying per prototype
-      const probe = await sb.from('proto_events').select('*', { count: 'exact', head: true }).limit(1);
-      if (probe.error) return;
-      const slugs = Object.keys(D.prototypes);
-      const counts = await Promise.all(slugs.map(async slug => {
-        const { count, error } = await sb.from('proto_events')
-          .select('*', { count: 'exact', head: true })
-          .eq('proto_slug', slug)
-          .eq('event_type', 'page_view');
-        return [slug, error ? null : count ?? 0] as const;
-      }));
-      const ok = counts.filter(([, c]) => c !== null) as [string, number][];
-      if (ok.length) this.views.set(Object.fromEntries(ok));
+      const { data, error } = await sb.from('proto_view_stats').select('proto_slug, views, visitors');
+      if (error || !data) return; // view not created yet — see supabase/migrations/20261208_proto_events.sql
+      const views: Record<string, number> = {}, visitors: Record<string, number> = {};
+      for (const row of data as { proto_slug: string; views: number; visitors: number }[]) {
+        views[row.proto_slug] = Number(row.views);
+        visitors[row.proto_slug] = Number(row.visitors);
+      }
+      this.visitors.set(visitors);
+      this.views.set(views);
+      this.viewsAvailable.set(true);
     } catch (err) {
       console.warn('[Stats] views unavailable', err);
     }

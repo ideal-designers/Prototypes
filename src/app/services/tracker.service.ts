@@ -5,6 +5,8 @@ import posthog from 'posthog-js';
 
 export interface ProtoEvent {
   session_id: string;
+  /** Anonymous random id kept in localStorage — lets /stats count unique visitors */
+  visitor_id?: string;
   proto_slug: string;
   event_type: 'page_view' | 'click' | 'scroll' | 'task_complete' | 'task_fail';
   x?: number;
@@ -20,6 +22,7 @@ export interface ProtoEvent {
 export class TrackerService {
   private supabase: SupabaseClient | null = null;
   private sessionId = this.generateSessionId();
+  private visitorId = this.loadVisitorId();
   private clickHandler?: (e: MouseEvent) => void;
   private scrollHandler?: () => void;
   private scrollCheckpoints = new Set<number>();
@@ -31,6 +34,22 @@ export class TrackerService {
       } catch {
         // supabaseUrl is a placeholder — tracking disabled in dev
       }
+    }
+  }
+
+  private loadVisitorId(): string | undefined {
+    try {
+      const KEY = 'fvdr-visitor-id';
+      let id = localStorage.getItem(KEY);
+      if (!id) {
+        id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : this.generateSessionId();
+        localStorage.setItem(KEY, id);
+      }
+      return id;
+    } catch {
+      return undefined; // storage blocked — fall back to session-only counting
     }
   }
 
@@ -110,7 +129,7 @@ export class TrackerService {
   private async send(event: ProtoEvent): Promise<void> {
     if (!this.supabase) return;
     try {
-      const { error } = await this.supabase.from('proto_events').insert(event);
+      const { error } = await this.supabase.from('proto_events').insert({ ...event, visitor_id: this.visitorId });
       if (error) console.warn('[Tracker]', error.message);
     } catch (err) {
       console.warn('[Tracker] network error', err);

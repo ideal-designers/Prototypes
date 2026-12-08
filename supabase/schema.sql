@@ -10,6 +10,7 @@ create table if not exists proto_events (
   id          bigserial primary key,
   created_at  timestamptz not null default now(),
   session_id  text        not null,
+  visitor_id  text,                  -- anonymous id from localStorage (see migrations/20261208_proto_events.sql)
   proto_slug  text        not null,
   event_type  text        not null check (event_type in ('page_view','click','scroll','task_complete','task_fail')),
   x           numeric(6,2),          -- % of viewport width (0–100)
