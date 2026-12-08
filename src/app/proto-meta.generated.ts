@@ -237,7 +237,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
   },
   "ai-doc-scope": {
     "updated": "2026-11-24T10:55:40+01:00",
-    "author": "olenazhyvodorova-sketch"
+    "author": "Olena Zhyvodorova"
   },
   "header-messages": {
     "updated": "2026-12-07T16:28:59+01:00",
