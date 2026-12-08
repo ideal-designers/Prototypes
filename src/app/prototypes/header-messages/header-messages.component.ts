@@ -392,7 +392,7 @@ export class HeaderMessagesComponent implements OnInit, AfterViewInit, OnDestroy
     };
 
     let state: Record<string, boolean> = { warn: false, promo: false };
-    if (this.drawerOpen && list.length) {
+    if (list.length) {
       const tries = [{ warn: false, promo: false }, { warn: false, promo: true }, { warn: true, promo: true }];
       state = tries.find(t => fitsFull(t)) ?? tries[2];
     }
