@@ -4,8 +4,8 @@ import { DS_COMPONENTS } from '../../shared/ds';
 import { BrStore } from './br-store.service';
 
 /**
- * Background tray for a redaction batch — "Creating redaction drafts · 3 / 6 files" while detection runs,
- * "Redaction drafts ready" with Review results afterwards. Shared by the Documents list and the Redaction page.
+ * Background tray for a redaction batch — "Adding redaction marks · 3 / 6 files" while detection runs,
+ * "Redaction marks added" with Review results afterwards.
  */
 @Component({
   selector: 'fvdr-br-tray',
@@ -14,7 +14,7 @@ import { BrStore } from './br-store.service';
   template: `
     <div class="prog" *ngIf="store.batch as b">
       <div class="prog__head">
-        <b>{{ running ? 'Creating redaction drafts' : drafted ? 'Redaction drafts ready' : 'No redaction drafts created' }}</b>
+        <b>{{ running ? 'Adding redaction marks' : drafted ? 'Redaction marks added' : 'No redaction marks found' }}</b>
         <span class="grow"></span>
         <fvdr-btn *ngIf="!running" variant="ghost" size="s" [iconName]="minimized ? 'chevron-up' : 'chevron-down'" [iconOnly]="true"
                   [ariaLabel]="minimized ? 'Expand' : 'Minimize'" (clicked)="minimized = !minimized"></fvdr-btn>

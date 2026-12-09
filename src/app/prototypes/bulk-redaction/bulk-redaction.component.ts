@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, DoCheck, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, HeaderAction, RadioOption, SidebarNavItem, ToastService } from '../../shared/ds';
@@ -7,50 +7,47 @@ import { ProtoGroup, VdrProtoSwitcherComponent } from '../_shared/proto-switcher
 import { BrStore, ExistingMarksMode } from './br-store.service';
 import { BrRedactionPageComponent } from './br-redaction-page.component';
 import { BrDocumentsPageComponent } from './br-documents-page.component';
+import { BrTemplatesPageComponent } from './br-templates-page.component';
 import { BrViewerComponent } from './br-viewer.component';
 import { StartRequest, ViewRequest } from './br-types';
 import { BrPdfService } from './br-pdf.service';
 
-type Concept = 'c1' | 'c2';
+type Page = 'documents' | 'redactions' | 'templates';
 
 /**
- * Bulk redaction — one prototype, two concepts for *where* a redaction batch is managed:
- *   Concept 1 · a dedicated Redaction section (Documents → Redaction) — Figma node 16500:33397
- *   Concept 2 · the standard Documents list with a Redaction column — Figma node 20555:93107
- * Everything that is the same in both (rules editor, templates, detection, statuses, viewer)
- * is one shared implementation fed by one shared store.
+ * Bulk redaction — one concept: a Redaction section in the main menu (Redactions + Templates), plus the Documents list
+ * as a second way in (select files → More actions → Redact). Figma: "Bulk redaction — Final flow (Redaction section)".
  */
 @Component({
   selector: 'fvdr-bulk-redaction',
   standalone: true,
   imports: [
     CommonModule, FormsModule, ...DS_COMPONENTS, VdrProtoSwitcherComponent,
-    BrRedactionPageComponent, BrDocumentsPageComponent, BrViewerComponent,
+    BrRedactionPageComponent, BrDocumentsPageComponent, BrTemplatesPageComponent, BrViewerComponent,
   ],
   providers: [BrStore],
   template: `
     <div class="page">
       <fvdr-sidebar-nav variant="vdr" accountName="Project Alpha" accountMark="PA" [items]="navItems"
-                        [(collapsed)]="sidebarCollapsed" (itemClick)="onNav($event)"
-                        (subItemClick)="onSub($event.subItem.id)"></fvdr-sidebar-nav>
+                        [(collapsed)]="sidebarCollapsed" (subItemClick)="onSub($event.subItem.id)"></fvdr-sidebar-nav>
 
       <div class="main">
         <fvdr-header [breadcrumbs]="crumbs" [actions]="headerActions" userName="TN" (breadcrumbClick)="onCrumb($event)"></fvdr-header>
 
-        <ng-container *ngFor="let e of [epoch]">
-          <fvdr-br-redaction-page #c1 *ngIf="concept === 'c1'" (crumbsChange)="crumbs = $event"
-                                  (startRequest)="onStart($event)" (viewRequest)="onView($event)"></fvdr-br-redaction-page>
-          <fvdr-br-documents-page #c2 *ngIf="concept === 'c2'" (crumbsChange)="crumbs = $event"
-                                  (startRequest)="onStart($event)" (viewRequest)="onView($event)"></fvdr-br-documents-page>
+        <ng-container *ngFor="let e of [epoch + '|' + page]">
+          <fvdr-br-documents-page *ngIf="page === 'documents'" (crumbsChange)="crumbs = $event" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
+          <fvdr-br-redaction-page #rp *ngIf="page === 'redactions'" (crumbsChange)="crumbs = $event" (startRequest)="onStart($event)"
+                                  (viewRequest)="onView($event)" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
+          <fvdr-br-templates-page #tp *ngIf="page === 'templates'" (crumbsChange)="crumbs = $event"></fvdr-br-templates-page>
         </ng-container>
       </div>
 
-      <!-- Full-screen viewer, shared by both concepts -->
+      <!-- Full-screen viewer -->
       <fvdr-br-viewer *ngIf="viewer" [ids]="viewer.ids" [index]="viewer.index" concept="c2"
                       (indexChange)="viewer.index = $event" (closed)="viewer = null"
                       (openFolder)="onOpenFolder($event)"></fvdr-br-viewer>
 
-      <!-- Same decision in both concepts: what to do with files that already have marks -->
+      <!-- What to do with files that already have marks -->
       <fvdr-modal [visible]="!!pending" title="Redaction marks found" size="s" confirmLabel="Continue" cancelLabel="Cancel"
                   (confirmed)="confirmExisting()" (cancelled)="cancelExisting()" (closed)="cancelExisting()">
         <p class="ex__txt">Some of the selected files already have redaction marks. Choose how you want to proceed:</p>
@@ -77,20 +74,20 @@ type Concept = 'c1' | 'c2';
     fvdr-vdr-proto-switcher { top: var(--space-3); bottom: auto; }
   `],
 })
-export class BulkRedactionComponent implements OnInit, OnDestroy {
+export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   private tracker = inject(TrackerService);
   private toast = inject(ToastService);
   private store = inject(BrStore);
   private pdf = inject(BrPdfService);
 
-  @ViewChild('c1') c1?: BrRedactionPageComponent;
-  @ViewChild('c2') c2?: BrDocumentsPageComponent;
+  @ViewChild('rp') rp?: BrRedactionPageComponent;
+  @ViewChild('tp') tp?: BrTemplatesPageComponent;
 
-  concept: Concept = 'c1';
+  page: Page = 'redactions';
   templates: 'saved' | 'none' = 'saved';
   epoch = 0;
   sidebarCollapsed = false;
-  crumbs: BreadcrumbItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'redaction', label: 'Redaction' }];
+  crumbs: BreadcrumbItem[] = [{ id: 'redaction', label: 'Redaction' }];
   viewer: ViewRequest | null = null;
   pending: StartRequest | null = null;
   existingMode: ExistingMarksMode = 'merge';
@@ -106,14 +103,10 @@ export class BulkRedactionComponent implements OnInit, OnDestroy {
   ];
 
   navItems: SidebarNavItem[] = [];
+  private badge: number | null = null;
 
   get groups(): ProtoGroup[] {
-    return [
-      { id: 'concept', label: 'Concept', value: this.concept, options: [
-        { id: 'c1', label: '1 · Redaction section' }, { id: 'c2', label: '2 · Documents list' } ] },
-      { id: 'templates', label: 'Templates', value: this.templates, options: [
-        { id: 'saved', label: '3 saved' }, { id: 'none', label: 'None' } ] },
-    ];
+    return [{ id: 'templates', label: 'Templates', value: this.templates, options: [{ id: 'saved', label: '3 saved' }, { id: 'none', label: 'None' }] }];
   }
 
   ngOnInit(): void {
@@ -123,29 +116,38 @@ export class BulkRedactionComponent implements OnInit, OnDestroy {
     this.buildNav();
   }
   ngOnDestroy(): void { this.tracker.destroyListeners(); }
+  /** The badge next to Redactions is the number of marks waiting in Draft; it follows detection. */
+  ngDoCheck(): void {
+    const n = this.store.draftTotal() || null;
+    if (n === this.badge) return;
+    this.badge = n;
+    // the DS sidebar is OnPush: a new array reference makes it re-render the badge
+    this.navItems = this.navItems.map(i => i.id !== 'redaction' ? i
+      : { ...i, children: i.children!.map(c => (c.id === 'redactions' ? { ...c, badge: n } : c)) });
+  }
 
   // ── Prototype controls ───────────────────────────────────────────────────
   onOption(e: { group: string; value: string }): void {
-    if (e.group === 'concept') { this.concept = e.value as Concept; this.viewer = null; this.buildNav(); }
     if (e.group === 'templates') { this.templates = e.value as 'saved' | 'none'; this.restart(); }
   }
   restart(): void {
     this.store.reset(this.templates === 'saved');
     this.viewer = null;
     this.pending = null;
+    this.page = 'redactions';
+    this.buildNav();
     this.epoch++;
   }
 
   // ── Shell ────────────────────────────────────────────────────────────────
   private buildNav(): void {
-    const docSubs = this.concept === 'c1'
-      ? [{ id: 'all', label: 'All' }, { id: 'external', label: 'External links' }, { id: 'signatures', label: 'Signatures' },
-         { id: 'redaction', label: 'Redaction', active: true }, { id: 'recycle', label: 'Recycle bin' }]
-      : [{ id: 'all', label: 'All', active: true }, { id: 'notes', label: 'Notes' }, { id: 'external', label: 'External links' },
-         { id: 'signatures', label: 'Signatures' }];
     this.navItems = [
       { id: 'dashboard', label: 'Dashboard', icon: 'nav-overview', iconActive: 'nav-overview-active' },
-      { id: 'documents', label: 'Documents', icon: 'documents', iconActive: 'documents-active', active: true, open: true, children: docSubs },
+      { id: 'documents', label: 'Documents', icon: 'documents', iconActive: 'documents-active', open: this.page === 'documents', active: this.page === 'documents',
+        children: [{ id: 'all', label: 'All', active: this.page === 'documents' }, { id: 'notes', label: 'Notes' }, { id: 'external', label: 'External links' }, { id: 'signatures', label: 'Signatures' }] },
+      // Redaction: its own section in the main menu, two sub-items; the badge counts marks in Draft
+      { id: 'redaction', label: 'Redaction', icon: 'redact', iconActive: 'redact', open: this.page !== 'documents', active: this.page !== 'documents',
+        children: [{ id: 'redactions', label: 'Redactions', active: this.page === 'redactions', badge: this.badge }, { id: 'templates', label: 'Templates', active: this.page === 'templates' }] },
       { id: 'checklist', label: 'Due diligence checklist', icon: 'nav-checklist', iconActive: 'nav-checklist' },
       { id: 'participants', label: 'Participants', icon: 'users-groups', iconActive: 'users-groups-active' },
       { id: 'permissions', label: 'Permissions', icon: 'nav-permissions', iconActive: 'nav-permissions-active' },
@@ -155,45 +157,53 @@ export class BulkRedactionComponent implements OnInit, OnDestroy {
       { id: 'archiving', label: 'Project archiving', icon: 'nav-archiving', iconActive: 'nav-archiving-active' },
     ];
   }
-  onNav(_: SidebarNavItem): void { /* only Documents is wired up in this prototype */ }
+  /** Moves between the three screens and keeps the menu in step (also when the move did not come from the menu). */
+  go(p: Page): void {
+    this.viewer = null;
+    this.page = p;
+    this.navItems.forEach(i => { i.active = false; i.children?.forEach(c => (c.active = false)); });
+    const sec = this.navItems.find(i => i.id === (p === 'documents' ? 'documents' : 'redaction'));
+    if (sec) { sec.active = true; sec.open = true; const c = sec.children?.find(x => x.id === (p === 'documents' ? 'all' : p)); if (c) c.active = true; }
+    this.navItems = [...this.navItems];
+  }
   onSub(id: string): void {
-    if (this.concept === 'c1' && id === 'redaction') this.c1?.backToList();
+    if (id === 'all') this.go('documents');
+    else if (id === 'redactions') { if (this.page === 'redactions') this.rp?.backToList(); else this.go('redactions'); }
+    else if (id === 'templates') { if (this.page === 'templates') this.tp?.backToList(); else this.go('templates'); }
   }
   onCrumb(id: string): void {
-    if (this.concept === 'c1' && id === 'redaction') this.c1?.backToList();
+    if (this.page === 'redactions' && (id === 'redaction' || id === 'redactions')) this.rp?.backToList();
+    if (this.page === 'templates' && id === 'templates') this.tp?.backToList();
   }
 
   // ── Shared flows ─────────────────────────────────────────────────────────
   onView(r: ViewRequest): void { this.viewer = r; }
-  /** Folder clicked in the viewer: leave the viewer and show that folder in the active concept. */
+  /** Documents › All → More actions → Redact: the wizard opens on step 2 with the selection carried over. */
+  onRedact(nodes: string[]): void { this.store.wizardSeed = nodes; this.go('redactions'); }
+  /** Folder clicked in the viewer: leave the viewer and show that folder in the Redactions table. */
   onOpenFolder(id: string): void {
     this.viewer = null;
-    setTimeout(() => (this.concept === 'c2' ? this.c2?.go(id || null) : this.c1?.reveal(id)));
+    setTimeout(() => this.rp?.reveal(id));
   }
 
   /** PRD #1: detection starts immediately — only question is what to do with files that already have marks. */
   onStart(req: StartRequest): void {
     if (this.store.files(req.nodes).some(f => this.store.hasMarks(f))) {
       this.existingMode = 'merge';
-      req.closeUi?.();          // never a modal over a modal: close the Redact modal first, then ask
       this.pending = req;
       return;
     }
     this.run(req, 'replace');
   }
-  cancelExisting(): void {
-    const req = this.pending;
-    this.pending = null;
-    req?.reopen?.();
-  }
+  cancelExisting(): void { this.pending = null; }
   confirmExisting(): void {
     const req = this.pending;
     this.pending = null;
     if (req) this.run(req, this.existingMode);
   }
   private run(req: StartRequest, mode: ExistingMarksMode): void {
-    this.store.startDetection(req.nodes, req.rules, mode);
-    if (req.toast) this.toast.show({ variant: 'success', message: 'Detection started', duration: 4000 });
+    this.store.startDetection(req.nodes, req.rules, mode, { templateId: req.templateId, autoDetect: req.autoDetect });
+    this.toast.show({ variant: 'success', message: 'Detection started', duration: 4000 });
     req.done();
     this.tracker.trackTask('bulk-redaction', 'task_complete');
   }

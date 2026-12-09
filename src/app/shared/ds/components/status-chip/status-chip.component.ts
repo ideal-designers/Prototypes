@@ -30,7 +30,7 @@ const LABELS: Record<StatusChipState, string> = {
   template: `
     <span class="wrap">
       <button type="button" class="st" [ngClass]="'st--' + status" [class.st--btn]="menu" [disabled]="!menu"
-              [fvdrTooltip]="status === 'detecting' ? 'Detection in progress' : ''" [tooltipDisabled]="status !== 'detecting'"
+              [fvdrTooltip]="status === 'detecting' ? 'Detection in progress' : ''" [tooltipDisabled]="status !== 'detecting' || !!label"
               aria-haspopup="listbox" [attr.aria-expanded]="menu ? open : null" (click)="toggle($event)">
         <span class="dot"></span>
         <span class="lbl">{{ text }}</span>

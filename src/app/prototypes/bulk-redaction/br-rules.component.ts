@@ -105,6 +105,11 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
       <p class="sec__hint">Add words or phrases to detect and mark for redaction</p>
       <fvdr-br-tag-input [items]="rules.keywords" ariaLabel="Custom terms" placeholder="Add term"
                          (itemsChange)="set('keywords', $event)"></fvdr-br-tag-input>
+      <!-- always under Custom terms: in the wizard, the template form, the viewer tool and the error states -->
+      <div class="opts">
+        <fvdr-checkbox label="Match case" [checked]="!!rules.matchCase" (checkedChange)="setOpt('matchCase', $event)"></fvdr-checkbox>
+        <fvdr-checkbox label="Whole words only" [checked]="!!rules.wholeWords" (checkedChange)="setOpt('wholeWords', $event)"></fvdr-checkbox>
+      </div>
     </section>
 
     <!-- Concept 1 only: a modal over a page, never a modal over a modal -->
@@ -112,7 +117,7 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
       <fvdr-input placeholder="Enter template name" [(ngModel)]="saveName" (keydown.enter)="doSave()"></fvdr-input>
       <div class="dlg-foot">
         <fvdr-btn label="Cancel" variant="secondary" (clicked)="saveOpen = false"></fvdr-btn>
-        <fvdr-btn label="Save" variant="primary" [disabled]="!saveName.trim()" (clicked)="doSave()"></fvdr-btn>
+        <fvdr-btn label="Save" variant="primary" (clicked)="doSave()"></fvdr-btn>
       </div>
     </fvdr-modal>
   `,
@@ -176,6 +181,7 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
     .note { display: block; margin-top: var(--space-3); }
     .note ::ng-deep .im { display: flex; width: 100%; }
     .pii { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .opts { display: flex; gap: var(--space-6); margin-top: var(--space-3); }
     .dlg-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }
     @media (max-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   `],
@@ -261,6 +267,7 @@ export class BrRulesComponent {
     this.emit({ ...this.rules, categories: has ? this.rules.categories.filter(c => c !== id) : [...this.rules.categories, id] });
   }
   set(key: 'keywords' | 'doNotRedact', v: string[]): void { this.emit({ ...this.rules, [key]: v }); }
+  setOpt(key: 'matchCase' | 'wholeWords', v: boolean): void { this.emit({ ...this.rules, [key]: v }); }
 
   // ── Templates (PRD #5, #6) ─────────────────────────────────────────────
   openSave(): void {
@@ -270,7 +277,7 @@ export class BrRulesComponent {
   setNaming(v: boolean): void { this.naming = v; this.namingChange.emit(v); }
   doSave(): void {
     const name = this.saveName.trim();
-    if (!name) return;
+    if (!name) { this.toast.show({ variant: 'error', message: 'Enter a template name', duration: 4000 }); return; }
     const t = this.store.saveTemplate(name, this.rules);
     this.saveOpen = false;
     this.setNaming(false);

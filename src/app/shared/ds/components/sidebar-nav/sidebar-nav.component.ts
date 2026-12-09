@@ -10,6 +10,8 @@ export interface SidebarNavSubItem {
   id: string;
   label: string;
   active?: boolean;
+  /** Optional counter pill at the right of the sub-item (e.g. drafts waiting in Redaction). */
+  badge?: number | string | null;
 }
 
 export interface SidebarNavItem {
@@ -158,7 +160,10 @@ const VARIANT_CONFIG: Record<SidebarNavVariant, { bg: string; label: string }> =
               class="nav-subitem"
               [class.nav-subitem--active]="child.active"
               (click)="onSubItem(item, child)"
-            >{{ child.label }}</button>
+            >
+              <span class="nav-subitem__lbl">{{ child.label }}</span>
+              <span class="nav-subitem__badge" *ngIf="child.badge != null && child.badge !== ''">{{ child.badge }}</span>
+            </button>
           </div>
         </ng-container>
       </div>
@@ -416,6 +421,7 @@ const VARIANT_CONFIG: Record<SidebarNavVariant, { bg: string; label: string }> =
       flex-shrink: 0;
     }
     .nav-subitem {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       height: 32px; padding: 0 16px 0 72px;
       flex-shrink: 0;
       background: none; border: none; cursor: pointer;
@@ -425,6 +431,11 @@ const VARIANT_CONFIG: Record<SidebarNavVariant, { bg: string; label: string }> =
       text-align: left; transition: background 0.1s; white-space: nowrap;
     }
     .nav-subitem:hover { background: var(--color-hover-bg); }
+    .nav-subitem__badge {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 var(--space-2);
+      border-radius: var(--radius-full); background: var(--color-primary-500); color: var(--color-text-inverse);
+      font-size: var(--text-caption1-size); font-weight: var(--font-weight-semi);
+    }
     .nav-subitem--active { font-weight: 600; color: var(--color-primary-500); }
 
     /* ═══ Bottom bar ════════════════════════════════════════════ */

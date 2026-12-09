@@ -1,28 +1,45 @@
-import { Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, ToastService } from '../../shared/ds';
+import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, TabItem, ToastService } from '../../shared/ds';
 import type { StatusChipPick } from '../../shared/ds';
-import { BrStore } from './br-store.service';
+import { BrStore, MarkCat, MarkWord } from './br-store.service';
 import { BrRulesComponent } from './br-rules.component';
+import { BrStatusComponent } from './br-status.component';
 import { BrTrayComponent } from './br-tray.component';
 import { Memo, StartRequest, ViewRequest } from './br-types';
 import {
-  DocNode, DocStatus, NODES, RuleSet, STATUS_LABEL, childrenOf, emptyRules, fileIconOf, filesUnder, nodeById, sameRules,
+  CATEGORY_LABEL, DocNode, MarkKind, NODES, PII_CATEGORIES, RuleSet, STATUS_LABEL, StView, childrenOf, emptyRules, fileIconOf, filesUnder, nodeById, pathOf, sameRules,
 } from './bulk-redaction.data';
 
-type View = 'empty' | 'files' | 'rules' | 'table';
-type Filter = 'all' | 'applied' | 'marked' | 'none';
+type View = 'empty' | 'files' | 'rules' | 'main';
+type Tab = 'documents' | 'marks';
+type DocFilter = 'draft' | 'ready' | 'reviewed' | 'applied' | 'none';
+type ColKey = 'status' | 'marks' | 'templates' | 'last' | 'added' | 'pages' | 'exceptions';
+type ActId = 'apply' | 'unredact' | 'review' | 'redact' | 'status';
 interface Row { node: DocNode; level: number; hasKids: boolean }
+interface Act { id: ActId; label: string; icon: 'check' | 'undo' | 'eye' | 'redact' | 'edit' }
+type Drawer =
+  | { kind: 'marks'; title: string; markKind: MarkKind; text: string | null }
+  | { kind: 'history'; title: string; nodeId: string };
+
+const DRAWER_W = 440;
+const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
+  { id: 'status', label: 'Status', width: '200px', locked: true }, { id: 'marks', label: 'Marks', width: '90px' },
+  { id: 'templates', label: 'Templates', width: '210px' }, { id: 'last', label: 'Last run', width: '120px' },
+  { id: 'added', label: 'Added on', width: '120px' }, { id: 'pages', label: 'Pages with marks', width: '150px' }, { id: 'exceptions', label: 'Exceptions', width: '120px' },
+];
+const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', label: 'Status', locked: true }, { id: 'docs', label: 'Documents' }, { id: 'added', label: 'Added on' }];
 
 /**
- * Concept 1 — a dedicated "Redaction" section under Documents:
- * empty state → New redaction (Add files → Add redaction rules) → Redaction table with statuses.
+ * Redaction › Redactions — the only concept now (Figma "Bulk redaction — Final flow").
+ * Empty state → New redaction wizard (Add files → Add redaction rules) → two tabs: Documents (status per document) and
+ * Marks (every mark grouped by text). Side drawers show a mark's documents and a row's templates history.
  */
 @Component({
   selector: 'fvdr-br-redaction-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrTrayComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrTrayComponent, BrStatusComponent],
   template: `
     <!-- ═══ Empty state ═══ -->
     <div class="empty" *ngIf="view === 'empty'">
@@ -41,8 +58,8 @@ interface Row { node: DocNode; level: number; hasKids: boolean }
       <fvdr-btn label="New redaction" variant="primary" iconName="plus" (clicked)="startWizard()"></fvdr-btn>
     </div>
 
-    <!-- Batch tray: drafts being created / ready (same as the Documents list) -->
-    <fvdr-br-tray *ngIf="trayOpen && store.batch && view === 'table'" (dismissed)="trayOpen = false" (review)="openViewer($event, 0)"></fvdr-br-tray>
+    <!-- Batch tray -->
+    <fvdr-br-tray *ngIf="trayOpen && store.batch && view === 'main'" (dismissed)="trayOpen = false" (review)="openViewer($event, 0)"></fvdr-br-tray>
 
     <!-- ═══ New redaction wizard ═══ -->
     <div class="wiz" *ngIf="view === 'files' || view === 'rules'">
@@ -59,16 +76,14 @@ interface Row { node: DocNode; level: number; hasKids: boolean }
       <div class="wiz__body" *ngIf="view === 'files'">
         <div class="trow trow--root" [class.trow--sel]="allSelected">
           <span class="tchev"></span>
-          <fvdr-checkbox [checked]="allSelected" [indeterminate]="someSelected && !allSelected"
-                         (checkedChange)="toggleAll($event)" aria-label="Select everything"></fvdr-checkbox>
+          <fvdr-checkbox [checked]="allSelected" [indeterminate]="someSelected && !allSelected" (checkedChange)="toggleAll($event)" aria-label="Select everything"></fvdr-checkbox>
           <span class="badge">PA</span><span class="tname">Project Alpha</span>
         </div>
         <div class="trow" *ngFor="let r of pickRows; trackBy: trackRow" [class.trow--sel]="isChecked(r.node)" [style.padding-left.px]="r.level * 24">
           <button type="button" class="tchev tchev--btn" *ngIf="r.hasKids" [attr.aria-label]="open.has(r.node.id) ? 'Collapse' : 'Expand'"
                   (click)="toggleOpen(r.node.id)"><fvdr-icon [name]="open.has(r.node.id) ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
           <span class="tchev" *ngIf="!r.hasKids"></span>
-          <fvdr-checkbox [checked]="isChecked(r.node)" [indeterminate]="isPartial(r.node)"
-                         (checkedChange)="toggleNode(r.node, $event)"></fvdr-checkbox>
+          <fvdr-checkbox [checked]="isChecked(r.node)" [indeterminate]="isPartial(r.node)" (checkedChange)="toggleNode(r.node, $event)"></fvdr-checkbox>
           <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
           <span class="tidx">{{ r.node.index }}</span><span class="tname">{{ r.node.name }}</span>
         </div>
@@ -76,103 +91,266 @@ interface Row { node: DocNode; level: number; hasKids: boolean }
 
       <!-- Step 2 -->
       <div class="wiz__body wiz__body--rules" *ngIf="view === 'rules'">
-        <!-- same editor as the Redact modal: one 520px column, template dropdown with rename / delete on the rows -->
         <fvdr-br-rules #rulesCmp picker="dropdown" chipSize="S" label="Templates" saveMode="modal" [(rules)]="rules" [(templateId)]="templateId"></fvdr-br-rules>
       </div>
 
       <footer class="foot">
         <ng-container *ngIf="view === 'files'">
           <fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelWizard()"></fvdr-btn>
-          <fvdr-btn label="Next" variant="primary" [disabled]="!selectedFiles.size" (clicked)="view = 'rules'; crumbs()"></fvdr-btn>
+          <fvdr-btn label="Next" variant="primary" (clicked)="next()"></fvdr-btn>
           <fvdr-checkbox label="Detect marks in all new files added to the selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
           <fvdr-btn label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
-          <fvdr-btn *ngIf="!templateId" label="Save as template" variant="secondary" [disabled]="!hasRules" (clicked)="rulesCmp.openSave()"></fvdr-btn>
-          <fvdr-btn *ngIf="templateModified" label="Update template" variant="secondary" (clicked)="rulesCmp.updateTemplate()"></fvdr-btn>
-          <fvdr-btn label="Start detection" variant="primary" [disabled]="!hasRules" (clicked)="start()"></fvdr-btn>
+          <fvdr-btn *ngIf="!templateId" label="Save as template" variant="secondary" (clicked)="saveAsTemplate()"></fvdr-btn>
+          <!-- Template changed (3.7–3.9): Update the template, or save the rules as a new one -->
+          <span class="savemenu" *ngIf="templateModified" (click)="$event.stopPropagation()">
+            <fvdr-btn label="Save template" variant="secondary" iconName="chevron-up" (clicked)="saveMenu = !saveMenu"></fvdr-btn>
+            <div class="savemenu__panel" *ngIf="saveMenu" role="menu">
+              <button type="button" class="savemenu__opt" role="menuitem" (click)="saveMenu = false; confirmUpdate = true">Update “{{ currentTemplateName }}”</button>
+              <button type="button" class="savemenu__opt" role="menuitem" (click)="saveMenu = false; rulesCmp.openSave()">Save as new template</button>
+            </div>
+          </span>
+          <fvdr-btn label="Start detection" variant="primary" (clicked)="start()"></fvdr-btn>
         </ng-container>
       </footer>
     </div>
 
-    <!-- ═══ Redaction table ═══ -->
-    <div class="tbl" *ngIf="view === 'table'">
-      <div class="tbl__main">
-        <div class="tools">
-          <fvdr-btn label="New redaction" variant="primary" iconName="plus" (clicked)="startWizard()"></fvdr-btn>
-          <!-- Same actions as the row menu and the Redaction menu in the Documents list; only what can be done is shown -->
-          <ng-container *ngIf="!checked.size">
-            <fvdr-btn *ngIf="allReady && withMarks.length" label="Review marks" variant="secondary" iconName="eye" (clicked)="openViewer(withMarks, 0)"></fvdr-btn>
-          </ng-container>
-          <ng-container *ngIf="checked.size">
-            <fvdr-btn *ngIf="!drafting && reviewable.length" label="Apply" variant="secondary" iconName="check" (clicked)="bulkApply()"></fvdr-btn>
-            <fvdr-btn *ngIf="appliedSel.length" label="Unredact" variant="secondary" (clicked)="bulkUnredact()"></fvdr-btn>
-            <fvdr-btn *ngIf="allReady && checkedWithMarks.length" label="Review marks" variant="secondary" iconName="eye" (clicked)="reviewSelected()"></fvdr-btn>
-            <fvdr-btn *ngIf="!checkedWithMarks.length && !drafting && noMarksSel.length" label="Redact" variant="secondary" iconName="redact" (clicked)="startWizard()"></fvdr-btn>
-            <span class="chg" *ngIf="!drafting && reviewable.length" (click)="$event.stopPropagation()">
-              <fvdr-btn label="Change status" variant="secondary" (clicked)="statusOpen = !statusOpen"></fvdr-btn>
-              <!-- same dropdown as the status chip in the table: dot + label -->
-              <div class="chg__menu" *ngIf="statusOpen" role="listbox">
-                <div class="chg__opt" *ngFor="let o of statusMenu" role="option" tabindex="0" (click)="bulkStatus(o.id)" (keydown.enter)="bulkStatus(o.id)">
-                  <span class="chg__dot chg__dot--{{ o.id }}"></span>{{ o.label }}
+    <!-- ═══ Redactions: Documents / Marks ═══ -->
+    <div class="page" [class.page--drawer]="!!drawer" *ngIf="view === 'main'">
+      <div class="col">
+        <fvdr-tabs class="tabs" [tabs]="tabs" [activeId]="tab" (tabChange)="setTab($any($event))"></fvdr-tabs>
+
+        <div class="body" *ngIf="vm as v">
+          <div class="tools" #tools>
+            <fvdr-btn label="New redaction" variant="primary" iconName="plus" (clicked)="startWizard()"></fvdr-btn>
+
+            <!-- Documents: actions of the selected (or menu-opened) rows -->
+            <ng-container *ngIf="tab === 'documents' && v.acts.length">
+              <ng-container *ngIf="actMode === 'full'">
+                <ng-container *ngFor="let a of v.acts">
+                  <fvdr-btn *ngIf="a.id !== 'status'" [label]="a.label" variant="secondary" [iconName]="a.icon" (clicked)="runAct(a.id)"></fvdr-btn>
+                  <span class="chg" *ngIf="a.id === 'status'" (click)="$event.stopPropagation()">
+                    <fvdr-btn [label]="a.label" variant="secondary" (clicked)="statusOpen = !statusOpen"></fvdr-btn>
+                    <div class="chg__menu" *ngIf="statusOpen" role="listbox">
+                      <div class="chg__opt" *ngFor="let o of statusMenu" role="option" tabindex="0" (click)="bulkStatus(o.id)" (keydown.enter)="bulkStatus(o.id)">
+                        <span class="chg__dot chg__dot--{{ o.id }}"></span>{{ o.label }}
+                      </div>
+                    </div>
+                  </span>
+                </ng-container>
+              </ng-container>
+              <!-- one action that does not fit → icon button with a tooltip; two or more → More -->
+              <ng-container *ngIf="actMode === 'icon'">
+                <span class="chg" (click)="$event.stopPropagation()">
+                  <fvdr-btn variant="secondary" [iconName]="v.acts[0].icon" [iconOnly]="true" [ariaLabel]="v.acts[0].label" (clicked)="v.acts[0].id === 'status' ? statusOpen = !statusOpen : runAct(v.acts[0].id)"></fvdr-btn>
+                  <div class="chg__menu" *ngIf="statusOpen && v.acts[0].id === 'status'" role="listbox">
+                    <div class="chg__opt" *ngFor="let o of statusMenu" role="option" tabindex="0" (click)="bulkStatus(o.id)"><span class="chg__dot chg__dot--{{ o.id }}"></span>{{ o.label }}</div>
+                  </div>
+                </span>
+              </ng-container>
+              <span class="chg" *ngIf="actMode === 'more'" (click)="$event.stopPropagation()">
+                <fvdr-btn variant="secondary" iconName="more" [iconOnly]="true" ariaLabel="More" (clicked)="actMenu = !actMenu"></fvdr-btn>
+                <fvdr-droplist *ngIf="actMenu" class="chg__drop" [items]="moreItems(v.acts)" [minWidth]="200" (itemClick)="onActMenu($event)"></fvdr-droplist>
+              </span>
+            </ng-container>
+
+            <!-- Marks: the same two actions for a selected mark or category -->
+            <ng-container *ngIf="tab === 'marks' && markSel.size">
+              <fvdr-btn label="Delete from all files" variant="secondary" iconName="delete" (clicked)="askDelete()"></fvdr-btn>
+              <fvdr-btn label="Add to exceptions" variant="secondary" iconName="eye-slash" (clicked)="askExceptions()"></fvdr-btn>
+            </ng-container>
+
+            <span class="sel" *ngIf="selCount">Selected: {{ selCount }}</span>
+            <span class="grow"></span>
+            <fvdr-input class="search" placeholder="Search" iconLeft="search" size="m" [(ngModel)]="query"></fvdr-input>
+          </div>
+
+          <!-- Quick filters: by document status / by mark status -->
+          <div class="chips" *ngIf="tab === 'documents'">
+            <fvdr-filter-btn label="Draft" size="S" color="stone" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.draft" [selected]="docFilter === 'draft'" (clicked)="toggleFilter('draft')"></fvdr-filter-btn>
+            <fvdr-filter-btn label="Ready for review" size="S" color="orange" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.ready" [selected]="docFilter === 'ready'" (clicked)="toggleFilter('ready')"></fvdr-filter-btn>
+            <fvdr-filter-btn label="Reviewed" size="S" color="purple" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.reviewed" [selected]="docFilter === 'reviewed'" (clicked)="toggleFilter('reviewed')"></fvdr-filter-btn>
+            <fvdr-filter-btn label="Applied" size="S" color="default" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.applied" [selected]="docFilter === 'applied'" (clicked)="toggleFilter('applied')"></fvdr-filter-btn>
+            <fvdr-filter-btn label="No marks" size="S" [showIcon]="false" [showCounter]="true" [counter]="'' + v.counts.none" [selected]="docFilter === 'none'" (clicked)="toggleFilter('none')"></fvdr-filter-btn>
+          </div>
+          <div class="chips" *ngIf="tab === 'marks'">
+            <fvdr-filter-btn label="Draft" size="S" color="stone" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.mcounts.draft" [selected]="markFilter === 'draft'" (clicked)="markFilter = markFilter === 'draft' ? null : 'draft'"></fvdr-filter-btn>
+            <fvdr-filter-btn label="Applied" size="S" color="default" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.mcounts.applied" [selected]="markFilter === 'applied'" (clicked)="markFilter = markFilter === 'applied' ? null : 'applied'"></fvdr-filter-btn>
+          </div>
+
+          <!-- ───────── Documents tab ───────── -->
+          <div class="tbl" *ngIf="tab === 'documents'">
+            <div class="grid grid--head" [style.grid-template-columns]="gridCols">
+              <span><fvdr-checkbox [checked]="v.allChecked" [indeterminate]="checked.size > 0 && !v.allChecked" (checkedChange)="checkAll($event, v)"></fvdr-checkbox></span>
+              <span class="h">
+                <button type="button" class="exp" [fvdrTooltip]="allOpen ? 'Collapse all' : 'Expand all'" (click)="toggleExpandAll()"><fvdr-icon [name]="allOpen ? 'collapse' : 'expand'"></fvdr-icon></button>
+                Name</span>
+              <span class="h" *ngFor="let c of shownCols">{{ c.label }}</span>
+              <span class="h h--end" (click)="$event.stopPropagation()">
+                <button type="button" class="ico" fvdrTooltip="Column settings" (click)="colsOpen = !colsOpen"><fvdr-icon name="table-view"></fvdr-icon></button>
+                <div class="cols" *ngIf="colsOpen">
+                  <label class="cols__i" *ngFor="let c of allCols"><fvdr-checkbox [label]="c.label" [checked]="colsOn[c.id]" [disabled]="!!c.locked" (checkedChange)="colsOn[c.id] = $event"></fvdr-checkbox></label>
                 </div>
+              </span>
+            </div>
+
+            <ng-container *ngIf="v.fresh.length">
+              <div class="newhead"><span>New</span><i></i></div>
+              <div class="newsec">
+                <ng-container *ngFor="let r of v.fresh; trackBy: trackRow"><ng-container *ngTemplateOutlet="docRow; context: { r: r }"></ng-container></ng-container>
               </div>
-            </span>
-            <span class="sel">Selected: {{ checked.size }}</span>
-          </ng-container>
-          <span class="grow"></span>
-          <fvdr-input class="search" placeholder="Search" iconLeft="search" size="m" [(ngModel)]="query"></fvdr-input>
-        </div>
+              <div class="newline"></div>
+            </ng-container>
+            <ng-container *ngFor="let r of v.rest; trackBy: trackRow"><ng-container *ngTemplateOutlet="docRow; context: { r: r }"></ng-container></ng-container>
+            <p class="none" *ngIf="!v.fresh.length && !v.rest.length">Nothing matches this filter.</p>
+          </div>
 
-        <div class="chips">
-          <fvdr-filter-btn label="All" size="S" [showIcon]="false" [showCounter]="true" [counter]="'' + count('all')" [selected]="filter === 'all'" (clicked)="filter = 'all'"></fvdr-filter-btn>
-          <fvdr-filter-btn label="Applied" size="S" color="default" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + count('applied')" [selected]="filter === 'applied'" (clicked)="filter = 'applied'"></fvdr-filter-btn>
-          <fvdr-filter-btn label="Draft" size="S" color="stone" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + count('marked')" [selected]="filter === 'marked'" (clicked)="filter = 'marked'"></fvdr-filter-btn>
-          <fvdr-filter-btn label="No marks" size="S" [showIcon]="false" [showCounter]="true" [counter]="'' + count('none')" [selected]="filter === 'none'" (clicked)="filter = 'none'"></fvdr-filter-btn>
-        </div>
-
-        <div class="grid grid--head">
-          <span><fvdr-checkbox [checked]="allChecked" [indeterminate]="checked.size > 0 && !allChecked" (checkedChange)="checkAll($event)"></fvdr-checkbox></span>
-          <span class="h">
-            <button type="button" class="exp" [fvdrTooltip]="allOpen ? 'Collapse all' : 'Expand all'" (click)="toggleExpandAll()"><fvdr-icon [name]="allOpen ? 'collapse' : 'expand'"></fvdr-icon></button>
-            Name</span>
-          <span class="h">Redaction marks</span><span class="h">Updated on</span><span></span>
-        </div>
-        <div class="grid grid--row" *ngFor="let r of tableRows; trackBy: trackRow" [class.grid--sel]="checked.has(r.node.id)"
-             (click)="onRowClick(r.node, $event)">
-          <span><fvdr-checkbox [checked]="checked.has(r.node.id)" (checkedChange)="toggleCheck(r.node.id, $event)"></fvdr-checkbox></span>
-          <span class="name" [style.padding-left.px]="r.level * 24">
-            <button type="button" class="tchev tchev--btn" *ngIf="r.hasKids" (click)="toggleOpen(r.node.id)"
-                    [attr.aria-label]="open.has(r.node.id) ? 'Collapse' : 'Expand'"><fvdr-icon [name]="open.has(r.node.id) ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
-            <span class="tchev" *ngIf="!r.hasKids"></span>
-            <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
-            <span class="tidx">{{ r.node.index }}</span><span class="nm">{{ r.node.name }}</span>
-          </span>
-          <span class="marks">
-            <ng-container *ngIf="agg(r.node) as a">
-              <span *ngIf="statusOf(r.node) === 'none'" class="dash">—</span>
-              <ng-container *ngIf="statusOf(r.node) !== 'none'">
-                <fvdr-status-chip *ngIf="a.draft || statusOf(r.node) === 'detecting'" [status]="statusOf(r.node)" [counter]="a.draft || null"
-                                [menu]="canMenu(r.node)" (picked)="rowStatus(r.node, $event)"></fvdr-status-chip>
-                <fvdr-status-chip *ngIf="a.applied" status="applied" [counter]="a.applied"></fvdr-status-chip>
+          <!-- ───────── Marks tab ───────── -->
+          <div class="tbl" *ngIf="tab === 'marks'">
+            <div class="grid grid--head grid--marks">
+              <span><fvdr-checkbox [checked]="v.cats.length > 0 && markSel.size === v.cats.length" [indeterminate]="markSel.size > 0 && markSel.size < v.cats.length" (checkedChange)="markCheckAll($event, v.cats)"></fvdr-checkbox></span>
+              <span class="h"><button type="button" class="exp" [fvdrTooltip]="v.cats.length && openCats.size === v.cats.length ? 'Collapse all' : 'Expand all'" (click)="toggleCatsAll(v.cats)"><fvdr-icon name="expand"></fvdr-icon></button>Mark</span>
+              <span class="h">Status</span><span class="h">Documents</span><span class="h">Added on</span>
+              <span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="table-view"></fvdr-icon></button></span>
+            </div>
+            <ng-container *ngFor="let c of v.cats; trackBy: trackCat">
+              <div class="grid grid--row grid--marks" [class.grid--sel]="markSel.has(catKey(c))" (click)="toggleCat(c.kind)">
+                <span (click)="$event.stopPropagation()"><fvdr-checkbox [checked]="markSel.has(catKey(c))" [indeterminate]="catPartial(c)" (checkedChange)="markToggle(catKey(c), $event)"></fvdr-checkbox></span>
+                <span class="name">
+                  <fvdr-icon [name]="openCats.has(c.kind) ? 'chevron-down' : 'chevron-right'" class="tchev"></fvdr-icon>
+                  <fvdr-icon *ngIf="catIcon(c.kind) as ic" [name]="ic" class="mico"></fvdr-icon>
+                  <span class="nm">{{ c.label }}</span>
+                </span>
+                <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: c.draft, a: c.applied, f: c.fresh }"></ng-container></span>
+                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, null)" (click)="openMarkDrawer(c.label, c.kind, null)"><fvdr-counter [value]="c.docs.length" [max]="9999"></fvdr-counter></button></span>
+                <span class="upd">{{ c.added }}</span><span></span>
+              </div>
+              <ng-container *ngIf="openCats.has(c.kind)">
+                <div class="grid grid--row grid--marks grid--word" *ngFor="let w of c.words; trackBy: trackWord" [class.grid--sel]="markSel.has(wordKey(w))" [class.grid--on]="isDrawerMark(c.kind, w.text)">
+                  <span><fvdr-checkbox [checked]="markSel.has(wordKey(w))" (checkedChange)="markToggle(wordKey(w), $event)"></fvdr-checkbox></span>
+                  <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
+                  <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
+                  <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><fvdr-counter [value]="w.docs.length" [max]="9999"></fvdr-counter></button></span>
+                  <span class="upd">{{ w.added }}</span><span></span>
+                </div>
               </ng-container>
             </ng-container>
-          </span>
-          <span class="upd">{{ r.node.updated }}</span>
-          <span class="acts" [class.acts--open]="menuRow === r.node.id" (click)="$event.stopPropagation()">
-            <ng-container *ngIf="rowMenu(r.node) as items">
-              <button type="button" class="act" *ngIf="items.length" aria-label="More actions"
-                      (click)="menuRow = menuRow === r.node.id ? null : r.node.id"><fvdr-icon name="more"></fvdr-icon></button>
-              <fvdr-droplist *ngIf="menuRow === r.node.id && items.length" class="rowmenu" [items]="items" [minWidth]="220"
-                             (itemClick)="onRowMenu(r.node, $event)"></fvdr-droplist>
-            </ng-container>
-          </span>
+            <p class="none" *ngIf="!v.cats.length">No marks yet.</p>
+          </div>
         </div>
-        <p class="none" *ngIf="!tableRows.length">Nothing matches this filter.</p>
       </div>
 
+      <!-- Side drawer: pushes the page, never covers it -->
+      <aside class="drawer" [style.width.px]="drawer ? drawerW : 0" [attr.aria-hidden]="!drawer">
+        <div class="drawer__in" [style.width.px]="drawerW" *ngIf="drawerShown as d">
+          <div class="drawer__head">
+            <button type="button" class="ico" aria-label="Close" (click)="closeDrawer()"><fvdr-icon name="close"></fvdr-icon></button>
+            <span class="drawer__title">{{ d.title }}</span>
+          </div>
+          <div class="drawer__body">
+            <!-- 7.6 Documents of a mark -->
+            <ng-container *ngIf="d.kind === 'marks'">
+              <p class="drawer__sub">Documents</p>
+              <button type="button" class="dr" *ngFor="let x of markDocs(d)" (click)="openViewer([x.docId], 0)">
+                <fvdr-file-icon [type]="icon(node(x.docId))"></fvdr-file-icon>
+                <span class="dr__txt"><b class="dr__name">{{ node(x.docId).name }}</b><small class="dr__path">{{ path(x.docId) }}</small></span>
+                <fvdr-br-status [v]="store.docView(x.docId)" [readonly]="true"></fvdr-br-status>
+                <span class="dr__n">{{ x.n }} {{ x.n === 1 ? 'mark' : 'marks' }}</span>
+                <fvdr-icon name="chevron-right" class="dr__go"></fvdr-icon>
+              </button>
+            </ng-container>
+            <!-- 5.6 Templates history of a folder or file -->
+            <ng-container *ngIf="d.kind === 'history'">
+              <p class="drawer__sub">Templates history</p>
+              <div class="run" *ngFor="let r of store.runsFor(d.nodeId)">
+                <b class="run__name">{{ r.templateName }}</b>
+                <div class="run__chips">
+                  <fvdr-chip *ngFor="let c of runCats(r.rules)" [label]="c" variant="indigo" size="xs"></fvdr-chip>
+                  <fvdr-chip *ngIf="r.rules.doNotRedact.length" [label]="r.rules.doNotRedact.length + (r.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="xs"></fvdr-chip>
+                  <fvdr-chip *ngIf="r.rules.keywords.length" [label]="r.rules.keywords.length + (r.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="xs"></fvdr-chip>
+                </div>
+                <small class="run__meta">{{ r.at }} · {{ r.user }} · {{ r.files.length }} {{ r.files.length === 1 ? 'file' : 'files' }}</small>
+                <fvdr-inline-message *ngIf="store.templateChangedAfter(r) as on" class="run__info" variant="info" size="s"
+                                     [text]="'The template was changed on ' + on + '. Rules are shown as they were at the time of this run.'"></fvdr-inline-message>
+              </div>
+            </ng-container>
+          </div>
+        </div>
+      </aside>
     </div>
 
+    <!-- one Documents-tab row (shared by the New section and the rest) -->
+    <ng-template #docRow let-r="r">
+      <div class="grid grid--row" [style.grid-template-columns]="gridCols" [class.grid--sel]="checked.has(r.node.id) || menuRow === r.node.id"
+           [class.grid--on]="drawerNode === r.node.id" (click)="onRowClick(r.node, $event)">
+        <span><fvdr-checkbox [checked]="checked.has(r.node.id)" (checkedChange)="toggleCheck(r.node.id, $event)"></fvdr-checkbox></span>
+        <span class="name" [style.padding-left.px]="r.level * 24">
+          <button type="button" class="tchev tchev--btn" *ngIf="r.hasKids" (click)="toggleOpen(r.node.id)"
+                  [attr.aria-label]="open.has(r.node.id) ? 'Collapse' : 'Expand'"><fvdr-icon [name]="open.has(r.node.id) ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
+          <span class="tchev" *ngIf="!r.hasKids"></span>
+          <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
+          <span class="tidx">{{ r.node.index }}</span><span class="nm" [title]="r.node.name">{{ r.node.name }}</span>
+          <span class="auto" *ngIf="r.node.kind === 'folder'" fvdrTooltip="Detect marks in all new files added to this folder" tooltipPosition="top" (click)="$event.stopPropagation()">
+            <fvdr-toggle size="s" [checked]="store.autoDetect.has(r.node.id)" (checkedChange)="setAuto(r.node.id, $event)"></fvdr-toggle>
+          </span>
+        </span>
+        <ng-container *ngFor="let c of shownCols" [ngSwitch]="c.id">
+          <span *ngSwitchCase="'status'"><fvdr-br-status [v]="store.nodeView(r.node.id)" (picked)="rowStatus(r.node, $event)"></fvdr-br-status></span>
+          <span *ngSwitchCase="'marks'" class="marks">
+            <ng-container *ngIf="store.marksOf(r.node.id) as m">
+              <fvdr-counter *ngIf="m.total && !detecting(r.node); else dash" [value]="m.total" [max]="9999"></fvdr-counter>
+              <span class="fresh" *ngIf="m.fresh">+{{ m.fresh }}</span>
+            </ng-container>
+          </span>
+          <span *ngSwitchCase="'templates'" class="tpls">
+            <ng-container *ngIf="store.templatesFor(r.node.id) as tn">
+              <button type="button" class="tpl" *ngIf="tn.length" (click)="openHistory(r.node)"><fvdr-chip [label]="tn[0]" variant="indigo" size="xs"></fvdr-chip>
+                <fvdr-chip *ngIf="tn.length > 1" [label]="'+' + (tn.length - 1)" variant="grey" size="xs"></fvdr-chip></button>
+              <ng-container *ngIf="!tn.length"><ng-container *ngTemplateOutlet="dash"></ng-container></ng-container>
+            </ng-container>
+          </span>
+          <span *ngSwitchCase="'last'" class="upd">{{ store.lastRun(r.node.id) }}</span>
+          <span *ngSwitchCase="'added'" class="upd">{{ r.node.updated }}</span>
+          <span *ngSwitchCase="'pages'" class="upd">{{ pagesWithMarks(r.node) }}</span>
+          <span *ngSwitchCase="'exceptions'" class="upd">{{ exceptionsOf(r.node) }}</span>
+        </ng-container>
+        <span class="acts" [class.acts--open]="menuRow === r.node.id" (click)="$event.stopPropagation()">
+          <ng-container *ngIf="rowMenu(r.node) as items">
+            <button type="button" class="act" *ngIf="items.length" aria-label="More actions" (click)="menuRow = menuRow === r.node.id ? null : r.node.id"><fvdr-icon name="more"></fvdr-icon></button>
+            <fvdr-droplist *ngIf="menuRow === r.node.id && items.length" class="rowmenu" [items]="items" [minWidth]="220" (itemClick)="onRowMenu(r.node, $event)"></fvdr-droplist>
+          </ng-container>
+        </span>
+      </div>
+    </ng-template>
+    <ng-template #dash><span class="dash">—</span></ng-template>
+    <ng-template #mchips let-d="d" let-a="a" let-f="f">
+      <span class="mc mc--draft" *ngIf="d"><i></i>Draft <b>{{ d }}</b><em *ngIf="f">+{{ f }}</em></span>
+      <span class="mc mc--applied" *ngIf="a"><i></i>Applied <b>{{ a }}</b></span>
+    </ng-template>
+
+    <!-- Save template → Update: confirmation (3.9) -->
+    <fvdr-modal [visible]="confirmUpdate" title="Update template" size="s" (closed)="confirmUpdate = false">
+      <p class="mtxt">“{{ currentTemplateName }}” will be updated with the current rules. It applies to new redactions; marks that were already created stay as they are.</p>
+      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="confirmUpdate = false"></fvdr-btn><fvdr-btn label="Update" variant="primary" (clicked)="doUpdate()"></fvdr-btn></div>
+    </fvdr-modal>
+
+    <!-- Marks: Delete from all files (7.4) -->
+    <fvdr-modal [visible]="deleteOpen" title="Delete from all files" size="s" (closed)="deleteOpen = false">
+      <p class="mtxt">{{ deleteText }}</p>
+      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="deleteOpen = false"></fvdr-btn><fvdr-btn label="Delete" variant="danger" (clicked)="doDelete()"></fvdr-btn></div>
+    </fvdr-modal>
+
+    <!-- Marks: Add to exceptions (7.5) -->
+    <fvdr-modal [visible]="excOpen" title="Add to exceptions" size="s" (closed)="excOpen = false">
+      <p class="mtxt">Choose the templates where {{ excLabel }} should be an exception:</p>
+      <div class="tplist">
+        <fvdr-checkbox *ngFor="let t of store.templates" [label]="t.name" [checked]="excTpls.has(t.id)" (checkedChange)="toggleExcTpl(t.id, $event)"></fvdr-checkbox>
+        <p class="mtxt mtxt--soft" *ngIf="!store.templates.length">There are no templates yet. Create one in Redaction › Templates.</p>
+      </div>
+      <fvdr-checkbox class="excdel" label="Also delete existing marks from all files" [(ngModel)]="excDelete"></fvdr-checkbox>
+      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="excOpen = false"></fvdr-btn><fvdr-btn label="Add to exceptions" variant="primary" (clicked)="doExceptions()"></fvdr-btn></div>
+    </fvdr-modal>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; font-family: var(--font-family); color: var(--color-text-primary); }
@@ -186,160 +364,296 @@ interface Row { node: DocNode; level: number; hasKids: boolean }
     .steps__img { width: 176px; height: 120px; }
     .steps__arrow { margin-top: var(--space-12); }
     .steps__i b { font-size: var(--font-size-base); font-weight: var(--font-weight-semi); display: inline-flex; align-items: center; gap: var(--space-2); }
-    .steps__n { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-full);
-      background: var(--color-hover-bg); font-size: var(--text-caption1-size); }
+    .steps__n { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-full); background: var(--color-hover-bg); font-size: var(--text-caption1-size); }
     .steps__i small { font-size: var(--text-caption1-size); color: var(--color-text-secondary); }
     /* wizard */
     .wiz { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .stepper { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-6); flex-shrink: 0; }
     .stepper__s { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-base); }
     .stepper__s--on { color: var(--color-text-primary); font-weight: var(--font-weight-semi); }
-    .stepper__n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--radius-full);
-      background: var(--color-hover-bg); font-size: var(--text-caption1-size); }
+    .stepper__n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--radius-full); background: var(--color-hover-bg); font-size: var(--text-caption1-size); }
     .stepper__s--on .stepper__n, .stepper__s--done .stepper__n { background: var(--color-primary-500); color: var(--color-text-inverse); }
     .stepper__line { width: 16px; height: 1px; background: var(--color-divider); }
     .learn { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-primary-600); font-size: var(--font-size-base); cursor: pointer; }
     .wiz__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-6) var(--space-6); }
     .wiz__body--rules { padding-top: var(--space-2); max-width: calc(520px + var(--space-12)); }
-    .chg { position: relative; }
-    .chg__menu { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; min-width: 160px; background: var(--color-stone-0);
-      border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
-    .chg__opt { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--space-4) 0 var(--space-3); cursor: pointer;
-      font-size: var(--font-size-base); color: var(--color-text-primary); white-space: nowrap; }
-    .chg__opt:hover { background: var(--color-stone-200); }
-    .chg__dot { width: 8px; height: 8px; margin: 0 4px; border-radius: 2px; background: var(--color-stone-500); }
-    .chg__dot--ready { background: var(--chip-dot-orange, #ffc694); }
-    .chg__dot--reviewed { background: var(--chip-dot-purple, #ebd5ff); }
-    .dash { color: var(--color-text-secondary); }
     .trow { display: flex; align-items: center; gap: var(--space-2); height: 40px; border-radius: var(--radius-sm); font-size: var(--font-size-base); }
     .trow--sel { background: var(--color-selected-row); }
     .trow--root { font-weight: var(--font-weight-semi); }
     .tchev { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; flex-shrink: 0; color: var(--color-text-secondary); }
     .tchev--btn { border: none; background: transparent; cursor: pointer; border-radius: var(--radius-sm); padding: 0; }
     .tchev--btn:hover { background: var(--color-hover-bg); }
-    .badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm);
-      background: var(--color-primary-600); color: var(--color-text-inverse); font-size: var(--font-size-3xs); font-weight: var(--font-weight-semi); }
+    .badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--color-primary-600); color: var(--color-text-inverse); font-size: var(--font-size-3xs); font-weight: var(--font-weight-semi); }
     .tidx { color: var(--color-text-secondary); min-width: 28px; }
     .tname, .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .foot fvdr-checkbox { margin-left: var(--space-3); }
-    .foot { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-6); height: 72px; flex-shrink: 0;
-      border-top: 1px solid var(--color-divider); background: var(--color-stone-0); }
-    /* table */
-    .tbl { position: relative; display: flex; flex: 1; min-height: 0; }
-    .tbl__main { flex: 1; min-width: 0; overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-12); }
-    .tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); flex-wrap: wrap; }
-    .search { width: 320px; }
-    .sel { font-size: var(--font-size-base); color: var(--color-text-secondary); }
-    .chips { display: flex; gap: var(--space-2); margin-bottom: var(--space-4); }
-    .grid { display: grid; grid-template-columns: 40px minmax(240px, 1fr) 280px 120px 72px; align-items: center; column-gap: var(--space-2);
-      padding: 0 var(--space-3); min-height: 40px; }
-    .grid--head { min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-size: var(--font-size-base); font-weight: var(--font-weight-semi); }
-    .h { display: inline-flex; align-items: center; gap: var(--space-2); }
+    .foot { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-6); height: 72px; flex-shrink: 0; border-top: 1px solid var(--color-divider); background: var(--color-stone-0); }
+    .savemenu { position: relative; display: inline-flex; }
+    .savemenu__panel { position: absolute; bottom: calc(100% + var(--space-1)); left: 0; z-index: 40; min-width: 220px; background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
+    .savemenu__opt { display: block; width: 100%; height: 40px; padding: 0 var(--space-4); border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; white-space: nowrap; }
+    .savemenu__opt:hover { background: var(--color-stone-200); }
+
+    /* page = column + side drawer */
+    .page { display: flex; flex: 1; min-height: 0; }
+    .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .tabs { display: block; padding: var(--space-4) var(--space-6) 0; flex-shrink: 0; }
+    .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-12); }
+    .tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+    .search { width: 320px; flex: 0 0 auto; }
+    .sel { font-size: var(--font-size-base); color: var(--color-text-secondary); white-space: nowrap; }
+    .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+    .chg { position: relative; display: inline-flex; }
+    .chg__menu { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; min-width: 160px; background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
+    .chg__drop { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; }
+    .chg__opt { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--space-4) 0 var(--space-3); cursor: pointer; font-size: var(--font-size-base); white-space: nowrap; }
+    .chg__opt:hover { background: var(--color-stone-200); }
+    .chg__dot { width: 8px; height: 8px; margin: 0 4px; border-radius: 2px; background: var(--color-stone-500); }
+    .chg__dot--ready { background: var(--chip-dot-orange, #ffc694); }
+    .chg__dot--reviewed { background: var(--chip-dot-purple, #ebd5ff); }
+    .dash { color: var(--color-text-secondary); }
+
+    .grid { display: grid; grid-template-columns: 40px minmax(240px, 1fr) 250px 110px 230px 130px 48px; align-items: center; column-gap: var(--space-2); padding: 0 var(--space-3); min-height: 40px; }
+    .grid--marks { grid-template-columns: 40px minmax(160px, 1fr) minmax(190px, 260px) 110px 130px 48px; }
+    /* with the drawer open the table keeps its core columns: Added on goes away */
+    .page--drawer .grid--marks { grid-template-columns: 40px minmax(120px, 1fr) minmax(150px, 220px) 90px 40px; }
+    .page--drawer .grid--marks > :nth-child(5) { display: none; }
+    .grid--head { position: relative; min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
+    .h { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .h--end { justify-content: flex-end; position: relative; }
     .exp { display: inline-flex; border: none; background: transparent; cursor: pointer; padding: var(--space-1); border-radius: var(--radius-sm); color: var(--color-text-secondary); }
     .exp:hover { background: var(--color-hover-bg); }
-    .grid--row { cursor: pointer; min-height: 40px; font-size: var(--font-size-base); border-radius: var(--radius-sm); }
+    .grid--row { cursor: pointer; border-radius: var(--radius-sm); min-height: 48px; }
     .grid--row:hover { background: var(--color-hover-bg); }
-    .grid--sel { background: var(--color-selected-row); }
+    .grid--sel, .grid--sel:hover { background: var(--color-selected-row); }
     .grid--on { background: var(--color-hover-bg); }
+    .grid--word { background: var(--color-stone-100); }
     .name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
-    .spin { display: inline-flex; color: var(--color-info-primary); animation: br-spin 1s linear infinite; }
-    @keyframes br-spin { to { transform: rotate(360deg); } }
-    .st { position: relative; }
-    .pill { display: inline-flex; align-items: center; gap: var(--space-1); border: none; background: transparent; cursor: pointer;
-      padding: 0 var(--space-1) 0 0; border-radius: var(--radius-full); color: var(--color-text-secondary); }
-    .pill:hover { background: var(--color-stone-300); }
-    .menu { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 30; }
-    .marks { display: inline-flex; gap: var(--space-2); flex-wrap: wrap; }
-    .mk { pointer-events: none; }
-    .upd { color: var(--color-text-secondary); }
-    .acts { display: inline-flex; gap: var(--space-1); justify-content: flex-end; opacity: 0; }
+    .name--word { padding-left: 72px; }
+    .nm { min-width: 0; }
+    .mico { color: var(--color-text-secondary); flex: 0 0 auto; }
+    .auto { display: inline-flex; margin-left: auto; padding-left: var(--space-2); }
+    .marks { display: inline-flex; align-items: center; gap: var(--space-2); }
+    .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
+    .upd { color: var(--color-text-secondary); white-space: nowrap; }
+    .tpls { min-width: 0; }
+    .tpl { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
+    .tpl:hover { filter: brightness(0.96); }
+    .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-full); }
+    .cnt--on { outline: 2px solid var(--color-primary-500); }
+    .mchips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+    .mc { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-caption1-size); white-space: nowrap; }
+    .mc i { width: 8px; height: 8px; margin: 0 2px; border-radius: 2px; background: var(--color-stone-500); }
+    .mc b { font-weight: var(--font-weight-regular); }
+    .mc em { font-style: normal; color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
+    .mc--draft { background: var(--chip-bg-grey, #f7f7f7); }
+    .mc--applied { background: var(--chip-bg-green, #eaf6ed); }
+    .mc--applied i { background: var(--chip-dot-green, #b1eac2); }
+    .acts { position: relative; display: inline-flex; justify-content: flex-end; opacity: 0; }
     .grid--row:hover .acts, .acts--open { opacity: 1; }
-    .acts { position: relative; }
     .rowmenu { position: absolute; top: 100%; right: 0; z-index: 40; }
-    /* same menu spec as the Documents context menu: 32px actions, #5F616A icons; the submenu opens to the left (the table edge is close) */
     .rowmenu ::ng-deep .droplist__item { height: 32px; }
     .rowmenu ::ng-deep .droplist__icon { color: var(--color-text-secondary); margin-top: 0; }
     .rowmenu ::ng-deep .droplist__submenu { left: auto; right: calc(100% + 2px); }
-    .act { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: none; background: transparent;
-      cursor: pointer; border-radius: var(--radius-sm); color: var(--color-text-secondary); }
-    .act:hover { background: var(--color-stone-300); color: var(--color-text-primary); }
+    .act, .ico { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: none; background: transparent; cursor: pointer; border-radius: var(--radius-sm); color: var(--color-text-secondary); }
+    .act:hover, .ico:hover { background: var(--color-stone-300); color: var(--color-text-primary); }
     .none { color: var(--color-text-secondary); text-align: center; padding: var(--space-8); }
-    @media (max-width: 1500px) { .grid { grid-template-columns: 40px minmax(200px, 1fr) 240px 100px 64px; } }
+    .cols { position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 50; display: flex; flex-direction: column; gap: var(--space-1); min-width: 220px; padding: var(--space-3) var(--space-4); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); font-weight: var(--font-weight-regular); }
+    /* "New" section (6.1) */
+    .newhead { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-3) 0 var(--space-1); color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
+    .newhead i { flex: 1; height: 1px; background: var(--color-primary-500); }
+    .newsec { background: var(--color-stone-100); border-radius: var(--radius-sm); padding: var(--space-1) 0; }
+    .newline { height: 1px; margin: var(--space-2) 0 var(--space-3); background: var(--color-primary-500); }
+
+    /* drawer */
+    .drawer { flex: 0 0 auto; overflow: hidden; background: var(--color-stone-0); border-left: 1px solid var(--color-divider); transition: width 300ms cubic-bezier(.4, 0, .2, 1); }
+    .drawer[aria-hidden="true"] { border-left-color: transparent; }
+    .drawer__in { display: flex; flex-direction: column; height: 100%; }
+    .drawer__head { display: flex; align-items: center; gap: var(--space-3); height: 64px; flex: 0 0 auto; padding: 0 var(--space-4); }
+    .drawer__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-md); font-weight: var(--font-weight-semi); }
+    .drawer__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-4) var(--space-6); }
+    .drawer__sub { margin: 0 0 var(--space-3); font-weight: var(--font-weight-semi); }
+    .dr { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-2); border: 0; border-bottom: 1px solid var(--color-divider); background: transparent; text-align: left; font: inherit; cursor: pointer; }
+    .dr:hover { background: var(--color-hover-bg); }
+    .dr__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .dr__name, .dr__path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dr__name { font-weight: var(--font-weight-regular); }
+    .dr__path { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
+    .dr__n { color: var(--color-text-secondary); white-space: nowrap; }
+    .dr__go { color: var(--color-text-secondary); }
+    .run { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-5); }
+    .run__name { font-weight: var(--font-weight-semi); }
+    .run__chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+    .run__meta { color: var(--color-text-secondary); }
+    .run__info { display: block; }
+    .run__info ::ng-deep .im { display: flex; width: 100%; }
+
+    .mtxt { margin: 0 0 var(--space-4); }
+    .mtxt--soft { color: var(--color-text-secondary); }
+    .tplist { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+    .excdel { display: block; margin-bottom: var(--space-6); }
+    .mfoot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
   `],
 })
-export class BrRedactionPageComponent implements OnInit {
+export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestroy {
   store = inject(BrStore);
   private toast = inject(ToastService);
+  private cdr = inject(ChangeDetectorRef);
 
   @Output() crumbsChange = new EventEmitter<BreadcrumbItem[]>();
   @Output() startRequest = new EventEmitter<StartRequest>();
   @Output() viewRequest = new EventEmitter<ViewRequest>();
+  /** Cancel in a wizard that was opened from Documents › All goes back there. */
+  @Output() backToDocuments = new EventEmitter<void>();
   @ViewChild('rulesCmp') rulesCmp!: BrRulesComponent;
+  @ViewChild('tools') set toolsEl(e: ElementRef<HTMLElement> | undefined) { this.observe(e?.nativeElement); }
 
   view: View = 'empty';
+  tab: Tab = 'documents';
+  readonly tabs: TabItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }];
   rules: RuleSet = emptyRules();
   templateId: string | null = null;
   autoDetect = true;
+  fromDocs = false;
+  saveMenu = false;
+  confirmUpdate = false;
   /** Add files — selected file ids. */
   selectedFiles = new Set<string>();
   open = new Set<string>();
-  /** Table */
+  /** Documents tab */
   checked = new Set<string>();
-  filter: Filter = 'all';
+  docFilter: DocFilter | null = null;
   query = '';
   statusOpen = false;
+  actMenu = false;
   menuRow: string | null = null;
   trayOpen = false;
+  colsOpen = false;
+  colsOn: Record<string, boolean> = { status: true, marks: true, templates: true, last: true, added: false, pages: false, exceptions: false };
+  /** Marks tab */
+  markFilter: 'draft' | 'applied' | null = null;
+  markSel = new Set<string>();
+  openCats = new Set<string>();
+  deleteOpen = false;
+  excOpen = false;
+  excTpls = new Set<string>();
+  excDelete = true;
+  /** Side drawer */
+  drawer: Drawer | null = null;
+  private lastDrawer: Drawer | null = null;
+  readonly drawerW = DRAWER_W;
+  /** How the selection actions are shown: labelled buttons, one icon button, or a More menu (depends on the free width). */
+  actMode: 'full' | 'icon' | 'more' = 'full';
+  private toolsW = 1200;
+  private ro?: ResizeObserver;
+  private observed?: HTMLElement;
 
   readonly icon = fileIconOf;
+  readonly allCols = [{ id: 'name', label: 'Name', locked: true }, ...COLS];
   readonly trackRow = (_: number, r: Row) => r.node.id;
+  readonly trackCat = (_: number, c: MarkCat) => c.kind;
+  readonly trackWord = (_: number, w: MarkWord) => w.key;
   private readonly allFiles = NODES.filter(n => n.kind === 'file').map(n => n.id);
 
-  ngOnInit(): void { this.view = this.store.roots.length ? 'table' : 'empty'; this.crumbs(); }
+  ngOnInit(): void {
+    this.store.visit();
+    const seed = this.store.wizardSeed;
+    this.store.wizardSeed = null;
+    if (seed?.length) {       // opened from Documents › All → straight to step 2, step 1 is already done
+      this.fromDocs = true;
+      this.beginWizard(this.store.files(seed), 'rules');
+      return;
+    }
+    this.view = this.store.roots.length ? 'main' : 'empty';
+    this.crumbs();
+  }
+  ngAfterViewInit(): void { this.ro = new ResizeObserver(() => this.measure()); if (this.observed) this.ro.observe(this.observed); }
+  ngOnDestroy(): void { this.ro?.disconnect(); }
 
-  @HostListener('document:click') closeMenu(): void { this.statusOpen = false; this.menuRow = null; }
+  private observe(el?: HTMLElement): void {
+    if (el === this.observed) return;
+    if (this.observed) this.ro?.unobserve(this.observed);
+    this.observed = el;
+    if (el) { this.ro?.observe(el); queueMicrotask(() => this.measure()); }
+  }
+  private measure(): void {
+    const w = this.observed?.clientWidth ?? 1200;
+    if (w === this.toolsW) return;
+    this.toolsW = w;
+    this.cdr.detectChanges();
+  }
+
+  @HostListener('document:click') closeMenu(): void {
+    this.statusOpen = false; this.menuRow = null; this.actMenu = false; this.colsOpen = false; this.saveMenu = false;
+  }
+  @HostListener('document:keydown.escape') onEsc(): void { if (this.drawer) this.closeDrawer(); }
 
   // ── Breadcrumbs + wizard ─────────────────────────────────────────────────
   crumbs(): void {
-    const base: BreadcrumbItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'redaction', label: 'Redaction' }];
-    this.crumbsChange.emit(this.view === 'files' || this.view === 'rules' ? [...base, { id: 'new', label: 'New redaction' }] : base);
+    const wiz = this.view === 'files' || this.view === 'rules';
+    this.crumbsChange.emit(wiz
+      ? [{ id: 'redaction', label: 'Redaction' }, { id: 'redactions', label: 'Redactions' }, { id: 'new', label: 'New redaction' }]
+      : [{ id: 'redaction', label: 'Redaction' }]);
   }
   startWizard(): void {
     // New redaction on files picked in the table: straight to step 2; Back shows them already selected
-    const picked = this.checked.size ? this.store.files([...this.checked]) : [];
-    this.selectedFiles = new Set(picked);
+    const picked = this.tab === 'documents' && this.checked.size ? this.store.files([...this.checked]) : [];
+    this.fromDocs = false;
+    this.beginWizard(picked, picked.length ? 'rules' : 'files');
+    this.checked.clear();
+  }
+  private beginWizard(files: string[], step: 'files' | 'rules'): void {
+    this.selectedFiles = new Set(files);
     this.rules = emptyRules();
     this.templateId = null;
+    this.autoDetect = true;
     this.open = new Set();
-    this.view = picked.length ? 'rules' : 'files';
-    this.checked.clear();
+    this.closeDrawer();
+    this.view = step;
     this.crumbs();
   }
-  cancelWizard(): void { this.view = this.store.roots.length ? 'table' : 'empty'; this.crumbs(); }
-  /** Breadcrumb "Redaction" while in the wizard. */
+  cancelWizard(): void {
+    if (this.fromDocs) { this.fromDocs = false; this.backToDocuments.emit(); return; }
+    this.view = this.store.roots.length ? 'main' : 'empty';
+    this.crumbs();
+  }
+  /** Breadcrumb "Redaction" / "Redactions" while in the wizard. */
   backToList(): void { if (this.view === 'files' || this.view === 'rules') this.cancelWizard(); }
 
-  /** Rules differ from the chosen template, so "Update template" appears (Figma: Template changed). */
-  get templateModified(): boolean {
-    const t = this.store.template(this.templateId);
-    return !!t && !sameRules(this.rules, t);
+  next(): void {
+    if (!this.selectedFiles.size) { this.toast.show({ variant: 'error', message: 'Select at least one file or folder to continue', duration: 4000 }); return; }
+    this.view = 'rules'; this.crumbs();
   }
+
+  get templateModified(): boolean { const t = this.store.template(this.templateId); return !!t && !sameRules(this.rules, t); }
+  get currentTemplateName(): string { return this.store.template(this.templateId)?.name ?? ''; }
   get hasRules(): boolean { return this.rules.categories.length > 0 || this.rules.keywords.length > 0; }
 
+  saveAsTemplate(): void {
+    if (!this.hasRules) { this.toast.show({ variant: 'error', message: 'Add redaction rules before saving a template', duration: 4000 }); return; }
+    this.rulesCmp.openSave();
+  }
+  doUpdate(): void {
+    this.confirmUpdate = false;
+    if (!this.templateId) return;
+    this.store.updateTemplate(this.templateId, this.rules);
+    this.toast.show({ variant: 'success', message: 'Template updated', duration: 5000 });
+  }
+
   start(): void {
-    const roots = this.minimalRoots();
+    if (!this.hasRules) { this.toast.show({ variant: 'error', message: 'Add at least one PII category or custom term to start detection', duration: 4000 }); return; }
     this.startRequest.emit({
-      nodes: roots, rules: this.rules, toast: true,
-      done: () => { this.view = 'table'; this.filter = 'all'; this.checked.clear(); this.trayOpen = true; this.crumbs(); },
+      nodes: this.minimalRoots(), rules: this.rules, templateId: this.templateId, autoDetect: this.autoDetect,
+      // after Start detection the person is on Redactions › Documents with the progress tray
+      done: () => { this.view = 'main'; this.tab = 'documents'; this.docFilter = null; this.checked.clear(); this.fromDocs = false; this.trayOpen = true; this.crumbs(); },
     });
   }
 
   // ── Add files tree ───────────────────────────────────────────────────────
-  get pickRows(): Row[] { return this.flatten(null, 0, () => true); }
-  private flatten(parent: string | null, level: number, keep: (n: DocNode) => boolean): Row[] {
-    return childrenOf(parent).filter(keep).flatMap(n => {
-      const kids = childrenOf(n.id).filter(keep);
-      return [{ node: n, level, hasKids: kids.length > 0 }, ...(this.open.has(n.id) ? this.flatten(n.id, level + 1, keep) : [])];
+  get pickRows(): Row[] { return this.flatten(null, 0); }
+  private flatten(parent: string | null, level: number): Row[] {
+    return childrenOf(parent).flatMap(n => {
+      const kids = childrenOf(n.id);
+      return [{ node: n, level, hasKids: kids.length > 0 }, ...(this.open.has(n.id) ? this.flatten(n.id, level + 1) : [])];
     });
   }
   toggleOpen(id: string): void { this.open.has(id) ? this.open.delete(id) : this.open.add(id); }
@@ -350,42 +664,87 @@ export class BrRedactionPageComponent implements OnInit {
   get allSelected(): boolean { return this.allFiles.every(i => this.selectedFiles.has(i)); }
   get someSelected(): boolean { return this.selectedFiles.size > 0; }
   toggleAll(on: boolean): void { this.selectedFiles = new Set(on ? this.allFiles : []); }
-
   /** Top-most fully-selected nodes (a folder when all of it is selected, otherwise its files). */
   private minimalRoots(): string[] {
-    const walk = (parent: string | null): string[] => childrenOf(parent).flatMap(n =>
-      this.isChecked(n) ? [n.id] : n.kind === 'folder' ? walk(n.id) : []);
+    const walk = (parent: string | null): string[] => childrenOf(parent).flatMap(n => this.isChecked(n) ? [n.id] : n.kind === 'folder' ? walk(n.id) : []);
     return walk(null);
   }
 
-  // ── Table ────────────────────────────────────────────────────────────────
-  private tracked(n: DocNode): string[] { return this.filesOf(n).filter(i => this.store.inRedaction(i)); }
-  statusOf(n: DocNode): DocStatus { return n.kind === 'file' ? this.store.status(n.id) : this.store.aggregate(n.id).status; }
-  agg(n: DocNode): { applied: number; draft: number } {
-    return n.kind === 'file' ? { applied: this.store.count(n.id, 'applied'), draft: this.store.count(n.id, 'draft') } : this.store.aggregate(n.id);
+  // ── Tabs / drawer ────────────────────────────────────────────────────────
+  setTab(t: Tab): void { this.tab = t; this.query = ''; this.checked.clear(); this.markSel.clear(); this.closeDrawer(); }
+  get drawerShown(): Drawer | null { if (this.drawer) this.lastDrawer = this.drawer; return this.drawer ?? this.lastDrawer; }
+  closeDrawer(): void { this.drawer = null; }
+  get drawerNode(): string | null { return this.drawer?.kind === 'history' ? this.drawer.nodeId : null; }
+  openHistory(n: DocNode): void { this.drawer = { kind: 'history', title: n.name, nodeId: n.id }; }
+  openMarkDrawer(title: string, markKind: MarkKind, text: string | null): void { this.drawer = { kind: 'marks', title, markKind, text }; }
+  isDrawerMark(kind: MarkKind, text: string | null): boolean { const d = this.drawer; return !!d && d.kind === 'marks' && d.markKind === kind && d.text === text; }
+  markDocs(d: Drawer): { docId: string; n: number }[] { return d.kind === 'marks' ? this.store.docsOfMark(d.markKind, d.text) : []; }
+  runCats(r: RuleSet): string[] {
+    if (r.categories.length === PII_CATEGORIES.length) return ['All categories'];
+    const l = r.categories.map(c => CATEGORY_LABEL[c]);
+    return l.length > 3 ? [...l.slice(0, 3), `+${l.length - 3}`] : l;
+  }
+  node = nodeById;
+  path(id: string): string { const n = nodeById(id); return n.parent ? pathOf(n.parent) : 'Project Alpha'; }
+
+  // ── View model (computed once per change-detection pass) ─────────────────
+  get vm(): any {
+    const cats = this.store.markCategories();
+    const q = this.query.trim().toLowerCase();
+    const mcounts = { draft: cats.reduce((n, c) => n + c.draft, 0), applied: cats.reduce((n, c) => n + c.applied, 0) };
+    const fil = (c: MarkCat): MarkCat | null => {
+      if (this.tab !== 'marks') return c;
+      const words = c.words.filter(w => (!q || w.text.toLowerCase().includes(q) || c.label.toLowerCase().includes(q)) && (!this.markFilter || w[this.markFilter] > 0));
+      if (!words.length) return null;
+      return { ...c, words };
+    };
+    const shownCats = cats.map(fil).filter((c): c is MarkCat => !!c);
+    const docs = this.docRows();
+    const flat = [...docs.fresh, ...docs.rest];
+    return {
+      cats: shownCats, mcounts, counts: this.docCounts(), ...docs,
+      allChecked: flat.length > 0 && flat.every(r => this.checked.has(r.node.id)),
+      acts: this.actions(),
+    };
+  }
+  get selCount(): number { return this.tab === 'documents' ? this.checked.size : this.markSel.size; }
+
+  // ── Documents tab ────────────────────────────────────────────────────────
+  private tracked(n: DocNode): string[] { return this.store.tracked(n.id); }
+  detecting(n: DocNode): boolean { return this.tracked(n).some(i => this.store.status(i) === 'detecting'); }
+  private flags(id: string): DocFilter[] {
+    const v = this.store.docView(id);
+    switch (v.kind) {
+      case 'none': return ['none'];
+      case 'draft': case 'ready': case 'reviewed': case 'applied': return [v.kind];
+      case 'combo': return ['applied', v.rest!];
+      default: return [];       // Drafting… / Applying… are not counted in any filter
+    }
+  }
+  private docCounts(): Record<DocFilter, number> {
+    const out: Record<DocFilter, number> = { draft: 0, ready: 0, reviewed: 0, applied: 0, none: 0 };
+    this.allFiles.filter(i => this.store.inRedaction(i)).forEach(i => this.flags(i).forEach(f => out[f]++));
+    return out;
   }
   private matches(n: DocNode): boolean {
     const files = this.tracked(n);
     if (!files.length) return false;
     const q = this.query.trim().toLowerCase();
-    if (q && !n.name.toLowerCase().includes(q) && !files.some(i => nodeById(i).name.toLowerCase().includes(q))) return false;
-    const hit = (id: string) => {
-      const s = this.store.status(id);
-      return this.filter === 'all' || (this.filter === 'applied' && s === 'applied') ||
-        (this.filter === 'marked' && this.store.count(id, 'draft') > 0) || (this.filter === 'none' && !this.store.hasMarks(id));
-    };
-    return files.some(hit);
+    if (this.tab === 'documents' && q && !n.name.toLowerCase().includes(q) && !files.some(i => nodeById(i).name.toLowerCase().includes(q))) return false;
+    return !this.docFilter || files.some(i => this.flags(i).includes(this.docFilter!));
   }
-  get tableRows(): Row[] {
-    const out: Row[] = [];
-    const walk = (n: DocNode, level: number) => {
+  /** Rows with marks that auto-detect found since the last visit go on top under "New"; the rest follows. */
+  private docRows(): { fresh: Row[]; rest: Row[] } {
+    const fresh: Row[] = [], rest: Row[] = [];
+    const walk = (n: DocNode, level: number, into: Row[]) => {
       if (!this.matches(n)) return;
       const kids = childrenOf(n.id).filter(k => this.matches(k));
-      out.push({ node: n, level, hasKids: kids.length > 0 });
-      if (this.open.has(n.id)) kids.forEach(k => walk(k, level + 1));
+      into.push({ node: n, level, hasKids: kids.length > 0 });
+      if (this.open.has(n.id)) kids.forEach(k => walk(k, level + 1, into));
     };
-    this.store.roots.map(nodeById).sort((a, b) => NODES.indexOf(a) - NODES.indexOf(b)).forEach(n => walk(n, 0));
-    return out;
+    this.store.roots.map(nodeById).sort((a, b) => NODES.indexOf(a) - NODES.indexOf(b))
+      .forEach(n => walk(n, 0, this.store.marksOf(n.id).fresh > 0 ? fresh : rest));
+    return { fresh, rest };
   }
   get allOpen(): boolean {
     const folders = NODES.filter(n => n.kind === 'folder' && this.tracked(n).length);
@@ -395,48 +754,94 @@ export class BrRedactionPageComponent implements OnInit {
     const folders = NODES.filter(n => n.kind === 'folder' && this.tracked(n).length).map(n => n.id);
     this.open = this.allOpen ? new Set() : new Set(folders);
   }
-  count(f: Filter): number {
-    const files = this.allFiles.filter(i => this.store.inRedaction(i));
-    switch (f) {
-      case 'all': return files.length;
-      case 'applied': return files.filter(i => this.store.status(i) === 'applied').length;
-      case 'marked': return files.filter(i => this.store.count(i, 'draft') > 0).length;
-      default: return files.filter(i => !this.store.hasMarks(i)).length;
-    }
-  }
-  get withMarks(): string[] { return this.allFiles.filter(i => this.store.inRedaction(i) && this.store.hasMarks(i)); }
+  toggleFilter(f: DocFilter): void { this.docFilter = this.docFilter === f ? null : f; }
+  setAuto(id: string, on: boolean): void { on ? this.store.autoDetect.add(id) : this.store.autoDetect.delete(id); }
 
-  // Selection
-  get allChecked(): boolean { const r = this.tableRows; return r.length > 0 && r.every(x => this.checked.has(x.node.id)); }
-  checkAll(on: boolean): void { this.checked = new Set(on ? this.tableRows.map(r => r.node.id) : []); }
+  // columns
+  get shownCols() { return COLS.filter(c => this.colsOn[c.id] && !(this.drawer && c.id === 'last')); }
+  get gridCols(): string { return `40px minmax(220px, 1fr) ${this.shownCols.map(c => c.width).join(' ')} 48px`; }
+  pagesWithMarks(n: DocNode): string {
+    const p = new Set<string>();
+    this.tracked(n).forEach(i => this.store.marks(i).forEach(m => p.add(i + m.page)));
+    return p.size ? String(p.size) : '—';
+  }
+  exceptionsOf(n: DocNode): string {
+    const r = this.store.runsFor(n.id)[0];
+    return r && r.rules.doNotRedact.length ? String(r.rules.doNotRedact.length) : '—';
+  }
+
+  // selection
+  checkAll(on: boolean, v: { fresh: Row[]; rest: Row[] }): void { this.checked = new Set(on ? [...v.fresh, ...v.rest].map(r => r.node.id) : []); }
   toggleCheck(id: string, on: boolean): void { on ? this.checked.add(id) : this.checked.delete(id); }
-  private checkedFiles(): string[] {
-    return [...new Set([...this.checked].flatMap(id => this.tracked(nodeById(id))))];
-  }
-  get checkedWithMarks(): string[] { return this.checkedFiles().filter(i => this.store.hasMarks(i) && this.store.status(i) !== 'detecting'); }
+  /** The object being worked on: the checked rows, or — while a row menu is open — that row (its actions are mirrored in the toolbar). */
+  private activeIds(): string[] { return this.checked.size ? [...this.checked] : this.menuRow ? [this.menuRow] : []; }
+  private activeFiles(): string[] { return [...new Set(this.activeIds().flatMap(id => this.tracked(nodeById(id))))]; }
 
-  // Statuses — single row or folder (#9, #10): the chip opens the Draft / Ready for review / Reviewed dropdown
-  canMenu(n: DocNode): boolean {
-    return n.kind === 'file' ? this.store.canSetStatus(n.id) : this.tracked(n).some(i => this.store.canSetStatus(i));
+  // actions
+  readonly statusMenu: DroplistItem[] = [{ id: 'draft', label: 'Draft' }, { id: 'ready', label: 'Ready for review' }, { id: 'reviewed', label: 'Reviewed' }];
+  private get allReady(): boolean { return this.allFiles.filter(i => this.store.inRedaction(i)).every(i => this.store.status(i) !== 'detecting'); }
+  private actions(): Act[] {
+    if (this.tab !== 'documents') return [];
+    const files = this.activeFiles();
+    if (!files.length) return [];
+    const drafting = files.some(i => this.store.status(i) === 'detecting');
+    const reviewable = files.filter(i => this.store.canSetStatus(i));
+    const withMarks = files.filter(i => this.store.hasMarks(i) && this.store.status(i) !== 'detecting');
+    const out: Act[] = [];
+    if (!drafting && reviewable.length) out.push({ id: 'apply', label: 'Apply', icon: 'check' });
+    if (files.some(i => this.store.count(i, 'applied') > 0)) out.push({ id: 'unredact', label: 'Unredact', icon: 'undo' });
+    if (this.allReady && withMarks.length) out.push({ id: 'review', label: 'Review marks', icon: 'eye' });
+    if (!drafting && !withMarks.length && files.length) out.push({ id: 'redact', label: 'Redact', icon: 'redact' });
+    if (!drafting && reviewable.length) out.push({ id: 'status', label: 'Change status', icon: 'edit' });
+    this.actMode = this.fitMode(out.length);
+    return out;
+  }
+  private fitMode(n: number): 'full' | 'icon' | 'more' {
+    const free = this.toolsW - 170 - 330 - 120 - 48;       // New redaction + search + "Selected: N" + gaps
+    if (n * 138 <= free) return 'full';
+    return n === 1 ? 'icon' : 'more';
+  }
+  moreItems(acts: Act[]): DroplistItem[] {
+    return this.menus.get('act|' + acts.map(a => a.id).join(','),
+      () => acts.map(a => a.id === 'status' ? { id: 'status', label: a.label, icon: a.icon, children: this.statusMenu } : { id: a.id, label: a.label, icon: a.icon }));
+  }
+  onActMenu(item: DroplistItem): void {
+    this.actMenu = false;
+    if (['draft', 'ready', 'reviewed'].includes(item.id)) this.bulkStatus(item.id);
+    else this.runAct(item.id as ActId);
+  }
+  runAct(id: ActId): void {
+    const files = this.activeFiles();
+    switch (id) {
+      case 'apply': { const n = this.store.apply(files.filter(i => this.store.canSetStatus(i)));
+        this.toast.show({ variant: 'success', message: 'Redaction marks are being applied. It can take a few moments.', duration: 4000 }); void n; break; }
+      case 'unredact': { const n = this.store.unredact(files);
+        this.toast.show({ variant: 'success', message: `Redaction removed from ${n} file${n === 1 ? '' : 's'}`, duration: 3000 }); break; }
+      case 'review': this.openViewer(files.filter(i => this.store.hasMarks(i) && this.store.status(i) !== 'detecting'), 0); break;
+      case 'redact': this.checked = new Set(this.activeIds()); this.menuRow = null; this.startWizard(); return;
+      default: return;
+    }
+    this.checked.clear(); this.menuRow = null;
+  }
+  bulkStatus(s: string): void {
+    this.statusOpen = false;
+    const n = this.store.setStatus(this.activeFiles(), s as 'draft' | 'ready' | 'reviewed');
+    this.toast.show({ variant: n ? 'success' : 'info', duration: 3000,
+      message: n ? `${n} file${n === 1 ? '' : 's'} changed to ${STATUS_LABEL[s as 'draft'].toLowerCase()}` : 'Nothing to update' });
+    this.checked.clear(); this.menuRow = null;
   }
   rowStatus(n: DocNode, s: StatusChipPick): void {
-    const c = this.store.setStatus(n.kind === 'file' ? [n.id] : this.tracked(n), s);
-    this.toast.show({ variant: 'success', duration: 3000,
-      message: c > 1 ? `${c} files changed to ${STATUS_LABEL[s].toLowerCase()}` : `Status changed to ${STATUS_LABEL[s].toLowerCase()}` });
+    const c = this.store.setStatus(this.tracked(n), s);
+    this.toast.show({ variant: 'success', duration: 3000, message: c > 1 ? `${c} files changed to ${STATUS_LABEL[s].toLowerCase()}` : `Status changed to ${STATUS_LABEL[s].toLowerCase()}` });
   }
-  // Bulk actions — same rules as the Redaction submenu in the Documents list
-  readonly statusMenu: DroplistItem[] = [
-    { id: 'draft', label: 'Draft' }, { id: 'ready', label: 'Ready for review' }, { id: 'reviewed', label: 'Reviewed' },
-  ];
-  /** Review marks only appears once drafting has finished for every document. */
-  get allReady(): boolean { return this.allFiles.filter(i => this.store.inRedaction(i)).every(i => this.store.status(i) !== 'detecting'); }
+
   private menus = new Memo<DroplistItem[]>();
   /** The ⋯ menu of a row: the same actions as the toolbar, for that row's files only. */
   rowMenu(n: DocNode): DroplistItem[] {
     const files = this.tracked(n);
     const drafting = files.some(i => this.store.status(i) === 'detecting');
     const reviewable = files.some(i => this.store.canSetStatus(i));
-    const applied = files.some(i => this.store.status(i) === 'applied');
+    const applied = files.some(i => this.store.count(i, 'applied') > 0);
     const review = this.allReady && files.some(i => this.store.hasMarks(i));
     const redact = !drafting && files.length > 0 && !files.some(i => this.store.hasMarks(i));
     return this.menus.get(`row|${drafting}|${reviewable}|${applied}|${review}|${redact}`, () => [
@@ -448,44 +853,21 @@ export class BrRedactionPageComponent implements OnInit {
     ]);
   }
   onRowMenu(n: DocNode, item: DroplistItem): void {
-    this.menuRow = null;
     const files = this.tracked(n);
     switch (item.id) {
-      case 'apply': { const c = this.store.apply(files.filter(i => this.store.canSetStatus(i)));
-        this.toast.show({ variant: 'success', message: `Redaction applied in ${c} file${c === 1 ? '' : 's'}`, duration: 3000 }); break; }
+      case 'apply': this.store.apply(files.filter(i => this.store.canSetStatus(i)));
+        this.toast.show({ variant: 'success', message: 'Redaction marks are being applied. It can take a few moments.', duration: 4000 }); break;
       case 'unredact': { const c = this.store.unredact(files);
         this.toast.show({ variant: 'success', message: `Redaction removed from ${c} file${c === 1 ? '' : 's'}`, duration: 3000 }); break; }
       case 'review': this.openRow(n); break;
-      case 'redact': this.checked = new Set([n.id]); this.startWizard(); break;
+      case 'redact': this.checked = new Set([n.id]); this.menuRow = null; this.startWizard(); return;
       default: if (['draft', 'ready', 'reviewed'].includes(item.id)) this.rowStatus(n, item.id as StatusChipPick);
     }
+    this.menuRow = null;
   }
-  get noMarksSel(): string[] { return this.checkedFiles().filter(i => !this.store.hasMarks(i) && this.store.status(i) !== 'detecting'); }
-  get drafting(): boolean { return this.checkedFiles().some(i => this.store.status(i) === 'detecting'); }
-  get reviewable(): string[] { return this.checkedFiles().filter(i => this.store.canSetStatus(i)); }
-  get appliedSel(): string[] { return this.checkedFiles().filter(i => this.store.status(i) === 'applied'); }
-  bulkStatus(s: string): void {
-    this.statusOpen = false;
-    const n = this.store.setStatus(this.checkedFiles(), s as 'draft' | 'ready' | 'reviewed');
-    this.toast.show({ variant: n ? 'success' : 'info', duration: 3000,
-      message: n ? `${n} file${n === 1 ? '' : 's'} changed to ${STATUS_LABEL[s as DocStatus].toLowerCase()}` : 'Nothing to update' });
-    this.checked.clear();
-  }
-  bulkApply(): void {
-    const n = this.store.apply(this.reviewable);
-    this.toast.show({ variant: 'success', message: `Redaction applied in ${n} file${n === 1 ? '' : 's'}`, duration: 3000 });
-    this.checked.clear();
-  }
-  bulkUnredact(): void {
-    const n = this.store.unredact(this.appliedSel);
-    this.toast.show({ variant: 'success', message: `Redaction removed from ${n} file${n === 1 ? '' : 's'}`, duration: 3000 });
-    this.checked.clear();
-  }
-  reviewSelected(): void { const f = this.checkedWithMarks; this.checked.clear(); this.openViewer(f, 0); }
 
   // Viewer
   private rowFiles(n: DocNode): string[] { return this.tracked(n).filter(i => this.store.hasMarks(i)); }
-  /** Opens the viewer on this row's files only (a file → just that file, a folder → the files with marks inside it). */
   openRow(n: DocNode): void {
     const f = this.rowFiles(n);
     if (!f.length) { this.toast.show({ variant: 'info', message: 'No marks to review yet', duration: 3000 }); return; }
@@ -493,15 +875,70 @@ export class BrRedactionPageComponent implements OnInit {
   }
   /** Click anywhere on a file row opens the viewer; folders expand. Controls inside the row keep their own click. */
   onRowClick(n: DocNode, e: MouseEvent): void {
-    if ((e.target as HTMLElement).closest('fvdr-checkbox, button, fvdr-status-chip, .acts, fvdr-droplist')) return;
+    if ((e.target as HTMLElement).closest('fvdr-checkbox, button, fvdr-br-status, fvdr-status-chip, .acts, .auto, fvdr-droplist')) return;
     if (n.kind === 'folder') { this.toggleOpen(n.id); return; }
     if (this.allReady && this.store.hasMarks(n.id)) this.openRow(n);
   }
   /** Expands the table down to a folder (used when the viewer's folder breadcrumb is clicked). */
   reveal(id: string): void {
-    this.view = 'table';
+    this.view = 'main'; this.tab = 'documents';
     for (let n = id ? nodeById(id) : null; n; n = n.parent ? nodeById(n.parent) : null) this.open.add(n.id);
     this.crumbs();
   }
-  openViewer(ids: string[], index: number): void { this.viewRequest.emit({ ids, index }); }
+  openViewer(ids: string[], index: number): void { if (ids.length) this.viewRequest.emit({ ids, index }); }
+
+  // ── Marks tab ────────────────────────────────────────────────────────────
+  catKey(c: MarkCat): string { return 'c:' + c.kind; }
+  wordKey(w: MarkWord): string { return `w:${w.kind}|${w.key}`; }
+  catIcon(kind: MarkKind) { return PII_CATEGORIES.find(c => c.id === kind)?.icon ?? (kind === 'keyword' ? 'edit' as const : null); }
+  toggleCat(kind: string): void { this.openCats.has(kind) ? this.openCats.delete(kind) : this.openCats.add(kind); }
+  toggleCatsAll(cats: MarkCat[]): void { this.openCats = this.openCats.size === cats.length ? new Set() : new Set(cats.map(c => c.kind)); }
+  catPartial(c: MarkCat): boolean { return !this.markSel.has(this.catKey(c)) && c.words.some(w => this.markSel.has(this.wordKey(w))); }
+  markToggle(key: string, on: boolean): void { on ? this.markSel.add(key) : this.markSel.delete(key); }
+  markCheckAll(on: boolean, cats: MarkCat[]): void { this.markSel = new Set(on ? cats.map(c => this.catKey(c)) : []); }
+
+  /** The selected marks as (kind, text | null) targets — a category means all of its marks. */
+  private targets(): { kind: MarkKind; text: string | null; label: string; words: string[] }[] {
+    const cats = this.store.markCategories();
+    const out: { kind: MarkKind; text: string | null; label: string; words: string[] }[] = [];
+    for (const c of cats) {
+      if (this.markSel.has(this.catKey(c))) { out.push({ kind: c.kind, text: null, label: c.label, words: c.words.map(w => w.text) }); continue; }
+      c.words.filter(w => this.markSel.has(this.wordKey(w))).forEach(w => out.push({ kind: c.kind, text: w.text, label: w.text, words: [w.text] }));
+    }
+    return out;
+  }
+  private uniqDocs(t: { kind: MarkKind; text: string | null }[]): { marks: number; docs: number } {
+    const docs = new Set<string>(); let marks = 0;
+    t.forEach(x => this.store.docsOfMark(x.kind, x.text).forEach(d => { docs.add(d.docId); marks += d.n; }));
+    return { marks, docs: docs.size };
+  }
+  deleteText = '';
+  askDelete(): void {
+    const t = this.targets();
+    const c = this.uniqDocs(t);
+    const what = t.length === 1 ? `“${t[0].label}”` : `${t.length} selected marks`;
+    this.deleteText = `${what} will be deleted from all files where ${t.length === 1 ? 'it’s' : 'they’re'} marked: ${c.marks} marks in ${c.docs} documents`;
+    this.deleteOpen = true;
+  }
+  doDelete(): void {
+    this.deleteOpen = false;
+    const t = this.targets();
+    let marks = 0;
+    t.forEach(x => (marks += this.store.deleteMarks(x.kind, x.text).marks));
+    this.markSel.clear(); this.closeDrawer();
+    this.toast.show({ variant: 'success', message: `${marks} marks deleted`, duration: 4000 });
+  }
+  get excLabel(): string { const t = this.targets(); return t.length === 1 ? `“${t[0].label}”` : 'the selected marks'; }
+  askExceptions(): void { this.excTpls = new Set(); this.excDelete = true; this.excOpen = true; }
+  toggleExcTpl(id: string, on: boolean): void { on ? this.excTpls.add(id) : this.excTpls.delete(id); }
+  doExceptions(): void {
+    if (!this.excTpls.size) { this.toast.show({ variant: 'error', message: 'Select at least one template', duration: 4000 }); return; }
+    const t = this.targets();
+    this.store.addExceptions([...this.excTpls], [...new Set(t.flatMap(x => x.words))]);
+    let removed = 0;
+    if (this.excDelete) t.forEach(x => (removed += this.store.deleteMarks(x.kind, x.text).marks));
+    this.excOpen = false; this.markSel.clear(); this.closeDrawer();
+    this.toast.show({ variant: 'success', duration: 4000,
+      message: `Added to exceptions in ${this.excTpls.size} template${this.excTpls.size === 1 ? '' : 's'}${this.excDelete ? ` · ${removed} marks deleted` : ''}` });
+  }
 }
