@@ -58,7 +58,7 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
             <span class="rv-next" aria-label="Previous file" (mouseenter)="hoverSide = 'prev'" (mouseleave)="hoverSide = null">
               <fvdr-btn variant="ghost" size="s" iconName="chevron-left" [iconOnly]="true" [disabled]="index === 0" (clicked)="go(index - 1)"></fvdr-btn>
             </span>
-            <span class="rv-nav__txt">{{ index + 1 }} of {{ ids.length }}</span>
+            <span class="rv-nav__txt">{{ index + 1 }} file of {{ ids.length }}</span>
             <span class="rv-next" aria-label="Next file" (mouseenter)="hoverSide = 'next'" (mouseleave)="hoverSide = null">
               <fvdr-btn variant="ghost" size="s" iconName="chevron-right" [iconOnly]="true" [disabled]="index >= ids.length - 1" (clicked)="go(index + 1)"></fvdr-btn>
             </span>

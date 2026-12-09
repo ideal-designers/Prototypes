@@ -35,10 +35,10 @@ type Page = 'documents' | 'redactions' | 'templates';
         <fvdr-header [breadcrumbs]="crumbs" [actions]="headerActions" userName="TN" (breadcrumbClick)="onCrumb($event)"></fvdr-header>
 
         <ng-container *ngFor="let e of [epoch + '|' + page]">
-          <fvdr-br-documents-page *ngIf="page === 'documents'" (crumbsChange)="crumbs = $event" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
-          <fvdr-br-redaction-page #rp *ngIf="page === 'redactions'" (crumbsChange)="crumbs = $event" (startRequest)="onStart($event)"
+          <fvdr-br-documents-page *ngIf="page === 'documents'" (crumbsChange)="setCrumbs($event)" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
+          <fvdr-br-redaction-page #rp *ngIf="page === 'redactions'" (crumbsChange)="setCrumbs($event)" (startRequest)="onStart($event)"
                                   (viewRequest)="onView($event)" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
-          <fvdr-br-templates-page #tp *ngIf="page === 'templates'" (crumbsChange)="crumbs = $event"></fvdr-br-templates-page>
+          <fvdr-br-templates-page #tp *ngIf="page === 'templates'" (crumbsChange)="setCrumbs($event)"></fvdr-br-templates-page>
         </ng-container>
       </div>
 
@@ -66,7 +66,9 @@ type Page = 'documents' | 'redactions' | 'templates';
     .ex__txt { margin: 0 0 var(--space-4); }
     /* sidebar: sub-items sit 16px under their section (the DS list gap leaves 24px) and the active one is black, not green */
     :host ::ng-deep .nav-subitems { margin-top: -8px; }
-    :host ::ng-deep .nav-subitem--active { color: var(--color-text-primary); }
+    :host ::ng-deep .nav-subitem.nav-subitem--active, :host ::ng-deep .nav-subitem.nav-subitem--active .nav-subitem__lbl { color: var(--color-text-primary) !important; }
+    /* Figma: the current breadcrumb has no dropdown arrow */
+    :host ::ng-deep .bc-trail { display: none; }
     /* every modal in this prototype is 512px wide */
     :host ::ng-deep .modal__title { font-size: var(--font-size-lg) !important; font-weight: var(--font-weight-semi) !important; }
     :host ::ng-deep .modal { width: 512px !important; max-width: calc(100vw - var(--space-8)); }
@@ -177,6 +179,8 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   // ── Shared flows ─────────────────────────────────────────────────────────
+  /** Pages report their breadcrumbs while they are being created: apply them after the current check pass. */
+  setCrumbs(c: BreadcrumbItem[]): void { queueMicrotask(() => (this.crumbs = c)); }
   onView(r: ViewRequest): void { this.viewer = r; }
   /** Documents › All → More actions → Redact: the wizard opens on step 2 with the selection carried over. */
   onRedact(nodes: string[]): void { this.store.wizardSeed = nodes; this.go('redactions'); }

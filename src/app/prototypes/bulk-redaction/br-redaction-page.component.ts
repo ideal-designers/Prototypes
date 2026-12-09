@@ -76,8 +76,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="wiz__body" *ngIf="view === 'files'">
         <div class="trow trow--root" [class.trow--sel]="allSelected">
           <span class="tchev"></span>
-          <fvdr-checkbox [checked]="allSelected" [indeterminate]="someSelected && !allSelected" (checkedChange)="toggleAll($event)" aria-label="Select everything"></fvdr-checkbox>
-          <span class="badge">PA</span><span class="tname">Project Alpha</span>
+          <span class="badge">PA</span>
+          <fvdr-checkbox [checked]="allSelected" [indeterminate]="someSelected && !allSelected" (checkedChange)="toggleAll($event)" aria-label="Select everything"></fvdr-checkbox><span class="tname">Project Alpha</span>
         </div>
         <div class="trow" *ngFor="let r of pickRows; trackBy: trackRow" [class.trow--sel]="isChecked(r.node)" [style.padding-left.px]="r.level * 24">
           <button type="button" class="tchev tchev--btn" *ngIf="r.hasKids" [attr.aria-label]="open.has(r.node.id) ? 'Collapse' : 'Expand'"
@@ -98,16 +98,16 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
         <ng-container *ngIf="view === 'files'">
           <fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelWizard()"></fvdr-btn>
           <fvdr-btn label="Next" variant="primary" (clicked)="next()"></fvdr-btn>
-          <fvdr-checkbox label="Detect marks in all new files added to the selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
+          <fvdr-checkbox label="Detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
           <fvdr-btn label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
           <fvdr-btn *ngIf="!templateId" label="Save as template" variant="secondary" (clicked)="saveAsTemplate()"></fvdr-btn>
           <!-- Template changed (3.7–3.9): Update the template, or save the rules as a new one -->
           <span class="savemenu" *ngIf="templateModified" (click)="$event.stopPropagation()">
-            <fvdr-btn label="Save template" variant="secondary" iconName="chevron-up" (clicked)="saveMenu = !saveMenu"></fvdr-btn>
+            <fvdr-btn label="Save template" variant="secondary" (clicked)="saveMenu = !saveMenu"></fvdr-btn>
             <div class="savemenu__panel" *ngIf="saveMenu" role="menu">
-              <button type="button" class="savemenu__opt" role="menuitem" (click)="saveMenu = false; confirmUpdate = true">Update “{{ currentTemplateName }}”</button>
+              <button type="button" class="savemenu__opt" role="menuitem" (click)="saveMenu = false; confirmUpdate = true">Update template</button>
               <button type="button" class="savemenu__opt" role="menuitem" (click)="saveMenu = false; rulesCmp.openSave()">Save as new template</button>
             </div>
           </span>
@@ -117,7 +117,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     </div>
 
     <!-- ═══ Redactions: Documents / Marks ═══ -->
-    <div class="page" [class.page--drawer]="!!drawer" *ngIf="view === 'main'">
+    <div class="page" [class.page--drawer]="!!drawer" [class.page--sel]="selCount > 0" *ngIf="view === 'main'">
       <div class="col">
         <fvdr-tabs class="tabs" [tabs]="tabs" [activeId]="tab" (tabChange)="setTab($any($event))"></fvdr-tabs>
 
@@ -251,12 +251,15 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <div class="drawer__body">
             <!-- 7.6 Documents of a mark -->
             <ng-container *ngIf="d.kind === 'marks'">
-              <p class="drawer__sub">Documents</p>
+              <p class="drawer__sub">{{ markDocs(d).length }} {{ markDocs(d).length === 1 ? 'document' : 'documents' }}</p>
               <button type="button" class="dr" *ngFor="let x of markDocs(d)" (click)="openViewer([x.docId], 0)">
-                <fvdr-file-icon [type]="icon(node(x.docId))"></fvdr-file-icon>
-                <span class="dr__txt"><b class="dr__name">{{ node(x.docId).name }}</b><small class="dr__path">{{ path(x.docId) }}</small></span>
-                <fvdr-br-status [v]="store.docView(x.docId)" [readonly]="true"></fvdr-br-status>
-                <span class="dr__n">{{ x.n }} {{ x.n === 1 ? 'mark' : 'marks' }}</span>
+                <fvdr-file-icon class="dr__ico" [type]="icon(node(x.docId))"></fvdr-file-icon>
+                <span class="dr__txt">
+                  <b class="dr__name">{{ node(x.docId).name }}</b>
+                  <small class="dr__path">{{ path(x.docId) }}</small>
+                  <span class="dr__chips"><fvdr-br-status [v]="store.docView(x.docId)" [readonly]="true"></fvdr-br-status>
+                    <fvdr-chip [label]="x.n + (x.n === 1 ? ' mark' : ' marks')" variant="indigo" size="xs"></fvdr-chip></span>
+                </span>
                 <fvdr-icon name="chevron-right" class="dr__go"></fvdr-icon>
               </button>
             </ng-container>
@@ -337,18 +340,19 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
     <!-- Marks: Delete from all files (7.4) -->
     <fvdr-modal [visible]="deleteOpen" title="Delete from all files" size="s" (closed)="deleteOpen = false">
-      <p class="mtxt">{{ deleteText }}</p>
+      <p class="mtxt"><b>{{ deleteName }}</b>{{ deleteText }}</p>
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="deleteOpen = false"></fvdr-btn><fvdr-btn label="Delete" variant="danger" (clicked)="doDelete()"></fvdr-btn></div>
     </fvdr-modal>
 
     <!-- Marks: Add to exceptions (7.5) -->
     <fvdr-modal [visible]="excOpen" title="Add to exceptions" size="s" (closed)="excOpen = false">
-      <p class="mtxt">Choose the templates where {{ excLabel }} should be an exception:</p>
+      <p class="mtxt">Select templates where <b>{{ excLabel }}</b> will be added as an exception. It won’t be marked in future detections with these templates.</p>
       <div class="tplist">
         <fvdr-checkbox *ngFor="let t of store.templates" [label]="t.name" [checked]="excTpls.has(t.id)" (checkedChange)="toggleExcTpl(t.id, $event)"></fvdr-checkbox>
         <p class="mtxt mtxt--soft" *ngIf="!store.templates.length">There are no templates yet. Create one in Redaction › Templates.</p>
       </div>
-      <fvdr-checkbox class="excdel" label="Also delete existing marks from all files" [(ngModel)]="excDelete"></fvdr-checkbox>
+      <hr class="excsep" />
+      <fvdr-checkbox class="excdel" [label]="'Also delete existing ' + excLabel + ' marks from all files'" [(ngModel)]="excDelete"></fvdr-checkbox>
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="excOpen = false"></fvdr-btn><fvdr-btn label="Add to exceptions" variant="primary" (clicked)="doExceptions()"></fvdr-btn></div>
     </fvdr-modal>
   `,
@@ -415,8 +419,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid { display: grid; grid-template-columns: 40px minmax(240px, 1fr) 250px 110px 230px 130px 48px; align-items: center; column-gap: var(--space-2); padding: 0 var(--space-3); min-height: 40px; }
     .grid--marks { grid-template-columns: 40px minmax(160px, 1fr) minmax(190px, 260px) 110px 130px 48px; }
     /* with the drawer open the table keeps its core columns: Added on goes away */
-    .page--drawer .grid--marks { grid-template-columns: 40px minmax(120px, 1fr) minmax(150px, 220px) 90px 40px; }
-    .page--drawer .grid--marks > :nth-child(5) { display: none; }
+    .page--drawer .grid--marks { grid-template-columns: 40px minmax(150px, 1fr) minmax(170px, 200px) 90px 100px 32px; }
     .grid--head { position: relative; min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
     .h { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .h--end { justify-content: flex-end; position: relative; }
@@ -425,7 +428,10 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid--row { cursor: pointer; border-radius: var(--radius-sm); min-height: 48px; }
     .grid--row:hover { background: var(--color-hover-bg); }
     .grid--sel, .grid--sel:hover { background: var(--color-selected-row); }
-    .grid--on { background: var(--color-hover-bg); }
+    .grid--on, .grid--on:hover, .grid--word.grid--on { background: var(--color-selected-row); }
+    /* Figma: row checkboxes appear on hover or once something is selected */
+    .grid--row > span:first-child, .grid--head > span:first-child { visibility: hidden; }
+    .grid--row:hover > span:first-child, .grid--head:hover > span:first-child, .grid--sel > span:first-child, .page--sel .grid > span:first-child { visibility: visible; }
     .grid--word { background: var(--color-stone-100); }
     .name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .name--word { padding-left: 72px; }
@@ -472,11 +478,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .drawer__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-md); font-weight: var(--font-weight-semi); }
     .drawer__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-4) var(--space-6); }
     .drawer__sub { margin: 0 0 var(--space-3); font-weight: var(--font-weight-semi); }
+    .dr__chips { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
     .dr { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-2); border: 0; border-bottom: 1px solid var(--color-divider); background: transparent; text-align: left; font: inherit; cursor: pointer; }
     .dr:hover { background: var(--color-hover-bg); }
     .dr__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .dr__name, .dr__path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dr__name { font-weight: var(--font-weight-regular); }
+    .dr__name { font-weight: var(--font-weight-regular); font-size: var(--font-size-base); }
     .dr__path { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
     .dr__n { color: var(--color-text-secondary); white-space: nowrap; }
     .dr__go { color: var(--color-text-secondary); }
@@ -491,6 +498,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .mtxt--soft { color: var(--color-text-secondary); }
     .tplist { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
     .excdel { display: block; margin-bottom: var(--space-6); }
+    .excsep { border: 0; border-top: 1px solid var(--color-divider); margin: var(--space-4) 0; }
     .mfoot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
   `],
 })
@@ -913,11 +921,12 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     return { marks, docs: docs.size };
   }
   deleteText = '';
+  deleteName = '';
   askDelete(): void {
     const t = this.targets();
     const c = this.uniqDocs(t);
-    const what = t.length === 1 ? `“${t[0].label}”` : `${t.length} selected marks`;
-    this.deleteText = `${what} will be deleted from all files where ${t.length === 1 ? 'it’s' : 'they’re'} marked: ${c.marks} marks in ${c.docs} documents`;
+    this.deleteName = t.length === 1 ? `“${t[0].label}”` : `${t.length} selected marks`;
+    this.deleteText = ` will be deleted from all files where ${t.length === 1 ? 'it’s' : 'they’re'} marked: ${c.marks} marks in ${c.docs} documents. You can’t undo this action.`;
     this.deleteOpen = true;
   }
   doDelete(): void {
@@ -928,8 +937,8 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     this.markSel.clear(); this.closeDrawer();
     this.toast.show({ variant: 'success', message: `${marks} marks deleted`, duration: 4000 });
   }
-  get excLabel(): string { const t = this.targets(); return t.length === 1 ? `“${t[0].label}”` : 'the selected marks'; }
-  askExceptions(): void { this.excTpls = new Set(); this.excDelete = true; this.excOpen = true; }
+  get excLabel(): string { const t = this.targets(); return t.length === 1 ? `“${t[0].label}”` : 'selected marks'; }
+  askExceptions(): void { this.excTpls = new Set(this.store.templates.slice(0, 2).map(t => t.id)); this.excDelete = true; this.excOpen = true; }
   toggleExcTpl(id: string, on: boolean): void { on ? this.excTpls.add(id) : this.excTpls.delete(id); }
   doExceptions(): void {
     if (!this.excTpls.size) { this.toast.show({ variant: 'error', message: 'Select at least one template', duration: 4000 }); return; }

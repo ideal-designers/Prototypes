@@ -81,7 +81,7 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
     <!-- PII categories (#2 — signatures are a category of their own) -->
     <section class="sec">
       <h3 class="sec__title">PII categories</h3>
-      <p class="sec__hint">Select the types of information to detect and mark for redaction</p>
+      <p class="sec__hint">Select the types of sensitive information to detect</p>
       <div class="pii">
         <fvdr-filter-btn label="All" [size]="chipSize" [showIcon]="false" [selected]="allOn" (clicked)="toggleAll()"></fvdr-filter-btn>
         <fvdr-filter-btn *ngFor="let c of cats" [label]="c.label" [size]="chipSize" [icon]="svg[c.id] ? undefined : c.icon" [iconHtml]="svg[c.id] || null"
@@ -102,7 +102,7 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
     <!-- Custom terms (#3) -->
     <section class="sec">
       <h3 class="sec__title">Custom terms</h3>
-      <p class="sec__hint">Add words or phrases to detect and mark for redaction</p>
+      <p class="sec__hint">Add custom words or phrases to detect</p>
       <fvdr-br-tag-input [items]="rules.keywords" ariaLabel="Custom terms" placeholder="Add term"
                          (itemsChange)="set('keywords', $event)"></fvdr-br-tag-input>
       <!-- always under Custom terms: in the wizard, the template form, the viewer tool and the error states -->
