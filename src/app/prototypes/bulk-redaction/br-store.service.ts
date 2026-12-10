@@ -230,7 +230,7 @@ export class BrStore {
       { ids: ['d7', 'f2'], tpl: 'tpl-ma', status: 'draft' },
       { ids: ['f3'], tpl: 'tpl-nda', status: 'draft' },
       { ids: ['f4'], tpl: 'tpl-ma', status: 'ready' },
-      { ids: ['f5'], tpl: 'tpl-pii', status: 'reviewed' },
+      { ids: ['f5'], tpl: 'tpl-nda', status: 'reviewed' },
       { ids: ['d8', 'd9'], tpl: 'tpl-nda', status: 'draft', applied: true },
     ];
     for (const g of plan) {
