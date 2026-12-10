@@ -232,7 +232,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin"
   },
   "advisory-banners": {
-    "updated": "2026-12-10T17:27:33+02:00",
+    "updated": "2026-12-10T17:42:56+02:00",
     "author": "Dmitriy Siniehin"
   },
   "ai-doc-scope": {
