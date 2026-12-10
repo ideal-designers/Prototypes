@@ -433,11 +433,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid--row > span:first-child, .grid--head > span:first-child { visibility: hidden; }
     .grid--row:hover > span:first-child, .grid--head:hover > span:first-child, .grid--sel > span:first-child, .page--sel .grid > span:first-child { visibility: visible; }
     .grid--word { background: var(--color-stone-100); }
-    .name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    /* the name cell hugs its content so the toggle sits next to the name; the right padding separates it from Status */
+    .name { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; padding-right: var(--space-6); }
     .name--word { padding-left: 72px; }
     .nm { min-width: 0; }
     .mico { color: var(--color-text-secondary); flex: 0 0 auto; }
-    .auto { display: inline-flex; margin-left: auto; padding-left: var(--space-2); }
+    .auto { display: inline-flex; flex: 0 0 auto; padding-left: var(--space-1); }
     .marks { display: inline-flex; align-items: center; gap: var(--space-2); }
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }

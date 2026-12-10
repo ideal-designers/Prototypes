@@ -47,8 +47,9 @@ export class BrStore {
   private applying = new Set<string>();
   private seq = 0;
   private visits = 0;
-  private freshShown = false;
-  private freshDone = false;
+  /** New-findings flow: marks found by auto-detect while the person was away. */
+  private freshPending = false;
+  private freshSeen = false;
 
   private timers: ReturnType<typeof setTimeout>[] = [];
   private epoch = 0;
@@ -64,7 +65,7 @@ export class BrStore {
     this.autoDetect = new Set();
     this.wizardSeed = null;
     this.applying.clear();
-    this.seq = 0; this.visits = 0; this.freshShown = false; this.freshDone = false;
+    this.seq = 0; this.visits = 0; this.freshPending = false; this.freshSeen = false;
     this.batchRules = emptyRules();
     this.templates = withTemplates ? seedTemplates() : [];
   }
@@ -199,24 +200,59 @@ export class BrStore {
   }
 
   /**
-   * Called every time the Redactions page opens. The first visit after a run is the run itself; on the next one auto-detect
-   * "has found" new marks in the folders with the toggle on (shown under "New"); the visit after that clears them.
+   * Called every time the Redactions page opens. In the "New findings" flow the first visit shows the marks auto-detect
+   * found while the person was away (under "New", the menu counter goes away); the visit after that clears them.
    */
   visit(): void {
     this.visits++;
-    if (this.freshShown) {
+    if (this.freshSeen) {
       this.docs.forEach(d => d.marks.forEach(m => delete m.isNew));
-      this.freshShown = false;
-      return;
+      this.freshSeen = false; this.freshPending = false;
+    } else if (this.freshPending) this.freshSeen = true;
+  }
+  /** Green counter in the menu: new marks the person has not looked at yet (New findings flow only). */
+  newBadge(): number | null {
+    if (!this.freshPending || this.freshSeen) return null;
+    let n = 0; this.docs.forEach(d => d.marks.forEach(m => { if (m.isNew) n++; }));
+    return n || null;
+  }
+
+  /**
+   * "New findings" flow: a project that was already redacted — folders have auto-detect on, most documents carry marks
+   * in different statuses, and auto-detect has since found extra marks in a few of them.
+   */
+  async seedFindings(): Promise<void> {
+    const epoch = this.epoch;
+    const items = await this.pdf.items();
+    if (epoch !== this.epoch) return;
+    const tpl = (id: string) => this.templates.find(t => t.id === id)!;
+    const plan: { ids: string[]; tpl: string; status: DocStatus; applied?: boolean }[] = [
+      { ids: ['d7', 'f2'], tpl: 'tpl-ma', status: 'draft' },
+      { ids: ['f3'], tpl: 'tpl-nda', status: 'draft' },
+      { ids: ['f4'], tpl: 'tpl-ma', status: 'ready' },
+      { ids: ['f5'], tpl: 'tpl-pii', status: 'reviewed' },
+      { ids: ['d8', 'd9'], tpl: 'tpl-nda', status: 'draft', applied: true },
+    ];
+    for (const g of plan) {
+      const t = tpl(g.tpl);
+      const ids = this.files(g.ids);
+      g.ids.forEach(i => { if (!this.roots.includes(i)) this.roots.push(i); if (nodeById(i).kind === 'folder') this.autoDetect.add(i); });
+      this.runs.push({ id: newId('run'), seq: ++this.seq, ts: Date.now() - 3600_000 * (this.seq + 2), files: ids, templateId: t.id, templateName: t.name,
+        rules: cloneRules(t), at: `${TODAY}, 09:${String(10 + this.seq).padStart(2, '0')}`, user: USER });
+      for (const id of ids) {
+        const marks = detectMarks(id, nodeById(id).content ?? 'plain', items, t);
+        if (g.applied) marks.forEach(m => (m.state = 'applied'));
+        this.docs.set(id, { status: g.applied ? 'applied' : g.status, marks });
+      }
     }
-    if (this.freshDone || this.visits < 2 || !this.autoDetect.size) return;
-    const targets = [...this.autoDetect].flatMap(f => this.tracked(f)).filter(i => this.status(i) === 'draft' && this.marks(i).length >= 3).slice(0, 2);
-    targets.forEach((id, k) => {
-      const base = this.marks(id).slice(0, k ? 3 : 5);
-      this.docs.get(id)!.marks.push(...base.map(m => ({ ...m, id: newId('m'), y: m.y + 16, isNew: true, state: 'draft' as const })));
+    // auto-detect found more in a few Draft folders / files after the last visit
+    ['d7', 'd2-1', 'd3-1'].forEach((id, k) => {
+      const doc = this.docs.get(id);
+      if (!doc || doc.marks.length < 3) return;
+      doc.marks.push(...doc.marks.slice(0, [5, 5, 10][k]).map(m => ({ ...m, id: newId('m'), y: m.y + 16, isNew: true, state: 'draft' as const })));
+      doc.status = 'draft';
     });
-    this.freshDone = true;
-    this.freshShown = targets.length > 0;
+    this.freshPending = true; this.freshSeen = false;
   }
 
   // ── Statuses (PRD #9, #10 — manual only) ─────────────────────────────────

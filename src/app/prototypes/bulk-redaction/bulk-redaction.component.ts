@@ -106,9 +106,13 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
 
   navItems: SidebarNavItem[] = [];
   private badge: number | null = null;
+  flow: 'default' | 'findings' = 'default';
 
   get groups(): ProtoGroup[] {
-    return [{ id: 'templates', label: 'Templates', value: this.templates, options: [{ id: 'saved', label: '3 saved' }, { id: 'none', label: 'None' }] }];
+    return [
+      { id: 'flow', label: 'Flow', value: this.flow, options: [{ id: 'default', label: 'Default' }, { id: 'findings', label: 'New findings' }] },
+      { id: 'templates', label: 'Templates', value: this.templates, options: [{ id: 'saved', label: '3 saved' }, { id: 'none', label: 'None' }] },
+    ];
   }
 
   ngOnInit(): void {
@@ -118,27 +122,34 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
     this.buildNav();
   }
   ngOnDestroy(): void { this.tracker.destroyListeners(); }
-  /** The badge next to Redactions is the number of marks waiting in Draft; it follows detection. */
+  /** Green counter next to Redactions: new marks auto-detect found while the person was away (New findings flow only). */
   ngDoCheck(): void {
-    const n = this.store.draftTotal() || null;
+    const n = this.store.newBadge();
     if (n === this.badge) return;
     this.badge = n;
     // the DS sidebar is OnPush: a new array reference makes it re-render the badge
     this.navItems = this.navItems.map(i => i.id !== 'redaction' ? i
-      : { ...i, children: i.children!.map(c => (c.id === 'redactions' ? { ...c, badge: n } : c)) });
+      : { ...i, open: i.open || n != null, children: i.children!.map(c => (c.id === 'redactions' ? { ...c, badge: n } : c)) });
   }
 
   // ── Prototype controls ───────────────────────────────────────────────────
   onOption(e: { group: string; value: string }): void {
     if (e.group === 'templates') { this.templates = e.value as 'saved' | 'none'; this.restart(); }
+    if (e.group === 'flow') { this.flow = e.value as 'default' | 'findings'; if (this.flow === 'findings') this.templates = 'saved'; this.restart(); }
   }
   restart(): void {
     this.store.reset(this.templates === 'saved');
+    this.badge = null;
     this.viewer = null;
     this.pending = null;
     this.page = 'redactions';
     this.buildNav();
     this.epoch++;
+    if (this.flow === 'findings') {
+      // the person is on another page (Documents) while auto-detect finds new marks: the menu shows the green counter
+      this.page = 'documents';
+      this.store.seedFindings().then(() => { this.badge = this.store.newBadge(); this.buildNav(); this.go('documents'); });
+    }
   }
 
   // ── Shell ────────────────────────────────────────────────────────────────
@@ -147,8 +158,8 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
       { id: 'dashboard', label: 'Dashboard', icon: 'nav-overview', iconActive: 'nav-overview-active' },
       { id: 'documents', label: 'Documents', icon: 'documents', iconActive: 'documents-active', open: this.page === 'documents', active: this.page === 'documents',
         children: [{ id: 'all', label: 'All', active: this.page === 'documents' }, { id: 'notes', label: 'Notes' }, { id: 'external', label: 'External links' }, { id: 'signatures', label: 'Signatures' }] },
-      // Redaction: its own section in the main menu, two sub-items; the badge counts marks in Draft
-      { id: 'redaction', label: 'Redaction', icon: 'redact', iconActive: 'redact', open: this.page !== 'documents', active: this.page !== 'documents',
+      // Redaction: its own section in the main menu, two sub-items; the green badge shows new auto-detect findings
+      { id: 'redaction', label: 'Redaction', icon: 'redact', iconActive: 'redact', open: this.page !== 'documents' || this.badge != null, active: this.page !== 'documents',
         children: [{ id: 'redactions', label: 'Redactions', active: this.page === 'redactions', badge: this.badge }, { id: 'templates', label: 'Templates', active: this.page === 'templates' }] },
       { id: 'checklist', label: 'Due diligence checklist', icon: 'nav-checklist', iconActive: 'nav-checklist' },
       { id: 'participants', label: 'Participants', icon: 'users-groups', iconActive: 'users-groups-active' },
