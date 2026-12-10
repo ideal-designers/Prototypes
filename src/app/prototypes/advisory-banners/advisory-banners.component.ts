@@ -173,9 +173,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
       <!-- ───────── Gift modal — system Pop-up (Figma 5298:54995): visual · chips · title · text · note.
            "Running final due diligence…" (box shakes) → reveal (lid off, light, points card rises). Closing lands on Achievements. ───────── -->
-      <div class="gm" *ngIf="modal" (click)="modal === 'reveal' && closeModal()">
+      <div class="gm" *ngIf="modal" (click)="closeModal()">
         <div class="gm__box" role="dialog" aria-modal="true" aria-labelledby="gm-title" (click)="$event.stopPropagation()">
-          <button type="button" class="gm__x" *ngIf="modal === 'reveal'" aria-label="Close" fvdrTooltip="Close" tooltipPosition="left" (click)="closeModal()"><fvdr-icon name="close"></fvdr-icon></button>
+          <button type="button" class="gm__x" aria-label="Close" fvdrTooltip="Close" tooltipPosition="left" (click)="closeModal()"><fvdr-icon name="close"></fvdr-icon></button>
           <div class="gm__main">
             <div class="gm__visual">
               <div class="gm__giftbox">
@@ -199,26 +199,31 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
               </div>
             </div>
 
-            <div class="gm__chips" *ngIf="modal === 'reveal'">
+            <div class="gm__chips">
               <span class="gchip gchip--pts"><img src="assets/advisory/achievements/points-coin.svg" alt="" />+{{ amount }}</span>
               <span class="gchip"><fvdr-icon name="calendar"></fvdr-icon>{{ today }}</span>
               <span class="gchip"><fvdr-icon name="check" class="gchip__ok"></fvdr-icon>First in your team</span>
             </div>
 
             <div class="gm__text">
-              <h2 id="gm-title">{{ modal === 'reveal' ? 'Deal closed: +' + amount + ' points' : 'Running final due diligence…' }}</h2>
-              <p *ngIf="modal === 'reveal'">Wired straight to your team balance, now {{ balance }} points. Your teammates will know who to thank.</p>
-              <p *ngIf="modal === 'unwrap'">Santa is checking the paperwork. Hold tight.</p>
+              <h2 id="gm-title">Deal closed: +{{ amount }} points</h2>
+              <p>Wired straight to your team balance, now {{ balance }} points. Your teammates will know who to thank.</p>
             </div>
           </div>
 
-          <div class="gm__note" *ngIf="modal === 'reveal'">
+          <div class="gm__note">
             <span class="gm__note-ic"><fvdr-icon name="clock"></fvdr-icon></span>
             <div class="gm__note-txt">
               <strong>Plot twist: Santa's price adjustment</strong>
               <span>Redeem rewards by 10 Jan, get 20% of the points back (max 1,000) · {{ daysLeft }} days left</span>
             </div>
             <img src="assets/advisory/achievements/points-coin.svg" alt="" />
+          </div>
+
+          <!-- the two actions of the Year-end closing gift prototype; DS modal order: secondary, then primary, right-aligned -->
+          <div class="gm__actions">
+            <fvdr-btn label="Back to the pipeline" variant="secondary" (clicked)="closeModal()"></fvdr-btn>
+            <fvdr-btn label="Treat your team" variant="primary" (clicked)="treatTeam()"></fvdr-btn>
           </div>
         </div>
       </div>
@@ -360,7 +365,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gm__x:hover { color: var(--color-text-primary); }
     .gm__main { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 357px; max-width: 100%; align-self: center; text-align: center; }
     /* visual: the 186×150 box sits on the bottom; the rising card needs ~40px of headroom above it */
-    .gm__visual { position: relative; width: 186px; height: 172px; margin-bottom: calc(-1 * var(--space-2)); }
+    .gm__visual { position: relative; width: 186px; height: 196px; }
     .gm__giftbox { position: absolute; left: 0; bottom: 0; width: 186px; height: 150px; }
     .gift--stage { left: 0; top: 0; pointer-events: none; }
     /* "Running final due diligence…": the box can't sit still */
@@ -369,9 +374,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @keyframes xm-eager { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-4deg); } 75% { transform: translateY(-1px) rotate(4deg); } }
     @keyframes xm-eager-lid { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(2deg); } 50% { transform: translateY(-1px); } 75% { transform: translateY(-6px) rotate(-2deg); } }
     /* slot = everything above the rim (y 44 of the render); the opening is centred at x 89 */
-    .gm__slot { position: absolute; z-index: 2; left: -40px; right: -40px; top: -60px; height: 104px; overflow: hidden; pointer-events: none; }
-    .gm__card { position: absolute; left: 129px; bottom: calc(-1 * var(--space-4)); display: flex; flex-direction: column; align-items: center; gap: 2px;
-      width: 140px; padding: var(--space-2) var(--space-1) var(--space-5); box-sizing: border-box; border-radius: var(--radius-md);
+    .gm__slot { position: absolute; z-index: 2; left: -40px; right: -40px; top: -110px; height: 156px; overflow: hidden; pointer-events: none; }
+    .gm__card { position: absolute; left: 132px; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: var(--space-2) var(--space-4) 10px; box-sizing: border-box; border-radius: var(--radius-md);
       /* glass, like the Achievements hero cards: white 10% + frosted blur over the glowing box; on the light modal it's tinted with the banner green so white text still reads */
       background: linear-gradient(color-mix(in srgb, white 10%, transparent), color-mix(in srgb, white 10%, transparent)), color-mix(in srgb, var(--ap-to) 72%, transparent);
       border: 1px solid color-mix(in srgb, white 45%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
@@ -381,8 +386,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .dark-theme .gm__card { background: color-mix(in srgb, white 10%, transparent); color: var(--color-stone-1000); }
     @keyframes gm-card-up { from { transform: translate(-50%, 130%); } }
     @keyframes gm-card-clear { 0%, 35% { filter: blur(4px); opacity: .5; } }
-    .gm__card b, .gm__card small { font-size: var(--font-size-micro); line-height: var(--space-3); letter-spacing: .1em; text-transform: uppercase; font-weight: var(--font-weight-bold); white-space: nowrap; }
-    .gm__card small { opacity: .8; }
+    .gm__card b, .gm__card small { font-size: var(--text-caption2-size); line-height: var(--text-caption2-lh); text-transform: uppercase; font-weight: var(--font-weight-semi); white-space: nowrap; }
+    .gm__card small { opacity: .83; }
+    .gm__actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: calc(-1 * var(--space-2)); }
     .gm__card ap-roll-number { --roll-h: 32px; font-size: var(--font-size-5xl); font-weight: var(--font-weight-bold); }
 
     .gm__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); animation: gm-fade 250ms ease-out; }
@@ -545,19 +551,26 @@ export class AdvisoryBannersComponent implements OnInit, OnDestroy {
     if (e.group === 'mode') this.dark = e.value === 'dark';
   }
 
-  /** Banner CTA / gift: opens the gift modal; the box is unwrapped there, never on the banner. */
+  /** Banner CTA / gift: the modal opens at once with its full content; the whole unwrapping plays inside it
+   *  (the box shakes 1.15s → lid off, light, the glass points card rises). The box never opens on the banner. */
   unwrap(): void {
     if (this.unwrapped || this.modal) return;
     this.amount = this.pickAmount();
+    this.unwrapped = true;
     this.modal = 'unwrap';
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.revealTimer = setTimeout(() => { this.modal = 'reveal'; this.unwrapped = true; }, reduce ? 0 : 1150);
+    this.revealTimer = setTimeout(() => { this.modal = 'reveal'; }, reduce ? 0 : 1150);
   }
 
-  /** Closing the revealed gift takes you to Advisory suite › Achievements. */
+  /** "Back to the pipeline", ✕, Esc, overlay: close and stay where you are. */
   closeModal(): void {
-    if (this.modal !== 'reveal') return;
+    clearTimeout(this.revealTimer);
     this.modal = null;
+  }
+
+  /** "Treat your team": go to Advisory suite › Achievements. */
+  treatTeam(): void {
+    this.closeModal();
     this.page = 'achievements';
     document.querySelector('.main')?.scrollTo({ top: 0 });
   }
