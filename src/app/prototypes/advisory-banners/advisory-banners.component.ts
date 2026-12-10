@@ -218,13 +218,16 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
             </div>
           </div>
 
+          <!-- Figma 10821:68492: left column = "finished" check on the title line, the points coin on the description line -->
           <div class="gm__note">
-            <span class="gm__note-ic"><fvdr-icon name="clock"></fvdr-icon></span>
+            <span class="gm__note-side">
+              <span class="gm__note-ic"><fvdr-icon name="finished"></fvdr-icon></span>
+              <img src="assets/advisory/achievements/points-coin.svg" alt="" />
+            </span>
             <div class="gm__note-txt">
               <strong>Plot twist: Santa's price adjustment</strong>
-              <span>Redeem rewards by 10 Jan, get 20% of the points back (max 1,000) · {{ daysLeft }} days left</span>
+              <span>Redeem rewards by 10 Jan, get 20% of the points back (max&nbsp;1,000) · {{ daysLeft }}&nbsp;days left</span>
             </div>
-            <img src="assets/advisory/achievements/points-coin.svg" alt="" />
           </div>
 
           <!-- the two actions of the Year-end closing gift prototype; DS modal order: secondary, then primary, right-aligned -->
@@ -415,11 +418,12 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gm__text h2 { margin: 0; font-size: var(--font-size-xl); line-height: var(--space-6); font-weight: var(--font-weight-semi); }
     .gm__text p { margin: 0; font-size: var(--font-size-lg); line-height: var(--space-6); color: var(--color-text-secondary); }
     .gm__note { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--chip-bg-teal); animation: gm-fade 250ms ease-out; }
-    .gm__note-ic { display: grid; place-items: center; flex: none; width: var(--space-5); height: var(--space-5); color: var(--badge-fg-teal); font-size: var(--font-size-lg); }
+    .gm__note-side { display: flex; flex-direction: column; align-items: center; flex: none; width: var(--space-5); }
+    .gm__note-ic { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); color: var(--badge-fg-teal); font-size: var(--font-size-lg); }
     .gm__note-txt { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; }
     .gm__note-txt strong { font-weight: var(--font-weight-semi); line-height: var(--space-5); }
     .gm__note-txt span { line-height: var(--space-5); }
-    .gm__note img { width: 16px; height: 16px; flex: none; }
+    .gm__note img { width: 16px; height: 16px; margin-top: 10px; }
 
     /* ── Page 1 body ── */
     .bar { display: flex; align-items: center; gap: var(--space-2); }
