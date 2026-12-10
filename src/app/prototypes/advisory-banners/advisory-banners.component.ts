@@ -1,12 +1,14 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { BreadcrumbItem, DS_COMPONENTS, HeaderAction, SidebarNavItem, TabItem } from '../../shared/ds';
+import { BreadcrumbItem, DS_COMPONENTS, HeaderAction, SidebarNavItem, TabItem, ToastService } from '../../shared/ds';
 import { TrackerService } from '../../services/tracker.service';
 import { ProtoGroup, VdrProtoSwitcherComponent } from '../_shared/proto-switcher.component';
 import { RollNumberComponent } from './ap-roll-number.component';
 
 type Page = 'projects' | 'documents';
+type Theme = 'holiday' | 'rewards';
+interface Bulb { x: number; y: number; a: number; c: 'r' | 'y' | 'g'; i: number }
 interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; comments: number; labels: number; pages: number | null; added: string; selected?: boolean }
 
 /**
@@ -16,6 +18,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
  *    plus a shine sweeping over "Explore rewards" until the button is hovered.
  *  · Documents: compact banner in the header (341×40) that expands on hover (377×142)
  *    in 300ms with a small bounce at the end; its counter rolls on entry and on hover too.
+ *  · Holiday edition (All projects): a classic three-colour garland strung along the inside of the banner,
+ *    lights travelling softly one after another, and a glossy 3D gift (rendered in Blender —
+ *    scripts/blender/holiday-gift) that shakes now and then, asking to be opened.
  */
 @Component({
   selector: 'fvdr-advisory-banners',
@@ -31,7 +36,43 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
         <!-- ───────── Page 1 · All projects ───────── -->
         <div class="content" *ngIf="page === 'projects'">
-          <section class="big" *ngIf="bigOpen" (mouseenter)="bigTick = bigTick + 1" aria-label="Rewards">
+          <section #xmas class="xmas" *ngIf="bigOpen && theme === 'holiday'" [class.xmas--open]="unwrapped" aria-label="Holiday gift">
+            <svg class="garland" [attr.viewBox]="'0 0 ' + gw + ' ' + gh" aria-hidden="true">
+              <defs>
+                <radialGradient id="xg-r"><stop offset="0" style="stop-color: var(--xm-red)" stop-opacity=".75"/><stop offset="1" style="stop-color: var(--xm-red)" stop-opacity="0"/></radialGradient>
+                <radialGradient id="xg-y"><stop offset="0" style="stop-color: var(--xm-gold)" stop-opacity=".75"/><stop offset="1" style="stop-color: var(--xm-gold)" stop-opacity="0"/></radialGradient>
+                <radialGradient id="xg-g"><stop offset="0" style="stop-color: var(--xm-green)" stop-opacity=".75"/><stop offset="1" style="stop-color: var(--xm-green)" stop-opacity="0"/></radialGradient>
+              </defs>
+              <path class="garland__wire" [attr.d]="wire"></path>
+              <g *ngFor="let b of bulbs; trackBy: trackBulb" class="bulb" [ngClass]="'bulb--' + b.c" [attr.transform]="'translate(' + b.x + ' ' + b.y + ') rotate(' + b.a + ')'" [style.--i]="b.i">
+                <rect class="bulb__cap" x="-2.5" y="-1" width="5" height="5" rx="1"></rect>
+                <path class="bulb__glass" d="M0 3C4.4 3 5 8.6 3.3 12.2Q0 17.4-3.3 12.2C-5 8.6-4.4 3 0 3Z"></path>
+                <g class="bulb__lit">
+                  <circle class="bulb__halo" cx="0" cy="10" r="15" [attr.fill]="'url(#xg-' + b.c + ')'"></circle>
+                  <path class="bulb__glow" d="M0 3C4.4 3 5 8.6 3.3 12.2Q0 17.4-3.3 12.2C-5 8.6-4.4 3 0 3Z"></path>
+                </g>
+                <ellipse class="bulb__shine" cx="-1.4" cy="7.4" rx="1" ry="2.2"></ellipse>
+              </g>
+            </svg>
+
+            <button type="button" class="gift" aria-label="Unwrap the gift" fvdrTooltip="Unwrap the gift" tooltipPosition="right" (click)="unwrap()">
+              <span class="gift__burst" aria-hidden="true"><i *ngFor="let k of sparks" [style.--k]="k"></i></span>
+              <span class="gift__shake">
+                <img class="gift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
+                <img class="gift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
+              </span>
+            </button>
+
+            <div class="xmas__body">
+              <span class="xmas__eyebrow">Strictly confidential · Holiday edition</span>
+              <h2 class="xmas__title">Santa finished due diligence. Your team made the nice list.</h2>
+              <p class="xmas__text">A mystery gift just landed in your data room. Terms undisclosed. First to unwrap it gets the bragging rights. Exclusivity ends 10&nbsp;January.</p>
+              <button type="button" class="cta" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>{{ unwrapped ? 'Unwrapped!' : 'Unwrap it' }}</span></button>
+            </div>
+            <button type="button" class="x x--xmas" aria-label="Close" fvdrTooltip="Close" tooltipPosition="left" (click)="bigOpen = false"><fvdr-icon name="close-banner"></fvdr-icon></button>
+          </section>
+
+          <section class="big" *ngIf="bigOpen && theme === 'rewards'" (mouseenter)="bigTick = bigTick + 1" aria-label="Rewards">
             <img class="big__art" src="assets/advisory/discs.png" alt="" />
             <div class="big__body">
               <h2 class="big__title">
@@ -117,6 +158,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
         </ng-container>
       </div>
 
+      <fvdr-toast-host></fvdr-toast-host>
       <fvdr-vdr-proto-switcher [groups]="groups" [showRestart]="true" (changed)="onOption($event)" (restart)="restart()"></fvdr-vdr-proto-switcher>
     </div>
   `,
@@ -160,6 +202,76 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .cta:hover { background: var(--color-primary-600); }
     .cta:active { background: var(--color-primary-700); }
     .cta__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-2); }
+
+
+    /* ── Holiday edition ──
+       Festive bulb colours have no semantic tokens; they are mixed from the DS primitives (lit = brighter, unlit = smoked). */
+    .xmas { --xm-red: var(--primitive-red-500); --xm-gold: var(--primitive-yellow-500);
+      --xm-green: color-mix(in srgb, var(--color-primary-500) 70%, white); --xm-step: 0.14s; --xm-cycle: 5.6s;
+      position: relative; flex: 0 0 200px; height: 200px; border-radius: var(--radius-md); overflow: hidden; color: var(--color-stone-0);
+      background: radial-gradient(120% 140% at 8% 100%, color-mix(in srgb, var(--primitive-green-800) 85%, black) 0%, transparent 60%),
+                  linear-gradient(187.6deg, var(--ap-from) -20.3%, var(--ap-to) 93.2%); }
+    .garland { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .garland__wire { fill: none; stroke: color-mix(in srgb, var(--primitive-green-800) 35%, black); stroke-width: 1.6; stroke-linecap: round; }
+    .bulb__cap { fill: color-mix(in srgb, var(--primitive-green-800) 30%, black); stroke: color-mix(in srgb, var(--color-stone-0) 18%, transparent); stroke-width: .5; }
+    .bulb--r { --c: var(--xm-red); } .bulb--y { --c: var(--xm-gold); } .bulb--g { --c: var(--xm-green); }
+    .bulb__glass { fill: color-mix(in srgb, var(--c) 45%, black); }
+    .bulb__glow { fill: color-mix(in srgb, var(--c) 82%, white); }
+    .bulb__shine { fill: var(--color-stone-0); opacity: .45; }
+    /* soft sequential chase: each bulb breathes up and down, the next one a step later, so light travels around the banner */
+    .bulb__lit { opacity: .12; animation: xm-glow var(--xm-cycle) ease-in-out infinite; animation-delay: calc(var(--i) * var(--xm-step) - 60s); }
+    @keyframes xm-glow { 0%, 100% { opacity: .12; } 18% { opacity: 1; } 42% { opacity: .55; } 64% { opacity: .12; } }
+
+    .gift { position: absolute; left: var(--space-5); top: 28px; width: 186px; height: 150px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; }
+    .gift img { position: absolute; left: 0; top: 0; width: 186px; height: auto; pointer-events: none; user-select: none; }
+    .gift__shake { position: absolute; inset: 0; transform-origin: 44% 80%; animation: xm-shake 4.8s ease-in-out infinite 1.2s; }
+    .gift__lid { transform-origin: 44% 30%; animation: xm-lid 4.8s ease-in-out infinite 1.2s; }
+    .gift:hover .gift__shake, .gift:focus-visible .gift__shake { animation-duration: 1.6s; animation-delay: 0s; }
+    .gift:hover .gift__lid, .gift:focus-visible .gift__lid { animation-duration: 1.6s; animation-delay: 0s; }
+    /* rests for most of the cycle, then a short excited wiggle — "open me" */
+    @keyframes xm-shake {
+      0%, 66%, 100% { transform: none; }
+      69% { transform: translateY(-3px) rotate(-5deg); }
+      72% { transform: translateY(0) rotate(4.5deg); }
+      75% { transform: translateY(-2px) rotate(-4deg); }
+      78% { transform: rotate(3deg); }
+      81% { transform: translateY(-1px) rotate(-2deg); }
+      84% { transform: rotate(1deg); }
+      87% { transform: none; }
+    }
+    @keyframes xm-lid {
+      0%, 66%, 100% { transform: none; }
+      69% { transform: translateY(-3px) rotate(-2deg); }
+      72% { transform: translateY(-1px); }
+      75% { transform: translateY(-4px) rotate(2deg); }
+      78% { transform: translateY(0); }
+      81% { transform: translateY(-2px) rotate(-1deg); }
+      84%, 87% { transform: none; }
+    }
+    /* unwrapped: the lid pops off, warm light bursts out of the box */
+    .xmas--open .gift__shake { animation: none; }
+    .xmas--open .gift__lid { animation: xm-lid-off 700ms cubic-bezier(.2, .8, .3, 1) forwards; }
+    @keyframes xm-lid-off { to { transform: translate(-18px, -70px) rotate(-24deg); opacity: 0; } }
+    .gift__burst { position: absolute; left: 82px; top: 52px; width: 0; height: 0; }
+    .gift__burst::before { content: ''; position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; opacity: 0; transform: scale(.2);
+      background: radial-gradient(circle, color-mix(in srgb, var(--xm-gold) 85%, white) 0%, color-mix(in srgb, var(--xm-gold) 40%, transparent) 30%, transparent 68%); }
+    .gift__burst i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
+      background: var(--xm-gold); box-shadow: 0 0 8px var(--xm-gold); transform: rotate(calc(var(--k) * 45deg)); }
+    .xmas--open .gift__burst::before { animation: xm-burst 1.4s ease-out forwards; }
+    .xmas--open .gift__burst i { animation: xm-spark 1s cubic-bezier(.2, .8, .3, 1) forwards 120ms; }
+    @keyframes xm-burst { 30% { opacity: 1; transform: scale(1); } 100% { opacity: .35; transform: scale(1.1); } }
+    @keyframes xm-spark { 0% { opacity: 1; transform: rotate(calc(var(--k) * 45deg)) translateX(0); } 100% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateX(64px) scale(.4); } }
+
+    .xmas__body { position: absolute; left: 228px; top: 38px; right: 88px; display: flex; flex-direction: column; align-items: flex-start; z-index: 1; }
+    .xmas__eyebrow { font-size: var(--text-caption1-size); line-height: 16px; font-weight: var(--font-weight-semi); letter-spacing: .14em; text-transform: uppercase;
+      color: color-mix(in srgb, var(--color-stone-0) 78%, transparent); }
+    .xmas__title { margin: var(--space-2) 0 0; font-size: var(--font-size-2xl); line-height: 28px; font-weight: var(--font-weight-semi); }
+    .xmas__text { margin: var(--space-2) 0 var(--space-4); line-height: 20px; color: color-mix(in srgb, var(--color-stone-0) 88%, transparent); }
+    .x--xmas { top: 34px; right: 34px; z-index: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      .bulb__lit { animation: none; opacity: .8; }
+      .gift__shake, .gift__lid { animation: none !important; }
+    }
 
     /* ── Page 1 body ── */
     .bar { display: flex; align-items: center; gap: var(--space-2); }
@@ -215,6 +327,22 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 })
 export class AdvisoryBannersComponent implements OnInit, OnDestroy {
   private tracker = inject(TrackerService);
+  private toast = inject(ToastService);
+  private cdr = inject(ChangeDetectorRef);
+  private ro?: ResizeObserver;
+
+  theme: Theme = 'holiday';
+  unwrapped = false;
+  readonly sparks = [0, 1, 2, 3, 4, 5, 6, 7];
+  /** Garland geometry, rebuilt from the banner's size: wire path + bulbs hanging at the bottom of each swag. */
+  gw = 0; gh = 0; wire = ''; bulbs: Bulb[] = [];
+
+  @ViewChild('xmas') set xmasRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.ro?.disconnect();
+    if (!ref) return;
+    this.ro = new ResizeObserver(([e]) => { this.buildGarland(e.contentRect.width, e.contentRect.height); this.cdr.detectChanges(); });
+    this.ro.observe(ref.nativeElement);
+  }
 
   page: Page = 'projects';
   tab = 'projects';
@@ -258,14 +386,60 @@ export class AdvisoryBannersComponent implements OnInit, OnDestroy {
   ];
 
   get groups(): ProtoGroup[] {
-    return [{ id: 'page', label: 'Page', value: this.page, options: [{ id: 'projects', label: 'All projects · large banner' }, { id: 'documents', label: 'Documents · compact banner' }] }];
+    return [
+      { id: 'page', label: 'Page', value: this.page, options: [{ id: 'projects', label: 'All projects · large banner' }, { id: 'documents', label: 'Documents · compact banner' }] },
+      { id: 'theme', label: 'Large banner', value: this.theme, options: [{ id: 'holiday', label: 'Holiday edition' }, { id: 'rewards', label: 'Rewards' }] },
+    ];
   }
 
   ngOnInit(): void { this.tracker.trackPageView('advisory-banners'); }
-  ngOnDestroy(): void { this.tracker.destroyListeners(); }
+  ngOnDestroy(): void { this.tracker.destroyListeners(); this.ro?.disconnect(); }
 
-  onOption(e: { group: string; value: string }): void { if (e.group === 'page') this.page = e.value as Page; }
+  onOption(e: { group: string; value: string }): void {
+    if (e.group === 'page') this.page = e.value as Page;
+    if (e.group === 'theme') { this.theme = e.value as Theme; this.page = 'projects'; }
+  }
+
+  unwrap(): void {
+    if (this.unwrapped) return;
+    this.unwrapped = true;
+    this.toast.show({ variant: 'success', title: 'You got there first', message: 'A complimentary Advisory session is waiting in your rewards.' });
+  }
+
+  trackBulb = (_: number, b: Bulb) => b.i;
+
+  /**
+   * Wire runs along the inside of the banner, `inset` from the edge, draped in swags between hooks
+   * spaced ~`step` apart; a bulb hangs from the lowest point of each swag, pointing into the banner.
+   * Colours repeat red → gold → green; `i` runs around the loop so the light chase travels in one direction.
+   */
+  private buildGarland(w: number, h: number): void {
+    if (!w || !h || (w === this.gw && h === this.gh)) return;
+    this.gw = w; this.gh = h;
+    const inset = 7, sag = 5, step = 42, colors: Bulb['c'][] = ['r', 'y', 'g'];
+    const edges = [
+      { a: [inset, inset], b: [w - inset, inset], n: [0, 1] },
+      { a: [w - inset, inset], b: [w - inset, h - inset], n: [-1, 0] },
+      { a: [w - inset, h - inset], b: [inset, h - inset], n: [0, -1] },
+      { a: [inset, h - inset], b: [inset, inset], n: [1, 0] },
+    ];
+    const r = (v: number) => Math.round(v * 10) / 10;
+    let d = `M${inset} ${inset}`; const bulbs: Bulb[] = []; let i = 0;
+    for (const e of edges) {
+      const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+      const n = Math.max(1, Math.round(len / step));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n, tm = (t0 + t1) / 2;
+        const p = (t: number) => [e.a[0] + (e.b[0] - e.a[0]) * t, e.a[1] + (e.b[1] - e.a[1]) * t];
+        const [mx, my] = p(tm), [x1, y1] = p(t1);
+        d += ` Q${r(mx + e.n[0] * sag * 2)} ${r(my + e.n[1] * sag * 2)} ${r(x1)} ${r(y1)}`;
+        bulbs.push({ x: r(mx + e.n[0] * sag), y: r(my + e.n[1] * sag), a: Math.atan2(e.n[1], e.n[0]) * 180 / Math.PI - 90, c: colors[i % 3], i });
+        i++;
+      }
+    }
+    this.wire = d; this.bulbs = bulbs;
+  }
 
   /** Brings the closed banners back and rolls the numbers again. */
-  restart(): void { this.bigOpen = true; this.miniOpen = true; this.bigTick++; this.miniTick++; }
+  restart(): void { this.bigOpen = true; this.miniOpen = true; this.unwrapped = false; this.bigTick++; this.miniTick++; }
 }
