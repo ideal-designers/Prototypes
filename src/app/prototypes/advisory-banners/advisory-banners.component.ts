@@ -472,7 +472,8 @@ export class AdvisoryBannersComponent implements OnInit, OnDestroy {
   modal: 'unwrap' | 'reveal' | null = null;
   dark = false;
   amount = 0;
-  private readonly basePoints = 2754;
+  /** Team balance before the gift — 700, as on the Figma Achievements screen. */
+  private readonly basePoints = 700;
   private revealTimer?: ReturnType<typeof setTimeout>;
   readonly sparks = [0, 1, 2, 3, 4, 5, 6, 7];
 
