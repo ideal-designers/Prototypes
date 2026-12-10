@@ -51,10 +51,17 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
             <ng-container *ngTemplateOutlet="giftTpl"></ng-container>
 
-            <div class="xmas__body">
+            <div class="xmas__body" *ngIf="!unwrapped">
               <h2 class="xmas__title">Santa finished due diligence. Your team made the nice list.</h2>
               <p class="xmas__text">A mystery gift just landed in your data room. Terms undisclosed. First to unwrap it gets the bragging rights. Exclusivity ends 10&nbsp;January.</p>
-              <button type="button" class="cta" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>{{ unwrapped ? 'Unwrapped!' : 'Unwrap it' }}</span></button>
+              <button type="button" class="cta" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>Unwrap it</span></button>
+            </div>
+            <!-- after the gift is unwrapped the banner turns into the "deal closed" reminder (Year-end closing gift prototype, state "pending") -->
+            <div class="xmas__body xmas__body--done" *ngIf="unwrapped">
+              <h2 class="xmas__title">Deal closed: {{ amount }} points for your team</h2>
+              <p class="xmas__text">Unwrapped by you. Plot twist: redeem rewards by 10&nbsp;Jan, get 20% back (max 1,000).</p>
+              <span class="xmas__due"><fvdr-icon name="clock"></fvdr-icon>{{ daysLeft }} days left to redeem</span>
+              <button type="button" class="cta" (click)="treatTeam()"><span class="cta__label">Treat your team<fvdr-icon name="arrow-right"></fvdr-icon></span></button>
             </div>
             <button type="button" class="x x--xmas" aria-label="Close" fvdrTooltip="Close" tooltipPosition="left" (click)="bigOpen = false"><fvdr-icon name="close-banner"></fvdr-icon></button>
           </section>
@@ -96,13 +103,15 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
             <ap-snow [count]="26" [pile]="false"></ap-snow>
             <div class="mini__head">
               <span class="mini__gift"><ng-container *ngTemplateOutlet="giftTpl; context: { gold: true }"></ng-container></span>
-              <span class="mini__title">Santa finished due diligence</span>
+              <span class="mini__title">{{ unwrapped ? 'Deal closed: ' + amount + ' points for your team' : 'Santa finished due diligence' }}</span>
               <button type="button" class="x x--mini" aria-label="Close" (click)="miniOpen = false"><fvdr-icon name="close-banner"></fvdr-icon></button>
             </div>
             <div class="mini__more">
               <div class="mini__more-in">
-                <p>Your team made the nice list. A mystery gift just landed in your data room — first to unwrap it wins.</p>
-                <button type="button" class="cta cta--s" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>{{ unwrapped ? 'Unwrapped!' : 'Unwrap it' }}</span></button>
+                <p *ngIf="!unwrapped">Your team made the nice list. A mystery gift just landed in your data room — first to unwrap it wins.</p>
+                <p *ngIf="unwrapped">Unwrapped by you. Redeem rewards by 10&nbsp;Jan, get 20% back (max 1,000) · {{ daysLeft }} days left.</p>
+                <button type="button" class="cta cta--s" *ngIf="!unwrapped" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>Unwrap it</span></button>
+                <button type="button" class="cta cta--s" *ngIf="unwrapped" (click)="treatTeam()"><span class="cta__label">Treat your team<fvdr-icon name="arrow-right"></fvdr-icon></span></button>
               </div>
             </div>
           </aside>
@@ -162,10 +171,11 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
       <ng-template #giftTpl let-gold="gold">
         <!-- on the banners the box only asks to be opened; the unwrapping itself happens in the gift modal -->
-        <button type="button" class="gift" [class.gift--still]="unwrapped" [attr.aria-label]="unwrapped ? 'Gift unwrapped' : 'Unwrap the gift'"
+        <button type="button" class="gift" [class.gift--still]="unwrapped" [class.gift--done]="unwrapped && !modal" [attr.aria-label]="unwrapped ? 'Gift unwrapped' : 'Unwrap the gift'"
                 [fvdrTooltip]="unwrapped ? 'Already unwrapped' : 'Unwrap the gift'" tooltipPosition="right" (click)="unwrap()">
           <span class="gift__shake">
             <img class="gift__body" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'body.png'" alt="" />
+            <img class="gift__open" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'open.png'" alt="" />
             <img class="gift__lid" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'lid.png'" alt="" />
           </span>
         </button>
@@ -240,13 +250,15 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       /* damped spring (zeta .62): overshoots ~8px (≈6% of 142) past the open height and settles, smooth all the way */
       --ap-bounce: linear(0, 0.0195, 0.0712, 0.1459, 0.2357, 0.3338, 0.4346, 0.5338, 0.6281, 0.715, 0.7929, 0.861, 0.9189, 0.9668, 1.0052, 1.0347, 1.0562, 1.0708, 1.0795, 1.0832, 1.083, 1.0797, 1.0742, 1.0672, 1.0592, 1.0508, 1.0425, 1.0344, 1.0268, 1.02, 1.0139, 1.0087, 1.0044, 1.0008, 0.9981, 0.996, 1);
     }
+    .app { --ap-ink: var(--color-stone-0); }
+    .app.dark-theme { --ap-ink: var(--color-stone-1000); }
     .app { display: flex; height: 100%; background: var(--color-bg-page); color: var(--color-text-primary); font-family: var(--font-family); font-size: var(--font-size-base); }
     .main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
     .grow { flex: 1; }
     .content { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-6); }
 
     /* ── Large banner ── */
-    .big { position: relative; flex: 0 0 168px; height: 168px; border-radius: var(--radius-md); overflow: hidden; color: var(--color-stone-0);
+    .big { position: relative; flex: 0 0 168px; height: 168px; border-radius: var(--radius-md); overflow: hidden; color: var(--ap-ink);
       /* Figma gradient transform → 187.6deg, light bottom-left / dark top-right */
       background: linear-gradient(187.6deg, var(--ap-from) -20.3%, var(--ap-to) 93.2%); }
     .big__art { position: absolute; left: 0; top: 0; height: 168px; width: auto; pointer-events: none; }
@@ -262,11 +274,11 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .big__title ap-roll-number { --roll-h: 28px; }
     .big__text { margin: var(--space-3) 0 var(--space-5); font-size: var(--font-size-base); line-height: 20px; }
     .x { position: absolute; top: var(--space-6); right: var(--space-6); display: grid; place-items: center; width: var(--space-5); height: var(--space-5);
-      padding: 0; border: 0; background: transparent; color: var(--color-stone-0); font-size: var(--font-size-2xl); cursor: pointer; }
+      padding: 0; border: 0; background: transparent; color: var(--ap-ink); font-size: var(--font-size-2xl); cursor: pointer; }
 
     /* CTA: DS primary look */
     .cta { position: relative; display: inline-flex; height: 40px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm);
-      background: var(--color-primary-500); color: var(--color-stone-0); font: inherit; font-size: 15px; cursor: pointer; overflow: hidden; transition: background 0.15s; }
+      background: var(--color-primary-500); color: var(--ap-ink); font: inherit; font-size: 15px; cursor: pointer; overflow: hidden; transition: background 0.15s; }
     .cta:hover { background: var(--color-primary-600); }
     .cta:active { background: var(--color-primary-700); }
     .cta__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -276,7 +288,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
        Festive bulb colours have no semantic tokens; they are mixed from the DS primitives (lit = brighter, unlit = smoked). */
     .xmas, .mini--xmas { --xm-red: var(--primitive-red-500); --xm-gold: var(--primitive-yellow-500);
       --xm-green: color-mix(in srgb, var(--color-primary-500) 70%, white); }
-    .xmas { position: relative; flex: 0 0 200px; height: 200px; border-radius: var(--radius-md); overflow: hidden; color: var(--color-stone-0);
+    .xmas { position: relative; flex: 0 0 200px; height: 200px; border-radius: var(--radius-md); overflow: hidden; color: var(--ap-ink);
       background: radial-gradient(120% 140% at 8% 100%, color-mix(in srgb, var(--primitive-green-800) 85%, black) 0%, transparent 60%),
                   linear-gradient(187.6deg, var(--ap-from) -20.3%, var(--ap-to) 93.2%); }
 
@@ -289,6 +301,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     /* banner after unwrapping: the box stays closed and stops asking */
     .gift--still { cursor: default; }
     .gift--still .gift__shake, .gift--still .gift__lid { animation: none !important; }
+    /* on the banners, after the modal: the box just stands open (no lid-off animation here) */
+    .gift--done .gift__open { opacity: 1; transition: opacity 400ms ease-out; }
+    .gift--done .gift__body, .gift--done .gift__lid { opacity: 0; transition: opacity 400ms ease-out; }
     /* rests for most of the cycle, then a short excited wiggle — "open me" */
     @keyframes xm-shake {
       0%, 66%, 100% { transform: none; }
@@ -341,7 +356,10 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
     .xmas__body { position: absolute; left: 228px; top: 50px; right: 88px; display: flex; flex-direction: column; align-items: flex-start; z-index: 1; }
     .xmas__title { margin: 0; font-size: var(--font-size-2xl); line-height: 28px; font-weight: var(--font-weight-semi); }
-    .xmas__text { margin: var(--space-2) 0 var(--space-4); line-height: 20px; color: color-mix(in srgb, var(--color-stone-0) 88%, transparent); }
+    .xmas__text { margin: var(--space-2) 0 var(--space-4); line-height: 20px; color: color-mix(in srgb, var(--ap-ink) 88%, transparent); }
+    .xmas__body--done { top: 34px; }
+    .xmas__body--done .xmas__text { margin-bottom: var(--space-2); }
+    .xmas__due { display: inline-flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); font-size: var(--text-caption1-size); font-weight: var(--font-weight-semi); color: color-mix(in srgb, var(--xm-green) 80%, var(--ap-ink)); }
     .x--xmas { top: 34px; right: 34px; z-index: 1; }
     @media (prefers-reduced-motion: reduce) {
       .gift__shake, .gift__lid { animation: none !important; }
@@ -421,7 +439,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
        Only the box grows: its bottom edge overshoots ~8px and settles back (damped spring, ~450ms). The title row stays put; the lower
        part (text + button) rides the same curve together with the background. */
     .mini { position: absolute; z-index: 150; top: var(--space-3); right: 200px; width: 341px; height: 40px; overflow: hidden;
-      border-radius: var(--radius-sm); color: var(--color-stone-0); background: var(--ap-to);
+      border-radius: var(--radius-sm); color: var(--ap-ink); background: var(--ap-to);
       transition: height 260ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 260ms ease-out; }
     .mini:hover, .mini:focus-within { height: 142px; box-shadow: var(--shadow-popup);
       transition: height var(--ap-open) var(--ap-bounce), box-shadow var(--ap-open) ease-out; }
