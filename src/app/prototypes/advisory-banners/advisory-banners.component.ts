@@ -103,7 +103,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
             <ap-snow [count]="26" [pile]="false"></ap-snow>
             <div class="mini__head">
               <span class="mini__gift"><ng-container *ngTemplateOutlet="giftTpl; context: { gold: true }"></ng-container></span>
-              <span class="mini__title">{{ unwrapped ? 'Deal closed: ' + amount + ' points for your team' : 'Santa finished due diligence' }}</span>
+              <span class="mini__title">{{ unwrapped ? 'Deal closed: ' + amount + ' points' : 'Santa finished due diligence' }}</span>
               <button type="button" class="x x--mini" aria-label="Close" (click)="miniOpen = false"><fvdr-icon name="close-banner"></fvdr-icon></button>
             </div>
             <div class="mini__more">
