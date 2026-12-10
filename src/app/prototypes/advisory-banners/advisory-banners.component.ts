@@ -67,7 +67,6 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
             </button>
 
             <div class="xmas__body">
-              <span class="xmas__eyebrow">Strictly confidential · Holiday edition</span>
               <h2 class="xmas__title">Santa finished due diligence. Your team made the nice list.</h2>
               <p class="xmas__text">A mystery gift just landed in your data room. Terms undisclosed. First to unwrap it gets the bragging rights. Exclusivity ends 10&nbsp;January.</p>
               <button type="button" class="cta" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>{{ unwrapped ? 'Unwrapped!' : 'Unwrap it' }}</span></button>
@@ -265,10 +264,8 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @keyframes xm-burst { 30% { opacity: 1; transform: scale(1); } 100% { opacity: .35; transform: scale(1.1); } }
     @keyframes xm-spark { 0% { opacity: 1; transform: rotate(calc(var(--k) * 45deg)) translateX(0); } 100% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateX(64px) scale(.4); } }
 
-    .xmas__body { position: absolute; left: 228px; top: 38px; right: 88px; display: flex; flex-direction: column; align-items: flex-start; z-index: 1; }
-    .xmas__eyebrow { font-size: var(--text-caption1-size); line-height: 16px; font-weight: var(--font-weight-semi); letter-spacing: .14em; text-transform: uppercase;
-      color: color-mix(in srgb, var(--color-stone-0) 78%, transparent); }
-    .xmas__title { margin: var(--space-2) 0 0; font-size: var(--font-size-2xl); line-height: 28px; font-weight: var(--font-weight-semi); }
+    .xmas__body { position: absolute; left: 228px; top: 50px; right: 88px; display: flex; flex-direction: column; align-items: flex-start; z-index: 1; }
+    .xmas__title { margin: 0; font-size: var(--font-size-2xl); line-height: 28px; font-weight: var(--font-weight-semi); }
     .xmas__text { margin: var(--space-2) 0 var(--space-4); line-height: 20px; color: color-mix(in srgb, var(--color-stone-0) 88%, transparent); }
     .x--xmas { top: 34px; right: 34px; z-index: 1; }
     @media (prefers-reduced-motion: reduce) {
