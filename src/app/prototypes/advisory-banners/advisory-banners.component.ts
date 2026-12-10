@@ -320,10 +320,11 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
     /* ── Compact holiday banner: same box & spring as the rewards one; small garland, light snow, a tiny gift ── */
     .mini--xmas .mini__head { padding-left: var(--space-2); }
-    .mini--xmas .mini__more-in { padding-top: var(--space-1); transform: translateY(-110px); }
+    .mini--xmas .mini__more-in { padding-top: var(--space-1); transform: translateY(-132px); }
     .mini--xmas .mini__more p { width: auto; margin-right: var(--space-2); }
-    /* a little taller than the rewards one (142) so the garland at the bottom clears the button */
-    .mini--xmas:hover, .mini--xmas:focus-within { height: 150px; }
+    /* taller than the rewards one (142): 3 lines of text + button, then the usual bottom padding clear of the garland */
+    .mini--xmas:hover, .mini--xmas:focus-within { height: 172px; }
+    .mini--xmas::before { height: 180px; }
     .mini--xmas:hover .mini__more-in, .mini--xmas:focus-within .mini__more-in { transform: none; }
     /* the big gift (186×150) scaled down to ~46px */
     .mini__gift { position: relative; flex: 0 0 46px; height: 40px; }
