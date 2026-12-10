@@ -86,10 +86,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
         <!-- ───────── Page 2 · Documents ───────── -->
         <ng-container *ngIf="page === 'documents'">
           <aside class="mini mini--xmas" *ngIf="miniOpen && theme === 'holiday'" [class.xmas--open]="unwrapped" aria-label="Holiday gift">
-            <ap-garland [inset]="3" [sag]="2.5" [step]="30" [size]="0.5"></ap-garland>
             <ap-snow [count]="26" [pile]="false"></ap-snow>
             <div class="mini__head">
-              <span class="mini__gift"><ng-container *ngTemplateOutlet="giftTpl"></ng-container></span>
+              <span class="mini__gift"><ng-container *ngTemplateOutlet="giftTpl; context: { gold: true }"></ng-container></span>
               <span class="mini__title">Santa finished due diligence</span>
               <button type="button" class="x x--mini" aria-label="Close" (click)="miniOpen = false"><fvdr-icon name="close-banner"></fvdr-icon></button>
             </div>
@@ -154,14 +153,14 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
         </ng-container>
       </div>
 
-      <ng-template #giftTpl>
+      <ng-template #giftTpl let-gold="gold">
         <button type="button" class="gift" aria-label="Unwrap the gift" fvdrTooltip="Unwrap the gift" tooltipPosition="right" (click)="unwrap()">
           <span class="gift__burst" aria-hidden="true"><i *ngFor="let k of sparks" [style.--k]="k"></i></span>
           <span class="gift__shake">
-            <img class="gift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
-            <img class="gift__open" src="assets/advisory/holiday/gift-open.png" alt="" />
+            <img class="gift__body" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'body.png'" alt="" />
+            <img class="gift__open" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'open.png'" alt="" />
             <span class="gift__glow" aria-hidden="true"></span>
-            <img class="gift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
+            <img class="gift__lid" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'lid.png'" alt="" />
           </span>
         </button>
       </ng-template>
@@ -318,12 +317,12 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .mini__more p { width: 309px; margin: 0 0 var(--space-3); line-height: 20px; }
     .cta--s { height: 32px; padding: 0 var(--space-3); font-size: var(--font-size-base); }
 
-    /* ── Compact holiday banner: same box & spring as the rewards one; small garland, light snow, a tiny gift ── */
+    /* ── Compact holiday banner: same box & spring as the rewards one; light snow and a tiny gold gift (reads better than green at this size) ── */
     .mini--xmas .mini__head { padding-left: var(--space-2); }
-    .mini--xmas .mini__more-in { padding-top: var(--space-1); transform: translateY(-132px); }
+    .mini--xmas .mini__more-in { padding-top: var(--space-1); transform: translateY(-124px); }
     .mini--xmas .mini__more p { width: auto; margin-right: var(--space-2); }
-    /* taller than the rewards one (142): 3 lines of text + button, then the usual bottom padding clear of the garland */
-    .mini--xmas:hover, .mini--xmas:focus-within { height: 172px; }
+    /* taller than the rewards one (142): 3 lines of text + button, then the usual 16px bottom padding */
+    .mini--xmas:hover, .mini--xmas:focus-within { height: 164px; }
     .mini--xmas::before { height: 180px; }
     .mini--xmas:hover .mini__more-in, .mini--xmas:focus-within .mini__more-in { transform: none; }
     /* the big gift (186×150) scaled down to ~46px */
