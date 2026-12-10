@@ -371,16 +371,19 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     /* slot = everything above the rim (y 44 of the render); the opening is centred at x 89 */
     .gm__slot { position: absolute; z-index: 2; left: -40px; right: -40px; top: -60px; height: 104px; overflow: hidden; pointer-events: none; }
     .gm__card { position: absolute; left: 129px; bottom: calc(-1 * var(--space-4)); display: flex; flex-direction: column; align-items: center; gap: 2px;
-      width: 112px; padding: var(--space-2) var(--space-1) var(--space-5); box-sizing: border-box; border-radius: var(--radius-sm); background: var(--color-stone-0);
-      box-shadow: var(--shadow-popup); color: var(--color-text-primary); transform: translate(-50%, 0);
+      width: 140px; padding: var(--space-2) var(--space-1) var(--space-5); box-sizing: border-box; border-radius: var(--radius-md);
+      /* glass, like the Achievements hero cards: white 10% + frosted blur over the glowing box; on the light modal it's tinted with the banner green so white text still reads */
+      background: linear-gradient(color-mix(in srgb, white 10%, transparent), color-mix(in srgb, white 10%, transparent)), color-mix(in srgb, var(--ap-to) 72%, transparent);
+      border: 1px solid color-mix(in srgb, white 45%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
+      box-shadow: var(--shadow-popup), inset 0 1px 0 color-mix(in srgb, white 35%, transparent); transform: translate(-50%, 0);
       animation: gm-card-up 900ms cubic-bezier(.2, .8, .25, 1) 220ms both, gm-card-clear 900ms ease-out 220ms both; }
-    .dark-theme .gm__card { background: var(--color-stone-1000); color: var(--color-stone-0); }
+    .gm__card { color: var(--color-stone-0); }
+    .dark-theme .gm__card { background: color-mix(in srgb, white 10%, transparent); color: var(--color-stone-1000); }
     @keyframes gm-card-up { from { transform: translate(-50%, 130%); } }
     @keyframes gm-card-clear { 0%, 35% { filter: blur(4px); opacity: .5; } }
     .gm__card b, .gm__card small { font-size: var(--font-size-micro); line-height: var(--space-3); letter-spacing: .1em; text-transform: uppercase; font-weight: var(--font-weight-bold); white-space: nowrap; }
-    .gm__card b { color: var(--xm-red); }
-    .gm__card small { opacity: .6; }
-    .gm__card ap-roll-number { --roll-h: 32px; font-size: var(--font-size-5xl); font-weight: var(--font-weight-bold); color: var(--color-primary-600); }
+    .gm__card small { opacity: .8; }
+    .gm__card ap-roll-number { --roll-h: 32px; font-size: var(--font-size-5xl); font-weight: var(--font-weight-bold); }
 
     .gm__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); animation: gm-fade 250ms ease-out; }
     .gchip { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--space-6);
