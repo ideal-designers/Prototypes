@@ -214,27 +214,15 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               <span class="h">Status</span><span class="h">Documents</span><span class="h">Added on</span>
               <span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="table-view"></fvdr-icon></button></span>
             </div>
-            <ng-container *ngFor="let c of v.cats; trackBy: trackCat">
-              <div class="grid grid--row grid--marks" [class.grid--sel]="markSel.has(catKey(c))" (click)="toggleCat(c.kind)">
-                <span (click)="$event.stopPropagation()"><fvdr-checkbox [checked]="markSel.has(catKey(c))" [indeterminate]="catPartial(c)" (checkedChange)="markToggle(catKey(c), $event)"></fvdr-checkbox></span>
-                <span class="name">
-                  <fvdr-icon [name]="openCats.has(c.kind) ? 'chevron-down' : 'chevron-right'" class="tchev"></fvdr-icon>
-                  <fvdr-icon *ngIf="catIcon(c.kind) as ic" [name]="ic" class="mico"></fvdr-icon>
-                  <span class="nm">{{ c.label }}</span>
-                </span>
-                <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: c.draft, a: c.applied, f: c.fresh }"></ng-container></span>
-                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, null)" (click)="openMarkDrawer(c.label, c.kind, null)"><fvdr-counter [value]="c.docs.length" [max]="9999"></fvdr-counter></button></span>
-                <span class="upd">{{ c.added }}</span><span></span>
-              </div>
-              <ng-container *ngIf="openCats.has(c.kind)">
-                <div class="grid grid--row grid--marks grid--word" *ngFor="let w of c.words; trackBy: trackWord" [class.grid--sel]="markSel.has(wordKey(w))" [class.grid--on]="isDrawerMark(c.kind, w.text)">
-                  <span><fvdr-checkbox [checked]="markSel.has(wordKey(w))" (checkedChange)="markToggle(wordKey(w), $event)"></fvdr-checkbox></span>
-                  <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
-                  <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
-                  <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><fvdr-counter [value]="w.docs.length" [max]="9999"></fvdr-counter></button></span>
-                  <span class="upd">{{ w.added }}</span><span></span>
+            <ng-container *ngIf="v.freshCats as fc">
+              <ng-container *ngIf="fc.length">
+                <div class="newhead"><span>New</span><i></i></div>
+                <div class="newsec">
+                  <ng-container *ngFor="let c of fc; trackBy: trackCat"><ng-container *ngTemplateOutlet="catRow; context: { c: c, force: true }"></ng-container></ng-container>
                 </div>
+                <div class="newline"></div>
               </ng-container>
+              <ng-container *ngFor="let c of v.cats; trackBy: trackCat"><ng-container *ngIf="!c.fresh"><ng-container *ngTemplateOutlet="catRow; context: { c: c, force: false }"></ng-container></ng-container></ng-container>
             </ng-container>
             <p class="none" *ngIf="!v.cats.length">No marks yet.</p>
           </div>
@@ -325,6 +313,28 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </ng-container>
         </span>
       </div>
+    </ng-template>
+    <ng-template #catRow let-c="c" let-force="force">
+              <div class="grid grid--row grid--marks" [class.grid--sel]="markSel.has(catKey(c))" (click)="toggleCat(c.kind)">
+                <span (click)="$event.stopPropagation()"><fvdr-checkbox [checked]="markSel.has(catKey(c))" [indeterminate]="catPartial(c)" (checkedChange)="markToggle(catKey(c), $event)"></fvdr-checkbox></span>
+                <span class="name">
+                  <fvdr-icon [name]="force || openCats.has(c.kind) ? 'chevron-down' : 'chevron-right'" class="tchev"></fvdr-icon>
+                  <fvdr-icon *ngIf="catIcon(c.kind) as ic" [name]="ic" class="mico"></fvdr-icon>
+                  <span class="nm">{{ c.label }}</span>
+                </span>
+                <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: c.draft, a: c.applied, f: c.fresh }"></ng-container></span>
+                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, null)" (click)="openMarkDrawer(c.label, c.kind, null)"><fvdr-counter [value]="c.docs.length" [max]="9999"></fvdr-counter></button></span>
+                <span class="upd">{{ c.added }}</span><span></span>
+              </div>
+              <ng-container *ngIf="force || openCats.has(c.kind)">
+                <div class="grid grid--row grid--marks grid--word" *ngFor="let w of c.words; trackBy: trackWord" [class.grid--sel]="markSel.has(wordKey(w))" [class.grid--on]="isDrawerMark(c.kind, w.text)">
+                  <span><fvdr-checkbox [checked]="markSel.has(wordKey(w))" (checkedChange)="markToggle(wordKey(w), $event)"></fvdr-checkbox></span>
+                  <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
+                  <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
+                  <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><fvdr-counter [value]="w.docs.length" [max]="9999"></fvdr-counter></button></span>
+                  <span class="upd">{{ w.added }}</span><span></span>
+                </div>
+              </ng-container>
     </ng-template>
     <ng-template #dash><span class="dash">—</span></ng-template>
     <ng-template #mchips let-d="d" let-a="a" let-f="f">
@@ -711,7 +721,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const docs = this.docRows();
     const flat = [...docs.fresh, ...docs.rest];
     return {
-      cats: shownCats, mcounts, counts: this.docCounts(), ...docs,
+      cats: shownCats, freshCats: shownCats.filter((c: MarkCat) => c.fresh > 0), mcounts, counts: this.docCounts(), ...docs,
       allChecked: flat.length > 0 && flat.every(r => this.checked.has(r.node.id)),
       acts: this.actions(),
     };
