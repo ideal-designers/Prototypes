@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, NgZone, OnDestroy, ViewChild, inject } from '@angular/core';
 
 interface Flake { x: number; y: number; vx: number; vy: number; r: number; a: number; phase: number; chunk: boolean }
 
@@ -23,12 +23,15 @@ interface Flake { x: number; y: number; vx: number; vy: number; r: number; a: nu
 })
 export class SnowComponent implements AfterViewInit, OnDestroy {
   @ViewChild('cv', { static: true }) cv!: ElementRef<HTMLCanvasElement>;
+  /** Number of flakes in the air. */
+  @Input() count = 140;
+  /** Whether snow piles up along the bottom edge (off for the compact banner, where it would cover the title). */
+  @Input() pile = true;
   private zone = inject(NgZone);
   private host = inject(ElementRef<HTMLElement>);
 
   private static readonly COL = 2;          // px per drift column
   private static readonly MAX_DRIFT = 22;   // px, drift never grows higher than this
-  private static readonly FLAKES = 140;
 
   private ctx!: CanvasRenderingContext2D;
   private w = 0; private h = 0; private dpr = 1;
@@ -73,10 +76,10 @@ export class SnowComponent implements AfterViewInit, OnDestroy {
     const cols = Math.ceil(r.width / SnowComponent.COL) + 1;
     const old = this.drift; this.drift = new Float32Array(cols);
     for (let i = 0; i < cols; i++) this.drift[i] = old.length ? old[Math.min(old.length - 1, Math.round(i * old.length / cols))]
-      : 6 + 3 * Math.sin(i * 0.05) + 2 * Math.sin(i * 0.13 + 1);   // a light layer is already there on first show
+      : !this.pile ? 0 : 6 + 3 * Math.sin(i * 0.05) + 2 * Math.sin(i * 0.13 + 1);   // a light layer is already there on first show
     this.w = r.width; this.h = r.height; this.dpr = Math.min(2, devicePixelRatio || 1);
     this.cv.nativeElement.width = Math.round(r.width * this.dpr); this.cv.nativeElement.height = Math.round(r.height * this.dpr);
-    if (!this.flakes.length) for (let i = 0; i < SnowComponent.FLAKES; i++) this.flakes.push(this.spawn(true));
+    if (!this.flakes.length) for (let i = 0; i < this.count; i++) this.flakes.push(this.spawn(true));
   }
 
   private spawn(anywhere = false): Flake {
@@ -135,7 +138,7 @@ export class SnowComponent implements AfterViewInit, OnDestroy {
     const dt = Math.min(2.5, this.last ? (t - this.last) / 16.67 : 1); this.last = t;
     if (!this.w) return;
     const m = this.mouse;
-    this.kick();
+    if (this.pile) this.kick();
 
     for (let i = this.flakes.length - 1; i >= 0; i--) {
       const f = this.flakes[i];
@@ -156,7 +159,8 @@ export class SnowComponent implements AfterViewInit, OnDestroy {
       }
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.x < -10 || f.x > this.w + 10) { if (f.chunk) { this.flakes.splice(i, 1); continue; } f.x = (f.x + this.w) % this.w; }
-      if (f.y >= this.surface(f.x) && f.vy > 0) {
+      if (!this.pile && f.y > this.h + 4) { Object.assign(f, this.spawn()); continue; }
+      if (this.pile && f.y >= this.surface(f.x) && f.vy > 0) {
         this.deposit(f.x, f.chunk ? f.r * 3 : f.r * 2.6);
         if (f.chunk) this.flakes.splice(i, 1); else Object.assign(f, this.spawn());
       }
@@ -175,6 +179,7 @@ export class SnowComponent implements AfterViewInit, OnDestroy {
     for (const f of this.flakes) {
       c.globalAlpha = f.a; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.283); c.fill();
     }
+    if (!this.pile) return;
     // drift: soft white body with a faint blue-ish shade at the bottom, bright crest on top
     c.globalAlpha = 1;
     c.beginPath(); c.moveTo(0, H);
