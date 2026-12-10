@@ -56,7 +56,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
               <p class="xmas__text">A mystery gift just landed in your data room. Terms undisclosed. First to unwrap it gets the bragging rights. Exclusivity ends 10&nbsp;January.</p>
               <button type="button" class="cta" (click)="unwrap()"><span class="cta__label"><fvdr-icon name="gift"></fvdr-icon>Unwrap it</span></button>
             </div>
-            <!-- after the gift is unwrapped the banner turns into the "deal closed" reminder (Year-end closing gift prototype, state "pending") -->
+            <!-- after the gift is unwrapped the banner turns into the "deal closed" reminder (Year-end closing gift prototype, state "pending"); the box on the banner stays closed and still -->
             <div class="xmas__body xmas__body--done" *ngIf="unwrapped">
               <h2 class="xmas__title">Deal closed: {{ amount }} points for your team</h2>
               <p class="xmas__text">Unwrapped by you. Plot twist: redeem rewards by 10&nbsp;Jan, get 20% back (max 1,000).</p>
@@ -171,11 +171,10 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
       <ng-template #giftTpl let-gold="gold">
         <!-- on the banners the box only asks to be opened; the unwrapping itself happens in the gift modal -->
-        <button type="button" class="gift" [class.gift--still]="unwrapped" [class.gift--done]="unwrapped && !modal" [attr.aria-label]="unwrapped ? 'Gift unwrapped' : 'Unwrap the gift'"
+        <button type="button" class="gift" [class.gift--still]="unwrapped" [attr.aria-label]="unwrapped ? 'Gift unwrapped' : 'Unwrap the gift'"
                 [fvdrTooltip]="unwrapped ? 'Already unwrapped' : 'Unwrap the gift'" tooltipPosition="right" (click)="unwrap()">
           <span class="gift__shake">
             <img class="gift__body" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'body.png'" alt="" />
-            <img class="gift__open" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'open.png'" alt="" />
             <img class="gift__lid" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'lid.png'" alt="" />
           </span>
         </button>
@@ -301,9 +300,6 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     /* banner after unwrapping: the box stays closed and stops asking */
     .gift--still { cursor: default; }
     .gift--still .gift__shake, .gift--still .gift__lid { animation: none !important; }
-    /* on the banners, after the modal: the box just stands open (no lid-off animation here) */
-    .gift--done .gift__open { opacity: 1; transition: opacity 400ms ease-out; }
-    .gift--done .gift__body, .gift--done .gift__lid { opacity: 0; transition: opacity 400ms ease-out; }
     /* rests for most of the cycle, then a short excited wiggle — "open me" */
     @keyframes xm-shake {
       0%, 66%, 100% { transform: none; }
