@@ -62,6 +62,8 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
               <span class="gift__burst" aria-hidden="true"><i *ngFor="let k of sparks" [style.--k]="k"></i></span>
               <span class="gift__shake">
                 <img class="gift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
+                <img class="gift__open" src="assets/advisory/holiday/gift-open.png" alt="" />
+                <span class="gift__glow" aria-hidden="true"></span>
                 <img class="gift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
               </span>
             </button>
@@ -253,6 +255,22 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     /* unwrapped: the lid pops off, warm light bursts out of the box */
     .xmas--open .gift__shake { animation: none; }
     .xmas--open .gift__lid { animation: xm-lid-off 700ms cubic-bezier(.2, .8, .3, 1) forwards; }
+    /* open box (separate Blender render: hollow body lit from inside) fades in under the departing lid */
+    .gift__open { opacity: 0; transition: opacity 260ms ease-out 80ms; }
+    .xmas--open .gift__open { opacity: 1; }
+    .xmas--open .gift__body { opacity: 0; transition: opacity 260ms ease-out 80ms; }
+    /* warm light pouring out of the opening: a soft halo plus faint rays, breathing slowly */
+    .gift__glow { position: absolute; left: 89px; top: 44px; width: 0; height: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+    .gift__glow::before, .gift__glow::after { content: ''; position: absolute; border-radius: 50%; }
+    .gift__glow::before { left: -80px; top: -62px; width: 160px; height: 110px;
+      background: radial-gradient(closest-side, color-mix(in srgb, var(--xm-gold) 90%, white) 0%, color-mix(in srgb, var(--xm-gold) 55%, transparent) 38%, transparent 100%); }
+    .gift__glow::after { left: -70px; top: -120px; width: 140px; height: 150px;
+      background: repeating-conic-gradient(from -50deg at 50% 100%, color-mix(in srgb, var(--xm-gold) 45%, transparent) 0deg 5deg, transparent 5deg 16deg);
+      -webkit-mask: radial-gradient(70% 100% at 50% 100%, black 15%, transparent 75%); mask: radial-gradient(70% 100% at 50% 100%, black 15%, transparent 75%);
+      clip-path: polygon(0 0, 100% 0, 62% 100%, 38% 100%); }
+    .xmas--open .gift__glow { animation: xm-glow-in 600ms ease-out 200ms forwards, xm-pulse 2.4s ease-in-out 800ms infinite; }
+    @keyframes xm-glow-in { from { opacity: 0; transform: scale(.4); } to { opacity: .9; transform: scale(1); } }
+    @keyframes xm-pulse { 0%, 100% { opacity: .9; transform: scale(1); } 50% { opacity: .55; transform: scale(.9); } }
     @keyframes xm-lid-off { to { transform: translate(-18px, -70px) rotate(-24deg); opacity: 0; } }
     .gift__burst { position: absolute; left: 82px; top: 52px; width: 0; height: 0; }
     .gift__burst::before { content: ''; position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; opacity: 0; transform: scale(.2);
@@ -261,7 +279,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       background: var(--xm-gold); box-shadow: 0 0 8px var(--xm-gold); transform: rotate(calc(var(--k) * 45deg)); }
     .xmas--open .gift__burst::before { animation: xm-burst 1.4s ease-out forwards; }
     .xmas--open .gift__burst i { animation: xm-spark 1s cubic-bezier(.2, .8, .3, 1) forwards 120ms; }
-    @keyframes xm-burst { 30% { opacity: 1; transform: scale(1); } 100% { opacity: .35; transform: scale(1.1); } }
+    @keyframes xm-burst { 30% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
     @keyframes xm-spark { 0% { opacity: 1; transform: rotate(calc(var(--k) * 45deg)) translateX(0); } 100% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateX(64px) scale(.4); } }
 
     .xmas__body { position: absolute; left: 228px; top: 50px; right: 88px; display: flex; flex-direction: column; align-items: flex-start; z-index: 1; }
@@ -271,6 +289,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @media (prefers-reduced-motion: reduce) {
       .bulb__lit { animation: none; opacity: .8; }
       .gift__shake, .gift__lid { animation: none !important; }
+      .xmas--open .gift__glow { animation: none; opacity: .8; }
     }
 
     /* ── Page 1 body ── */
