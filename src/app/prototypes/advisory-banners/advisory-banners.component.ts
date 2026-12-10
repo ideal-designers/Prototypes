@@ -5,6 +5,7 @@ import { BreadcrumbItem, DS_COMPONENTS, HeaderAction, SidebarNavItem, TabItem, T
 import { TrackerService } from '../../services/tracker.service';
 import { ProtoGroup, VdrProtoSwitcherComponent } from '../_shared/proto-switcher.component';
 import { RollNumberComponent } from './ap-roll-number.component';
+import { SnowComponent } from './ap-snow.component';
 
 type Page = 'projects' | 'documents';
 type Theme = 'holiday' | 'rewards';
@@ -21,11 +22,12 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
  *  · Holiday edition (All projects): a classic three-colour garland strung along the inside of the banner,
  *    lights travelling softly one after another, and a glossy 3D gift (rendered in Blender —
  *    scripts/blender/holiday-gift) that shakes now and then, asking to be opened.
+ *    Snow falls, piles up along the bottom edge and can be pushed / kicked with the mouse (ap-snow).
  */
 @Component({
   selector: 'fvdr-advisory-banners',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, VdrProtoSwitcherComponent, RollNumberComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, VdrProtoSwitcherComponent, RollNumberComponent, SnowComponent],
   template: `
     <div class="app">
       <fvdr-sidebar-nav *ngIf="page === 'projects'" variant="ca" accountName="Account" accountMark="TN" [items]="caNav" [collapsed]="true"></fvdr-sidebar-nav>
@@ -54,6 +56,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
                 <ellipse class="bulb__shine" cx="-1.4" cy="7.4" rx="1" ry="2.2"></ellipse>
               </g>
             </svg>
+            <ap-snow></ap-snow>
 
             <button type="button" class="gift" aria-label="Unwrap the gift" fvdrTooltip="Unwrap the gift" tooltipPosition="right" (click)="unwrap()">
               <span class="gift__burst" aria-hidden="true"><i *ngFor="let k of sparks" [style.--k]="k"></i></span>
