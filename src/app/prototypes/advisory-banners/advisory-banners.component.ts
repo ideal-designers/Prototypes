@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, HeaderAction, SidebarNavItem, TabItem, ToastService } from '../../shared/ds';
@@ -38,7 +38,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
         <!-- ───────── Page 1 · All projects ───────── -->
         <div class="content" *ngIf="page === 'projects'">
-          <section class="xmas" *ngIf="bigOpen && theme === 'holiday'" [class.xmas--open]="unwrapped" aria-label="Holiday gift">
+          <section class="xmas" *ngIf="bigOpen && theme === 'holiday'" aria-label="Holiday gift">
             <ap-garland></ap-garland>
             <ap-snow></ap-snow>
 
@@ -85,7 +85,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
         <!-- ───────── Page 2 · Documents ───────── -->
         <ng-container *ngIf="page === 'documents'">
-          <aside class="mini mini--xmas" *ngIf="miniOpen && theme === 'holiday'" [class.xmas--open]="unwrapped" aria-label="Holiday gift">
+          <aside class="mini mini--xmas" *ngIf="miniOpen && theme === 'holiday'" aria-label="Holiday gift">
             <ap-snow [count]="26" [pile]="false"></ap-snow>
             <div class="mini__head">
               <span class="mini__gift"><ng-container *ngTemplateOutlet="giftTpl; context: { gold: true }"></ng-container></span>
@@ -154,16 +154,64 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       </div>
 
       <ng-template #giftTpl let-gold="gold">
-        <button type="button" class="gift" aria-label="Unwrap the gift" fvdrTooltip="Unwrap the gift" tooltipPosition="right" (click)="unwrap()">
-          <span class="gift__burst" aria-hidden="true"><i *ngFor="let k of sparks" [style.--k]="k"></i></span>
+        <!-- on the banners the box only asks to be opened; the unwrapping itself happens in the gift modal -->
+        <button type="button" class="gift" [class.gift--still]="unwrapped" [attr.aria-label]="unwrapped ? 'Gift unwrapped' : 'Unwrap the gift'"
+                [fvdrTooltip]="unwrapped ? 'Already unwrapped' : 'Unwrap the gift'" tooltipPosition="right" (click)="unwrap()">
           <span class="gift__shake">
             <img class="gift__body" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'body.png'" alt="" />
-            <img class="gift__open" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'open.png'" alt="" />
-            <span class="gift__glow" aria-hidden="true"></span>
             <img class="gift__lid" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'lid.png'" alt="" />
           </span>
         </button>
       </ng-template>
+
+      <!-- ───────── Gift modal: "Running final due diligence…" (box shakes) → reveal (lid off, light, points card rises) ───────── -->
+      <div class="gm" *ngIf="modal" (click)="modal === 'reveal' && closeModal()">
+        <div class="gm__box" role="dialog" aria-modal="true" aria-labelledby="gm-title" (click)="$event.stopPropagation()">
+          <div class="gm__stage">
+            <ap-snow [count]="40" [pile]="false"></ap-snow>
+            <div class="gm__giftbox">
+              <span class="gift gift--stage" [class.gift--eager]="modal === 'unwrap'" [class.gift--open]="modal === 'reveal'" aria-hidden="true">
+                <span class="gift__burst"><i *ngFor="let k of sparks" [style.--k]="k"></i></span>
+                <span class="gift__shake">
+                  <img class="gift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
+                  <img class="gift__open" src="assets/advisory/holiday/gift-open.png" alt="" />
+                  <span class="gift__glow"></span>
+                  <img class="gift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
+                </span>
+              </span>
+              <!-- the card slides up out of the opening; the slot clips it at the rim so its bottom stays inside the box -->
+              <span class="gm__slot" aria-hidden="true">
+                <span class="gm__card" *ngIf="modal === 'reveal'">
+                  <b>Santa's sealed bid</b>
+                  <ap-roll-number [value]="amount" [firstDuration]="900"></ap-roll-number>
+                  <small>Ideals points</small>
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div class="gm__wait" *ngIf="modal === 'unwrap'"><h2 id="gm-title">Running final due diligence…</h2></div>
+
+          <div class="gm__body" *ngIf="modal === 'reveal'">
+            <div class="gm__head">
+              <h2 id="gm-title">Deal closed: +{{ amount }} points</h2>
+              <p>Wired straight to your team balance, now {{ balance }} points. Your teammates will know who to thank.</p>
+            </div>
+            <div class="gm__twist">
+              <fvdr-icon name="clock"></fvdr-icon>
+              <div>
+                <strong>Plot twist: Santa's price adjustment</strong>
+                <p>Redeem rewards by 10 Jan, get 20% of the points back. Max 1,000. No haggling.</p>
+                <span>{{ daysLeft }} days left to redeem</span>
+              </div>
+            </div>
+            <div class="gm__actions">
+              <fvdr-btn label="Back to the pipeline" variant="secondary" (clicked)="closeModal()"></fvdr-btn>
+              <fvdr-btn label="Treat your team" variant="primary" (clicked)="treatTeam()"></fvdr-btn>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <fvdr-toast-host></fvdr-toast-host>
       <fvdr-vdr-proto-switcher [groups]="groups" [showRestart]="true" (changed)="onOption($event)" (restart)="restart()"></fvdr-vdr-proto-switcher>
@@ -225,6 +273,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gift__lid { transform-origin: 44% 30%; animation: xm-lid 4.8s ease-in-out infinite 1.2s; }
     .gift:hover .gift__shake, .gift:focus-visible .gift__shake { animation-duration: 1.6s; animation-delay: 0s; }
     .gift:hover .gift__lid, .gift:focus-visible .gift__lid { animation-duration: 1.6s; animation-delay: 0s; }
+    /* banner after unwrapping: the box stays closed and stops asking */
+    .gift--still { cursor: default; }
+    .gift--still .gift__shake, .gift--still .gift__lid { animation: none !important; }
     /* rests for most of the cycle, then a short excited wiggle — "open me" */
     @keyframes xm-shake {
       0%, 66%, 100% { transform: none; }
@@ -246,12 +297,12 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       84%, 87% { transform: none; }
     }
     /* unwrapped: the lid pops off, warm light bursts out of the box */
-    .xmas--open .gift__shake { animation: none; }
-    .xmas--open .gift__lid { animation: xm-lid-off 700ms cubic-bezier(.2, .8, .3, 1) forwards; }
+    .gift--open .gift__shake { animation: none; }
+    .gift--open .gift__lid { animation: xm-lid-off 700ms cubic-bezier(.2, .8, .3, 1) forwards; }
     /* open box (separate Blender render: hollow body lit from inside) fades in under the departing lid */
     .gift__open { opacity: 0; transition: opacity 260ms ease-out 80ms; }
-    .xmas--open .gift__open { opacity: 1; }
-    .xmas--open .gift__body { opacity: 0; transition: opacity 260ms ease-out 80ms; }
+    .gift--open .gift__open { opacity: 1; }
+    .gift--open .gift__body { opacity: 0; transition: opacity 260ms ease-out 80ms; }
     /* warm light pouring out of the opening: a soft halo plus faint rays, breathing slowly */
     .gift__glow { position: absolute; left: 89px; top: 44px; width: 0; height: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
     .gift__glow::before, .gift__glow::after { content: ''; position: absolute; border-radius: 50%; }
@@ -261,7 +312,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       background: repeating-conic-gradient(from -50deg at 50% 100%, color-mix(in srgb, var(--xm-gold) 45%, transparent) 0deg 5deg, transparent 5deg 16deg);
       -webkit-mask: radial-gradient(70% 100% at 50% 100%, black 15%, transparent 75%); mask: radial-gradient(70% 100% at 50% 100%, black 15%, transparent 75%);
       clip-path: polygon(0 0, 100% 0, 62% 100%, 38% 100%); }
-    .xmas--open .gift__glow { animation: xm-glow-in 600ms ease-out 200ms forwards, xm-pulse 2.4s ease-in-out 800ms infinite; }
+    .gift--open .gift__glow { animation: xm-glow-in 600ms ease-out 200ms forwards, xm-pulse 2.4s ease-in-out 800ms infinite; }
     @keyframes xm-glow-in { from { opacity: 0; transform: scale(.4); } to { opacity: .9; transform: scale(1); } }
     @keyframes xm-pulse { 0%, 100% { opacity: .9; transform: scale(1); } 50% { opacity: .55; transform: scale(.9); } }
     @keyframes xm-lid-off { to { transform: translate(-18px, -70px) rotate(-24deg); opacity: 0; } }
@@ -270,8 +321,8 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       background: radial-gradient(circle, color-mix(in srgb, var(--xm-gold) 85%, white) 0%, color-mix(in srgb, var(--xm-gold) 40%, transparent) 30%, transparent 68%); }
     .gift__burst i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
       background: var(--xm-gold); box-shadow: 0 0 8px var(--xm-gold); transform: rotate(calc(var(--k) * 45deg)); }
-    .xmas--open .gift__burst::before { animation: xm-burst 1.4s ease-out forwards; }
-    .xmas--open .gift__burst i { animation: xm-spark 1s cubic-bezier(.2, .8, .3, 1) forwards 120ms; }
+    .gift--open .gift__burst::before { animation: xm-burst 1.4s ease-out forwards; }
+    .gift--open .gift__burst i { animation: xm-spark 1s cubic-bezier(.2, .8, .3, 1) forwards 120ms; }
     @keyframes xm-burst { 30% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
     @keyframes xm-spark { 0% { opacity: 1; transform: rotate(calc(var(--k) * 45deg)) translateX(0); } 100% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateX(64px) scale(.4); } }
 
@@ -281,8 +332,52 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .x--xmas { top: 34px; right: 34px; z-index: 1; }
     @media (prefers-reduced-motion: reduce) {
       .gift__shake, .gift__lid { animation: none !important; }
-      .xmas--open .gift__glow { animation: none; opacity: .8; }
+      .gift--open .gift__glow { animation: none; opacity: .8; }
+      .gift--eager .gift__shake, .gift--eager .gift__lid, .gm__card, .gm__box { animation: none !important; }
     }
+
+    /* ── Gift modal (layout of the Year-end closing gift prototype, in FVDR light: DS modal surface, overlay, buttons) ── */
+    .gm { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 72px var(--space-4);
+      background: var(--color-overlay-light); animation: gm-fade 150ms ease; }
+    @keyframes gm-fade { from { opacity: 0; } }
+    .gm__box { width: 100%; max-width: 560px; overflow: hidden; border-radius: var(--radius-md); background: var(--color-stone-0); box-shadow: var(--shadow-modal);
+      animation: gm-pop 300ms ease-out; --xm-red: var(--primitive-red-500); --xm-gold: var(--primitive-yellow-500); }
+    @keyframes gm-pop { from { opacity: 0; transform: scale(.94); } }
+    .gm__stage { position: relative; height: 330px; overflow: hidden;
+      background: radial-gradient(120% 140% at 8% 100%, color-mix(in srgb, var(--primitive-green-800) 85%, black) 0%, transparent 60%),
+                  linear-gradient(187.6deg, var(--ap-from) -20.3%, var(--ap-to) 93.2%); }
+    /* the banner gift (186×150) at 1.35× → 251×203, centred, resting 24px above the stage bottom */
+    .gm__giftbox { position: absolute; left: 50%; bottom: var(--space-6); width: 251px; height: 203px; margin-left: -126px; }
+    .gift--stage { left: 0; top: 0; transform: scale(1.35); transform-origin: 0 0; pointer-events: none; }
+    /* "Running final due diligence…": the box can't sit still */
+    .gift--eager .gift__shake { animation: xm-eager 420ms ease-in-out infinite; }
+    .gift--eager .gift__lid { animation: xm-eager-lid 420ms ease-in-out infinite; }
+    @keyframes xm-eager { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-4deg); } 75% { transform: translateY(-1px) rotate(4deg); } }
+    @keyframes xm-eager-lid { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(2deg); } 50% { transform: translateY(-1px); } 75% { transform: translateY(-6px) rotate(-2deg); } }
+    /* slot = everything above the box rim (rim ≈ y 44 of the 186×150 render → 59px at 1.35×); centre of the opening ≈ x 120px */
+    .gm__slot { position: absolute; z-index: 2; left: 0; right: 0; top: -160px; height: 219px; overflow: hidden; pointer-events: none; }
+    .gm__card { position: absolute; left: 120px; bottom: calc(-1 * var(--space-5)); display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
+      width: 150px; padding: var(--space-3) var(--space-2) var(--space-6); box-sizing: border-box; border-radius: var(--radius-sm); background: var(--color-stone-0);
+      box-shadow: var(--shadow-popup); transform: translate(-50%, 0);
+      animation: gm-card-up 900ms cubic-bezier(.2, .8, .25, 1) 220ms both, gm-card-clear 900ms ease-out 220ms both; }
+    @keyframes gm-card-up { from { transform: translate(-50%, 150%); } }
+    @keyframes gm-card-clear { 0%, 35% { filter: blur(4px); opacity: .5; } }
+    .gm__card b, .gm__card small { font-size: var(--font-size-3xs); line-height: var(--space-3); letter-spacing: .12em; text-transform: uppercase; font-weight: var(--font-weight-bold); }
+    .gm__card b { color: var(--xm-red); }
+    .gm__card small { color: var(--color-text-secondary); }
+    .gm__card ap-roll-number { --roll-h: 40px; font-size: calc(var(--font-size-5xl) * 1.3); font-weight: var(--font-weight-bold); color: var(--color-primary-700); }
+
+    .gm__wait { padding: var(--space-6) var(--space-6) var(--space-8); text-align: center; }
+    .gm__wait h2 { margin: 0; font-size: var(--font-size-xl); line-height: var(--space-6); font-weight: var(--font-weight-semi); color: var(--color-text-secondary); }
+    .gm__body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); animation: gm-fade 250ms ease-out; }
+    .gm__head { display: flex; flex-direction: column; gap: var(--space-2); }
+    .gm__head h2 { margin: 0; font-size: var(--font-size-4xl); line-height: var(--space-8); font-weight: var(--font-weight-bold); }
+    .gm__head p, .gm__twist p { margin: 0; line-height: var(--space-5); color: var(--color-text-secondary); }
+    .gm__twist { display: flex; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-primary-50); }
+    .gm__twist fvdr-icon { flex: none; margin-top: 2px; font-size: var(--font-size-2xl); color: var(--color-primary-600); }
+    .gm__twist > div { display: flex; flex-direction: column; gap: var(--space-1); }
+    .gm__twist span { font-size: var(--font-size-sm); font-weight: var(--font-weight-semi); color: var(--color-primary-700); }
+    .gm__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
     /* ── Page 1 body ── */
     .bar { display: flex; align-items: center; gap: var(--space-2); }
@@ -354,6 +449,10 @@ export class AdvisoryBannersComponent implements OnInit, OnDestroy {
 
   theme: Theme = 'holiday';
   unwrapped = false;
+  modal: 'unwrap' | 'reveal' | null = null;
+  amount = 0;
+  private readonly basePoints = 2754;
+  private revealTimer?: ReturnType<typeof setTimeout>;
   readonly sparks = [0, 1, 2, 3, 4, 5, 6, 7];
 
   page: Page = 'projects';
@@ -405,19 +504,43 @@ export class AdvisoryBannersComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void { this.tracker.trackPageView('advisory-banners'); }
-  ngOnDestroy(): void { this.tracker.destroyListeners(); }
+  ngOnDestroy(): void { this.tracker.destroyListeners(); clearTimeout(this.revealTimer); }
 
   onOption(e: { group: string; value: string }): void {
     if (e.group === 'page') this.page = e.value as Page;
     if (e.group === 'theme') this.theme = e.value as Theme;
   }
 
+  /** Banner CTA / gift: opens the gift modal; the box is unwrapped there, never on the banner. */
   unwrap(): void {
-    if (this.unwrapped) return;
-    this.unwrapped = true;
-    this.toast.show({ variant: 'success', title: 'You got there first', message: 'A complimentary Advisory session is waiting in your rewards.' });
+    if (this.unwrapped || this.modal) return;
+    this.amount = this.pickAmount();
+    this.modal = 'unwrap';
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.revealTimer = setTimeout(() => { this.modal = 'reveal'; this.unwrapped = true; }, reduce ? 0 : 1150);
   }
 
+  closeModal(): void { if (this.modal === 'reveal') this.modal = null; }
+
+  treatTeam(): void {
+    this.closeModal();
+    this.toast.show({ variant: 'success', message: 'Rewards would open here — the Advisory suite rewards page.' });
+  }
+
+  @HostListener('document:keydown.escape') onEsc(): void { this.closeModal(); }
+
+  /** Same odds as the Year-end closing gift prototype: 100 (50%), 200 (30%), 300 (15%), 400 (5%). */
+  private pickAmount(): number {
+    const r = Math.random();
+    return r < 0.5 ? 100 : r < 0.8 ? 200 : r < 0.95 ? 300 : 400;
+  }
+
+  get balance(): string { return (this.basePoints + this.amount).toLocaleString('en-US'); }
+  get daysLeft(): number { return Math.max(0, Math.ceil((new Date('2027-01-10T23:59:59').getTime() - Date.now()) / 86400000)); }
+
   /** Brings the closed banners back and rolls the numbers again. */
-  restart(): void { this.bigOpen = true; this.miniOpen = true; this.unwrapped = false; this.bigTick++; this.miniTick++; }
+  restart(): void {
+    clearTimeout(this.revealTimer);
+    this.modal = null; this.bigOpen = true; this.miniOpen = true; this.unwrapped = false; this.bigTick++; this.miniTick++;
+  }
 }
