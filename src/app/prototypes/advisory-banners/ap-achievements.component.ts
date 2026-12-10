@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { DS_COMPONENTS, TabItem } from '../../shared/ds';
 import { BadgeComponent, BadgeShape } from './ap-badge.component';
 import { SnowComponent } from './ap-snow.component';
-import { GarlandComponent } from './ap-garland.component';
 
 interface Ach { title: string; text: string; pts: number }
 interface Category { name: string; shape: BadgeShape; accent: string; items: Ach[] }
@@ -13,12 +12,12 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
 /**
  * Advisory suite › Achievements — Figma "Advisory programs" › Badges / No badges (5298:48452).
  * The gift modal lands here after the unwrapping. The third hero card ("More to unlock") is dressed as the holiday banner:
- * garland along the edge, light snow and the Blender gift asking to be opened.
+ * light snow and the Blender gift asking to be opened, sitting in the bottom-right corner (Figma 10821:68670).
  */
 @Component({
   selector: 'ap-achievements',
   standalone: true,
-  imports: [CommonModule, ...DS_COMPONENTS, BadgeComponent, SnowComponent, GarlandComponent],
+  imports: [CommonModule, ...DS_COMPONENTS, BadgeComponent, SnowComponent],
   template: `
     <section class="hero" aria-label="Advisory suite summary">
       <div class="hero__top">
@@ -46,7 +45,6 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
 
         <!-- holiday edition of "More to unlock" -->
         <div class="glass glass--xmas">
-          <ap-garland></ap-garland>
           <ap-snow [count]="22" [pile]="false"></ap-snow>
           <div class="glass__head"><span class="glass__label">More to unlock</span><span class="gchip"><img src="assets/advisory/achievements/points-coin.svg" alt="" />+100</span></div>
           <div class="glass__row">
@@ -54,13 +52,13 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
               <span class="glass__big">Happy new year</span>
               <span class="glass__text">1st invite made by existing member</span>
             </div>
-            <span class="mgift" aria-hidden="true">
-              <span class="mgift__shake">
-                <img class="mgift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
-                <img class="mgift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
-              </span>
-            </span>
           </div>
+          <span class="mgift" aria-hidden="true">
+            <span class="mgift__shake">
+              <img class="mgift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
+              <img class="mgift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
+            </span>
+          </span>
         </div>
       </div>
     </section>
@@ -114,14 +112,14 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
       background: color-mix(in srgb, white 10%, transparent); font-size: var(--font-size-xs); font-weight: var(--font-weight-semi); white-space: nowrap; }
     .gchip img { width: 16px; height: 16px; }
 
-    /* holiday card: deeper green glow, garland on the edge, snow, a shaking gift */
+    /* holiday card: deeper green glow, snow, a shaking gift in the bottom-right corner */
     .glass--xmas { background: radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--primitive-green-800) 70%, black) 0%, transparent 70%),
                                 color-mix(in srgb, white 8%, transparent); }
     .glass--xmas > .glass__head, .glass--xmas > .glass__row { position: relative; z-index: 1; }
-    /* room for the garland strung along the inside edge */
-    .glass--xmas { padding: var(--space-8) var(--space-10); }
-    .mgift { position: relative; flex: none; width: 93px; height: 75px; margin-right: var(--space-2); }
-    .mgift img { position: absolute; left: 0; top: 0; width: 93px; height: auto; }
+    .glass--xmas { padding-bottom: var(--space-5); }
+    .glass--xmas .glass__col { max-width: 200px; }
+    .mgift { position: absolute; z-index: 1; right: 2px; bottom: -1px; width: 112px; height: 91px; }
+    .mgift img { position: absolute; left: 0; top: 0; width: 112px; height: auto; }
     .mgift__shake { position: absolute; inset: 0; transform-origin: 44% 80%; animation: ach-shake 4.8s ease-in-out infinite 1.2s; }
     .mgift__lid { transform-origin: 44% 30%; animation: ach-lid 4.8s ease-in-out infinite 1.2s; }
     @keyframes ach-shake { 0%, 66%, 100% { transform: none; } 69% { transform: translateY(-2px) rotate(-5deg); } 72% { transform: rotate(4.5deg); }
