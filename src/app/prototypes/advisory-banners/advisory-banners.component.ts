@@ -188,13 +188,11 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
                     <img class="gift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
                   </span>
                 </span>
-                <!-- the card slides up out of the opening; the slot clips it at the rim so its bottom stays inside the box -->
-                <span class="gm__slot" aria-hidden="true">
-                  <span class="gm__card" *ngIf="modal === 'reveal'">
-                    <b>Santa's sealed bid</b>
-                    <ap-roll-number [value]="amount" [firstDuration]="900"></ap-roll-number>
-                    <small>Ideals points</small>
-                  </span>
+                <!-- the reward medallion (Figma 10821:68511): springs up out of the open box, grows and covers it -->
+                <span class="gm__card" *ngIf="modal === 'reveal'" aria-hidden="true">
+                  <b>Santa's sealed bid</b>
+                  <ap-roll-number [value]="amount" [firstDuration]="900"></ap-roll-number>
+                  <small>Ideals points</small>
                 </span>
               </div>
             </div>
@@ -365,7 +363,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gm__x:hover { color: var(--color-text-primary); }
     .gm__main { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 357px; max-width: 100%; align-self: center; text-align: center; }
     /* visual: the 186×150 box sits on the bottom; the rising card needs ~40px of headroom above it */
-    .gm__visual { position: relative; width: 186px; height: 196px; }
+    .gm__visual { position: relative; width: 186px; height: 190px; }
     .gm__giftbox { position: absolute; left: 0; bottom: 0; width: 186px; height: 150px; }
     .gift--stage { left: 0; top: 0; pointer-events: none; }
     /* "Running final due diligence…": the box can't sit still */
@@ -374,22 +372,23 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @keyframes xm-eager { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-4deg); } 75% { transform: translateY(-1px) rotate(4deg); } }
     @keyframes xm-eager-lid { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(2deg); } 50% { transform: translateY(-1px); } 75% { transform: translateY(-6px) rotate(-2deg); } }
     /* slot = everything above the rim (y 44 of the render); the opening is centred at x 89 */
-    .gm__slot { position: absolute; z-index: 2; left: -40px; right: -40px; top: -110px; height: 156px; overflow: hidden; pointer-events: none; }
-    .gm__card { position: absolute; left: 132px; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-      padding: var(--space-2) var(--space-4) 10px; box-sizing: border-box; border-radius: var(--radius-md);
-      /* glass, like the Achievements hero cards: white 10% + frosted blur over the glowing box; on the light modal it's tinted with the banner green so white text still reads */
-      background: linear-gradient(color-mix(in srgb, white 10%, transparent), color-mix(in srgb, white 10%, transparent)), color-mix(in srgb, var(--ap-to) 72%, transparent);
-      border: 1px solid color-mix(in srgb, white 45%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
-      box-shadow: var(--shadow-popup), inset 0 1px 0 color-mix(in srgb, white 35%, transparent); transform: translate(-50%, 0);
-      animation: gm-card-up 900ms cubic-bezier(.2, .8, .25, 1) 220ms both, gm-card-clear 900ms ease-out 220ms both; }
-    .gm__card { color: var(--color-stone-0); }
-    .dark-theme .gm__card { background: color-mix(in srgb, white 10%, transparent); color: var(--color-stone-1000); }
-    @keyframes gm-card-up { from { transform: translate(-50%, 130%); } }
-    @keyframes gm-card-clear { 0%, 35% { filter: blur(4px); opacity: .5; } }
+    /* reward medallion: 179 circle, deep teal, 1px white ring, glass; lands over the box (Figma 10821:68511) */
+    .gm__card { position: absolute; z-index: 2; left: 50%; top: -29px; /* 11px from the top of the 190 visual; the box sits in its bottom 150 */ width: 179px; height: 179px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      box-sizing: border-box; border-radius: 50%; border: 1px solid var(--gm-medal-ring); color: var(--gm-medal-ink);
+      background: radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, white 12%, transparent) 0%, transparent 55%), var(--gm-medal-bg);
+      box-shadow: 0 4px 16px color-mix(in srgb, black 16%, transparent), inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      transform: translateX(-50%); transform-origin: 50% 70%;
+      animation: gm-medal-up 950ms cubic-bezier(.2, .9, .3, 1.25) 260ms both, gm-card-clear 700ms ease-out 260ms both; }
+    .gm { --gm-medal-bg: color-mix(in srgb, color-mix(in srgb, var(--primitive-green-800) 55%, var(--color-info-500)) 32%, black);
+      --gm-medal-ring: color-mix(in srgb, white 90%, transparent); --gm-medal-ink: white; }
+    /* rises out of the opening small, then swells to full size over the box */
+    @keyframes gm-medal-up { 0% { transform: translate(-50%, 70px) scale(.28); } 55% { transform: translate(-50%, -6px) scale(1.04); } 100% { transform: translate(-50%, 0) scale(1); } }
+    @keyframes gm-card-clear { 0%, 30% { filter: blur(4px); opacity: .4; } }
     .gm__card b, .gm__card small { font-size: var(--text-caption2-size); line-height: var(--text-caption2-lh); text-transform: uppercase; font-weight: var(--font-weight-semi); white-space: nowrap; }
     .gm__card small { opacity: .83; }
+    .gm__card ap-roll-number { --roll-h: 64px; font-size: calc(2 * var(--space-6)); font-weight: var(--font-weight-bold); }
     .gm__actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: calc(-1 * var(--space-2)); }
-    .gm__card ap-roll-number { --roll-h: 32px; font-size: var(--font-size-5xl); font-weight: var(--font-weight-bold); }
 
     .gm__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); animation: gm-fade 250ms ease-out; }
     .gchip { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--space-6);
