@@ -203,6 +203,8 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
                 </span>
                 <!-- the reward medallion (Figma 10821:68511): springs up out of the open box, grows and covers it -->
                 <span class="gm__card" *ngIf="modal === 'reveal'" aria-hidden="true">
+                  <img class="gm__holly" src="assets/advisory/holiday/holly.svg" alt="" />
+                  <i class="gm__twinkle" *ngFor="let t of twinkles" [style.--tx]="t.x" [style.--ty]="t.y" [style.--td]="t.d" [style.--ts]="t.s"></i>
                   <b>Santa's sealed bid</b>
                   <ap-roll-number [value]="amount" [firstDuration]="900"></ap-roll-number>
                   <small>Ideals points</small>
@@ -372,7 +374,8 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @media (prefers-reduced-motion: reduce) {
       .gift__shake, .gift__lid { animation: none !important; }
       .gift--open .gift__glow { animation: none; opacity: .8; }
-      .gift--eager .gift__shake, .gift--eager .gift__lid, .gm__card, .gm__box { animation: none !important; }
+      .gift--eager .gift__shake, .gift--eager .gift__lid, .gm__card, .gm__box, .gm__holly { animation: none !important; }
+      .gm__twinkle { animation: none !important; opacity: .8; }
     }
 
     /* ── Gift modal = system Pop-up (Figma 5298:54995): 504 wide, padding 64/24/32/24, gap 32, 1px frame, radius 8 ── */
@@ -398,22 +401,39 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @keyframes xm-eager { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-4deg); } 75% { transform: translateY(-1px) rotate(4deg); } }
     @keyframes xm-eager-lid { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(2deg); } 50% { transform: translateY(-1px); } 75% { transform: translateY(-6px) rotate(-2deg); } }
     /* slot = everything above the rim (y 44 of the render); the opening is centred at x 89 */
-    /* reward medallion: 179 circle, deep teal, 1px white ring, glass; lands over the box (Figma 10821:68511) */
-    .gm__card { position: absolute; z-index: 2; left: 50%; top: -29px; /* 11px from the top of the 190 visual; the box sits in its bottom 150 */ width: 179px; height: 179px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      box-sizing: border-box; border-radius: 50%; border: 1px solid var(--gm-medal-ring); color: var(--gm-medal-ink);
-      background: radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, white 12%, transparent) 0%, transparent 55%), var(--gm-medal-bg);
-      box-shadow: 0 4px 16px color-mix(in srgb, black 16%, transparent), inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
-      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    /* reward medallion (Figma 10821:68511) as a Christmas bauble: glossy red ball, bright gold rim, dashed gold inner ring,
+       a holly sprig on top and gold sparkles twinkling around it. Springs up out of the open box and covers it. */
+    .gm__card { position: absolute; z-index: 2; left: 50%; top: -29px; /* 11px from the top of the 190 visual; the box sits in its bottom 150 */ width: 179px; height: 179px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+      box-sizing: border-box; border-radius: 50%; border: var(--space-1) solid transparent; color: var(--gm-medal-ink);
+      background:
+        radial-gradient(60% 45% at 32% 22%, color-mix(in srgb, white 55%, transparent) 0%, transparent 70%) padding-box,
+        radial-gradient(90% 90% at 50% 40%, var(--gm-red-hi) 0%, var(--gm-red) 48%, var(--gm-red-lo) 100%) padding-box,
+        conic-gradient(from 200deg, var(--gm-gold-hi), var(--gm-gold), var(--gm-gold-lo), var(--gm-gold-hi), var(--gm-gold), var(--gm-gold-lo), var(--gm-gold-hi)) border-box;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gm-gold-hi) 35%, transparent), 0 10px 28px color-mix(in srgb, var(--gm-red-lo) 55%, transparent),
+                  0 0 40px color-mix(in srgb, var(--gm-gold-hi) 45%, transparent), inset 0 -14px 24px color-mix(in srgb, black 25%, transparent);
       transform: translateX(-50%); transform-origin: 50% 70%;
       animation: gm-medal-up 950ms cubic-bezier(.2, .9, .3, 1.25) 260ms both, gm-card-clear 700ms ease-out 260ms both; }
-    .gm { --gm-medal-bg: color-mix(in srgb, color-mix(in srgb, var(--primitive-green-800) 55%, var(--color-info-500)) 32%, black);
-      --gm-medal-ring: color-mix(in srgb, white 90%, transparent); --gm-medal-ink: white; }
+    .gm__card::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; pointer-events: none;
+      border: 2px dashed color-mix(in srgb, var(--gm-gold-hi) 70%, transparent); }
+    .gm__holly { position: absolute; left: 50%; top: -34px; width: 96px; transform: translateX(-50%) rotate(-4deg); pointer-events: none;
+      animation: gm-holly 1.1s cubic-bezier(.2, .9, .3, 1.4) 900ms both; }
+    @keyframes gm-holly { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(.4) rotate(-30deg); } }
+    .gm__twinkle { position: absolute; left: var(--tx); top: var(--ty); width: var(--ts); height: var(--ts); pointer-events: none;
+      background: var(--gm-gold-hi); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+      filter: drop-shadow(0 0 4px var(--gm-gold-hi)); animation: gm-twinkle 1.8s ease-in-out var(--td) infinite both; }
+    @keyframes gm-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+    .gm { --gm-red-hi: color-mix(in srgb, var(--primitive-red-400) 80%, white); --gm-red: var(--primitive-red-600);
+      --gm-red-lo: color-mix(in srgb, var(--primitive-red-600) 45%, black);
+      --gm-gold-hi: var(--primitive-yellow-300); --gm-gold: var(--primitive-yellow-900); --gm-gold-lo: var(--primitive-yellow-800);
+      --gm-medal-ink: white; }
     /* rises out of the opening small, then swells to full size over the box */
     @keyframes gm-medal-up { 0% { transform: translate(-50%, 70px) scale(.28); } 55% { transform: translate(-50%, -6px) scale(1.04); } 100% { transform: translate(-50%, 0) scale(1); } }
     @keyframes gm-card-clear { 0%, 30% { filter: blur(4px); opacity: .4; } }
-    .gm__card b, .gm__card small { font-size: var(--text-caption2-size); line-height: var(--text-caption2-lh); text-transform: uppercase; font-weight: var(--font-weight-semi); white-space: nowrap; }
-    .gm__card small { opacity: .83; }
-    .gm__card ap-roll-number { --roll-h: 64px; font-size: calc(2 * var(--space-6)); font-weight: var(--font-weight-bold); }
+    .gm__card b, .gm__card small { position: relative; font-size: var(--text-caption2-size); line-height: var(--text-caption2-lh); text-transform: uppercase; font-weight: var(--font-weight-semi); white-space: nowrap; }
+    .gm__card b { color: var(--gm-gold-hi); }
+    .gm__card small { opacity: .9; }
+    .gm__card ap-roll-number { position: relative; /* filter, not text-shadow: the roll clips its digits, a shadow would show the clip box */
+      filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--gm-red-lo) 80%, transparent)) drop-shadow(0 0 10px color-mix(in srgb, var(--gm-gold-hi) 60%, transparent)); --roll-h: 64px; font-size: calc(2 * var(--space-6)); font-weight: var(--font-weight-bold); }
     .gm__actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: calc(-1 * var(--space-2)); }
 
     .gm__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); animation: gm-fade 250ms ease-out; }
@@ -511,6 +531,12 @@ export class AdvisoryBannersComponent implements OnInit, OnDestroy {
   private readonly basePoints = 700;
   private revealTimer?: ReturnType<typeof setTimeout>;
   readonly sparks = [0, 1, 2, 3, 4, 5, 6, 7];
+  /** gold sparkles around the bauble medallion: position (relative to the 179 circle), delay, size */
+  readonly twinkles = [
+    { x: '-18px', y: '30px', d: '1.1s', s: '14px' }, { x: '176px', y: '48px', d: '1.5s', s: '18px' },
+    { x: '-6px', y: '128px', d: '2s', s: '10px' }, { x: '166px', y: '140px', d: '1.3s', s: '12px' },
+    { x: '150px', y: '-6px', d: '2.4s', s: '10px' }, { x: '8px', y: '-2px', d: '1.8s', s: '9px' },
+  ];
 
   page: Page = 'projects';
   tab = 'projects';
