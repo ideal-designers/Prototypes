@@ -6,7 +6,6 @@ import { TrackerService } from '../../services/tracker.service';
 import { ProtoGroup, VdrProtoSwitcherComponent } from '../_shared/proto-switcher.component';
 import { RollNumberComponent } from './ap-roll-number.component';
 import { SnowComponent } from './ap-snow.component';
-import { GarlandComponent } from './ap-garland.component';
 import { AchievementsComponent } from './ap-achievements.component';
 
 type Page = 'projects' | 'documents' | 'achievements';
@@ -20,15 +19,14 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
  *    plus a shine sweeping over "Explore rewards" until the button is hovered.
  *  · Documents: compact banner in the header (341×40) that expands on hover (377×142)
  *    in 300ms with a small bounce at the end; its counter rolls on entry and on hover too.
- *  · Holiday edition (both banners): a classic three-colour garland strung along the inside of the banner,
- *    lights travelling softly one after another, and a glossy 3D gift (rendered in Blender —
+ *  · Holiday edition (both banners): no garland (keeps the banner as low as the rewards one), a glossy 3D gift (rendered in Blender —
  *    scripts/blender/holiday-gift) that shakes now and then, asking to be opened.
  *    Snow falls, piles up along the bottom edge and can be pushed / kicked with the mouse (ap-snow).
  */
 @Component({
   selector: 'fvdr-advisory-banners',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, VdrProtoSwitcherComponent, RollNumberComponent, SnowComponent, GarlandComponent, AchievementsComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, VdrProtoSwitcherComponent, RollNumberComponent, SnowComponent, AchievementsComponent],
   template: `
     <div class="app" [class.dark-theme]="dark">
       <fvdr-sidebar-nav *ngIf="page === 'projects'" variant="ca" accountName="Account" accountMark="TN" [items]="caNav" [collapsed]="true"></fvdr-sidebar-nav>
@@ -46,7 +44,6 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
         <!-- ───────── Page 1 · All projects ───────── -->
         <div class="content" *ngIf="page === 'projects'">
           <section class="xmas" *ngIf="bigOpen && theme === 'holiday'" aria-label="Holiday gift">
-            <ap-garland></ap-garland>
             <ap-snow></ap-snow>
 
             <ng-container *ngTemplateOutlet="giftTpl"></ng-container>
@@ -297,11 +294,11 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
        Festive bulb colours have no semantic tokens; they are mixed from the DS primitives (lit = brighter, unlit = smoked). */
     .xmas, .mini--xmas { --xm-red: var(--primitive-red-500); --xm-gold: var(--primitive-yellow-500);
       --xm-green: color-mix(in srgb, var(--color-primary-500) 70%, white); }
-    .xmas { position: relative; flex: 0 0 200px; height: 200px; border-radius: var(--radius-md); overflow: hidden; color: var(--ap-ink);
+    .xmas { position: relative; flex: 0 0 168px; height: 168px; border-radius: var(--radius-md); overflow: hidden; color: var(--ap-ink);
       background: radial-gradient(120% 140% at 8% 100%, color-mix(in srgb, var(--primitive-green-800) 85%, black) 0%, transparent 60%),
                   linear-gradient(187.6deg, var(--ap-from) -20.3%, var(--ap-to) 93.2%); }
 
-    .gift { position: absolute; left: var(--space-5); top: 28px; width: 186px; height: 150px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; }
+    .gift { position: absolute; left: var(--space-5); top: calc(50% - 75px); width: 186px; height: 150px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; }
     .gift img { position: absolute; left: 0; top: 0; width: 186px; height: auto; pointer-events: none; user-select: none; }
     .gift__shake { position: absolute; inset: 0; transform-origin: 44% 80%; animation: xm-shake 4.8s ease-in-out infinite 1.2s; }
     .gift__lid { transform-origin: 44% 30%; animation: xm-lid 4.8s ease-in-out infinite 1.2s; }
@@ -366,13 +363,12 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     @keyframes xm-burst { 30% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
     @keyframes xm-spark { 0% { opacity: 1; transform: rotate(calc(var(--k) * 45deg)) translateX(0); } 100% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateX(64px) scale(.4); } }
 
-    .xmas__body { position: absolute; left: 228px; top: 50px; right: 88px; display: flex; flex-direction: column; align-items: flex-start; z-index: 1; }
+    .xmas__body { position: absolute; left: 228px; top: 0; bottom: 0; right: 88px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; z-index: 1; }
     .xmas__title { margin: 0; font-size: var(--font-size-2xl); line-height: 28px; font-weight: var(--font-weight-semi); }
     .xmas__text { margin: var(--space-2) 0 var(--space-4); line-height: 20px; color: color-mix(in srgb, var(--ap-ink) 88%, transparent); }
-    .xmas__body--done { top: 34px; }
     .xmas__body--done .xmas__text { margin-bottom: var(--space-2); }
     .xmas__due { display: inline-flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); font-size: var(--text-caption1-size); font-weight: var(--font-weight-semi); color: color-mix(in srgb, var(--xm-green) 80%, var(--ap-ink)); }
-    .x--xmas { top: 34px; right: 34px; z-index: 1; }
+    .x--xmas { z-index: 1; }
     @media (prefers-reduced-motion: reduce) {
       .gift__shake, .gift__lid { animation: none !important; }
       .gift--open .gift__glow { animation: none; opacity: .8; }
