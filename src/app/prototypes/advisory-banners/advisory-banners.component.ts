@@ -311,7 +311,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gift--still { cursor: default; }
     /* deal closed: a big candy-cane check pops in where the box stood */
     .gift--check { cursor: default; pointer-events: none; }
-    .gift img.gift__check { left: 50%; top: 50%; width: 156px; transform: translate(-50%, -50%);
+    .gift img.gift__check { left: 50%; top: 50%; width: 109px; transform: translate(-50%, -50%);
       filter: drop-shadow(0 10px 14px color-mix(in srgb, black 35%, transparent)); animation: xm-check-in 700ms cubic-bezier(.2, .9, .3, 1.35) both; }
     @keyframes xm-check-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.4) rotate(-14deg); } }
     @media (prefers-reduced-motion: reduce) { .gift img.gift__check { animation: none; } }
