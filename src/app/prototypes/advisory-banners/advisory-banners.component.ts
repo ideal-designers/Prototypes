@@ -170,7 +170,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
       </div>
 
       <ng-template #giftTpl let-gold="gold">
-        <!-- on the banners the box only asks to be opened; the unwrapping itself happens in the gift modal -->
+        <!-- on the banners the box only asks to be opened; the unwrapping itself happens in the gift modal.
+             Once the modal is closed the box makes way for the candy-cane check (Blender render) -->
+        <ng-container *ngIf="!(unwrapped && !modal); else candyCheck">
         <button type="button" class="gift" [class.gift--still]="unwrapped" [attr.aria-label]="unwrapped ? 'Gift unwrapped' : 'Unwrap the gift'"
                 [fvdrTooltip]="unwrapped ? 'Already unwrapped' : 'Unwrap the gift'" tooltipPosition="right" (click)="unwrap()">
           <span class="gift__shake">
@@ -178,6 +180,11 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
             <img class="gift__lid" [src]="'assets/advisory/holiday/gift-' + (gold ? 'gold-' : '') + 'lid.png'" alt="" />
           </span>
         </button>
+        </ng-container>
+      </ng-template>
+
+      <ng-template #candyCheck>
+        <span class="gift gift--check" aria-hidden="true"><img class="gift__check" src="assets/advisory/holiday/candy-check.png" alt="" /></span>
       </ng-template>
 
       <!-- ───────── Gift modal — system Pop-up (Figma 5298:54995): visual · chips · title · text · note.
@@ -302,6 +309,12 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gift:hover .gift__lid, .gift:focus-visible .gift__lid { animation-duration: 1.6s; animation-delay: 0s; }
     /* banner after unwrapping: the box stays closed and stops asking */
     .gift--still { cursor: default; }
+    /* deal closed: a big candy-cane check pops in where the box stood */
+    .gift--check { cursor: default; pointer-events: none; }
+    .gift img.gift__check { left: 50%; top: 50%; width: 156px; transform: translate(-50%, -50%);
+      filter: drop-shadow(0 10px 14px color-mix(in srgb, black 35%, transparent)); animation: xm-check-in 700ms cubic-bezier(.2, .9, .3, 1.35) both; }
+    @keyframes xm-check-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.4) rotate(-14deg); } }
+    @media (prefers-reduced-motion: reduce) { .gift img.gift__check { animation: none; } }
     .gift--still .gift__shake, .gift--still .gift__lid { animation: none !important; }
     /* rests for most of the cycle, then a short excited wiggle — "open me" */
     @keyframes xm-shake {
