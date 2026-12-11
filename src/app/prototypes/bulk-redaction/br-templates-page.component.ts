@@ -37,10 +37,10 @@ type View = 'list' | 'form';
       <div class="grid grid--row" *ngFor="let t of rows" [class.grid--on]="menuFor === t.id" (click)="openEdit(t)">
         <span class="nm">{{ t.name }}</span>
         <span class="chips">
-          <fvdr-chip *ngFor="let c of catChips(t)" [label]="c" variant="indigo" size="xs"></fvdr-chip>
-          <fvdr-chip *ngIf="t.doNotRedact.length" [label]="t.doNotRedact.length + (t.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="xs"></fvdr-chip>
+          <fvdr-chip *ngFor="let c of catChips(t)" [label]="c" variant="indigo" size="m"></fvdr-chip>
+          <fvdr-chip *ngIf="t.doNotRedact.length" [label]="t.doNotRedact.length + (t.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
         </span>
-        <span><fvdr-chip *ngIf="t.keywords.length; else dash" [label]="t.keywords.length + (t.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="xs"></fvdr-chip></span>
+        <span><fvdr-chip *ngIf="t.keywords.length; else dash" [label]="t.keywords.length + (t.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip></span>
         <span class="upd">{{ t.updatedOn }}</span>
         <span class="acts" [class.acts--open]="menuFor === t.id" (click)="$event.stopPropagation()">
           <button type="button" class="ico" aria-label="Row actions" (click)="menuFor = menuFor === t.id ? null : t.id"><fvdr-icon name="more"></fvdr-icon></button>

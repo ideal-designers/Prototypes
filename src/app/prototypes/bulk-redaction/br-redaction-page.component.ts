@@ -240,13 +240,13 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <!-- 7.6 Documents of a mark -->
             <ng-container *ngIf="d.kind === 'marks'">
               <p class="drawer__sub">{{ markDocs(d).length }} {{ markDocs(d).length === 1 ? 'document' : 'documents' }}</p>
-              <button type="button" class="dr" *ngFor="let x of markDocs(d)" (click)="openViewer([x.docId], 0)">
+              <button type="button" class="dr" *ngFor="let x of markDocs(d); trackBy: trackDoc" (click)="openViewer([x.docId], 0)">
                 <fvdr-file-icon class="dr__ico" [type]="icon(node(x.docId))"></fvdr-file-icon>
                 <span class="dr__txt">
                   <b class="dr__name">{{ node(x.docId).name }}</b>
                   <small class="dr__path">{{ path(x.docId) }}</small>
                   <span class="dr__chips"><fvdr-br-status [v]="store.docView(x.docId)" [readonly]="true"></fvdr-br-status>
-                    <fvdr-chip [label]="x.n + (x.n === 1 ? ' mark' : ' marks')" variant="indigo" size="xs"></fvdr-chip></span>
+                    <span class="mk">{{ x.n }} {{ x.n === 1 ? 'mark' : 'marks' }}</span></span>
                 </span>
                 <fvdr-icon name="chevron-right" class="dr__go"></fvdr-icon>
               </button>
@@ -257,9 +257,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               <div class="run" *ngFor="let r of store.runsFor(d.nodeId)">
                 <b class="run__name">{{ r.templateName }}</b>
                 <div class="run__chips">
-                  <fvdr-chip *ngFor="let c of runCats(r.rules)" [label]="c" variant="indigo" size="xs"></fvdr-chip>
-                  <fvdr-chip *ngIf="r.rules.doNotRedact.length" [label]="r.rules.doNotRedact.length + (r.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="xs"></fvdr-chip>
-                  <fvdr-chip *ngIf="r.rules.keywords.length" [label]="r.rules.keywords.length + (r.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="xs"></fvdr-chip>
+                  <fvdr-chip *ngFor="let c of runCats(r.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
+                  <fvdr-chip *ngIf="r.rules.doNotRedact.length" [label]="r.rules.doNotRedact.length + (r.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
+                  <fvdr-chip *ngIf="r.rules.keywords.length" [label]="r.rules.keywords.length + (r.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
                 </div>
                 <small class="run__meta">{{ r.at }} · {{ r.user }} · {{ r.files.length }} {{ r.files.length === 1 ? 'file' : 'files' }}</small>
                 <fvdr-inline-message *ngIf="store.templateChangedAfter(r) as on" class="run__info" variant="info" size="s"
@@ -290,14 +290,14 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <span *ngSwitchCase="'status'"><fvdr-br-status [v]="store.nodeView(r.node.id)" (picked)="rowStatus(r.node, $event)"></fvdr-br-status></span>
           <span *ngSwitchCase="'marks'" class="marks">
             <ng-container *ngIf="store.marksOf(r.node.id) as m">
-              <fvdr-counter *ngIf="m.total && !detecting(r.node); else dash" [value]="m.total" [max]="9999"></fvdr-counter>
+              <span class="mk" *ngIf="m.total && !detecting(r.node); else dash">{{ m.total }}</span>
               <span class="fresh" *ngIf="m.fresh">+{{ m.fresh }}</span>
             </ng-container>
           </span>
           <span *ngSwitchCase="'templates'" class="tpls">
             <ng-container *ngIf="store.templatesFor(r.node.id) as tn">
-              <button type="button" class="tpl" *ngIf="tn.length" (click)="openHistory(r.node)"><fvdr-chip [label]="tn[0]" variant="indigo" size="xs"></fvdr-chip>
-                <fvdr-chip *ngIf="tn.length > 1" [label]="'+' + (tn.length - 1)" variant="grey" size="xs"></fvdr-chip></button>
+              <button type="button" class="tpl" *ngIf="tn.length" (click)="openHistory(r.node)"><fvdr-chip [label]="tn[0]" variant="indigo" size="m"></fvdr-chip>
+                <fvdr-chip *ngIf="tn.length > 1" [label]="'+' + (tn.length - 1)" variant="grey" size="m"></fvdr-chip></button>
               <ng-container *ngIf="!tn.length"><ng-container *ngTemplateOutlet="dash"></ng-container></ng-container>
             </ng-container>
           </span>
@@ -458,7 +458,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-full); }
     .cnt--on { outline: 2px solid var(--color-primary-500); }
     .mchips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
-    .mc { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-caption1-size); white-space: nowrap; }
+    /* status chips and mark counts share one size: 28px high, base font */
+    .mc, .mk { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--font-size-base); line-height: 20px; white-space: nowrap; }
+    .mk { background: var(--chip-bg-indigo, #f0f0ff); color: var(--color-text-primary); }
     .mc i { width: 8px; height: 8px; margin: 0 2px; border-radius: 2px; background: var(--color-stone-500); }
     .mc b { font-weight: var(--font-weight-regular); }
     .mc em { font-style: normal; color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
@@ -570,6 +572,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   readonly allCols = [{ id: 'name', label: 'Name', locked: true }, ...COLS];
   readonly trackRow = (_: number, r: Row) => r.node.id;
   readonly trackCat = (_: number, c: MarkCat) => c.kind;
+  readonly trackDoc = (_: number, x: { docId: string }) => x.docId;
   readonly trackWord = (_: number, w: MarkWord) => w.key;
   private readonly allFiles = NODES.filter(n => n.kind === 'file').map(n => n.id);
 
