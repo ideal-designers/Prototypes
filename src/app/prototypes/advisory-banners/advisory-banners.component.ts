@@ -99,7 +99,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
           <aside class="mini mini--xmas" *ngIf="miniOpen && theme === 'holiday'" aria-label="Holiday gift">
             <ap-snow [count]="26" [pile]="false"></ap-snow>
             <div class="mini__head">
-              <span class="mini__gift"><ng-container *ngTemplateOutlet="giftTpl; context: { gold: true }"></ng-container></span>
+              <span class="mini__gift" [class.mini__gift--box]="!(unwrapped && !modal)"><ng-container *ngTemplateOutlet="giftTpl; context: { gold: true }"></ng-container></span>
               <span class="mini__title">{{ unwrapped ? 'Deal closed: ' + amount + ' points' : 'Santa finished due diligence' }}</span>
               <button type="button" class="x x--mini" aria-label="Close" (click)="miniOpen = false"><fvdr-icon name="close-banner"></fvdr-icon></button>
             </div>
@@ -310,6 +310,8 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     .gift--still { cursor: default; }
     /* deal closed: a big candy-cane check pops in where the box stood */
     .gift--check { cursor: default; pointer-events: none; }
+    /* closed box on the large banner: Figma 10817:58363 — render at 13 / 21 inside the 168 banner (its foot dips under the bottom edge) */
+    .xmas > .gift:not(.gift--check) { left: 13px; top: 21px; }
     .gift img.gift__check { left: 50%; top: 50%; width: 109px; transform: translate(-50%, -50%);
       filter: drop-shadow(0 10px 14px color-mix(in srgb, black 35%, transparent)); animation: xm-check-in 700ms cubic-bezier(.2, .9, .3, 1.35) both; }
     @keyframes xm-check-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.4) rotate(-14deg); } }
@@ -498,6 +500,9 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
     /* the big gift (186×150) scaled down to ~46px */
     .mini__gift { position: relative; flex: 0 0 46px; height: 40px; }
     .mini__gift .gift { left: 0; top: 2px; transform: scale(.25); transform-origin: 0 0; }
+    /* closed gold box (Figma 10817:59592): 37.5 wide at 7 / 7 in the 40px head, title at x 48 */
+    .mini__gift--box { flex-basis: 32px; }
+    .mini__gift--box .gift { left: -1px; top: 7px; transform: scale(.2016); }
 
     /* ── Page 2 body ── */
     .docs { display: flex; gap: var(--space-6); align-items: flex-start; }
