@@ -323,7 +323,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                   <span class="nm">{{ c.label }}</span>
                 </span>
                 <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: c.draft, a: c.applied, f: c.fresh }"></ng-container></span>
-                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, null)" (click)="openMarkDrawer(c.label, c.kind, null)"><fvdr-counter [value]="c.docs.length" [max]="9999"></fvdr-counter></button></span>
+                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, null)" (click)="openMarkDrawer(c.label, c.kind, null)"><span class="mk">{{ c.docs.length }}</span></button></span>
                 <span class="upd">{{ c.added }}</span><span></span>
               </div>
               <ng-container *ngIf="force || openCats.has(c.kind)">
@@ -331,7 +331,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                   <span><fvdr-checkbox [checked]="markSel.has(wordKey(w))" (checkedChange)="markToggle(wordKey(w), $event)"></fvdr-checkbox></span>
                   <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
                   <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
-                  <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><fvdr-counter [value]="w.docs.length" [max]="9999"></fvdr-counter></button></span>
+                  <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><span class="mk">{{ w.docs.length }}</span></button></span>
                   <span class="upd">{{ w.added }}</span><span></span>
                 </div>
               </ng-container>
@@ -455,7 +455,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tpls { min-width: 0; }
     .tpl { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
     .tpl:hover { filter: brightness(0.96); }
-    .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-full); }
+    .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
     .cnt--on { outline: 2px solid var(--color-primary-500); }
     .mchips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
     /* status chips and mark counts share one size: 28px high, base font */
