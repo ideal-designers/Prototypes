@@ -38,7 +38,7 @@ interface DocRow { index: number; name: string; kind: 'folder' | 'pdf' | 'doc'; 
 
         <!-- ───────── Page 3 · Advisory suite › Achievements (where the gift modal lands) ───────── -->
         <div class="content" *ngIf="page === 'achievements'">
-          <ap-achievements [balance]="balance"></ap-achievements>
+          <ap-achievements [balance]="balance" [unwrapped]="unwrapped && !modal" [amount]="amount" [daysLeft]="daysLeft" (unwrap)="unwrap()"></ap-achievements>
         </div>
 
         <!-- ───────── Page 1 · All projects ───────── -->

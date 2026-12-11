@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DS_COMPONENTS, TabItem } from '../../shared/ds';
 import { BadgeComponent, BadgeShape } from './ap-badge.component';
@@ -13,6 +13,8 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
  * Advisory suite › Achievements — Figma "Advisory programs" › Badges / No badges (5298:48452).
  * The gift modal lands here after the unwrapping. The third hero card ("More to unlock") is dressed as the holiday banner:
  * light snow and the Blender gift asking to be opened, sitting in the bottom-right corner (Figma 10821:68670).
+ * Two states, as on the banners: waiting (the gift shakes; a click opens the gift modal) and unwrapped
+ * ("Deal closed", the candy-cane check pops in where the box stood).
  */
 @Component({
   selector: 'ap-achievements',
@@ -43,22 +45,34 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
           <span class="glass__text glass__text--dim">Unlock achievements to earn more points</span>
         </div>
 
-        <!-- holiday edition of "More to unlock" -->
-        <div class="glass glass--xmas">
+        <!-- holiday edition of "More to unlock": waiting for a click → unwrapped -->
+        <div class="glass glass--xmas" [class.glass--done]="unwrapped">
           <ap-snow [count]="22" [pile]="false"></ap-snow>
-          <div class="glass__head"><span class="glass__label">More to unlock</span><span class="gchip"><img src="assets/advisory/achievements/points-coin.svg" alt="" />+100</span></div>
-          <div class="glass__row">
-            <div class="glass__col">
-              <span class="glass__big">Happy new year</span>
-              <span class="glass__text">1st invite made by existing member</span>
+          <ng-container *ngIf="!unwrapped; else doneTpl">
+            <div class="glass__head"><span class="glass__label">More to unlock</span><span class="gchip"><img src="assets/advisory/achievements/points-coin.svg" alt="" />+100</span></div>
+            <div class="glass__row">
+              <div class="glass__col">
+                <span class="glass__big">Happy new year</span>
+                <span class="glass__text">1st invite made by existing member</span>
+              </div>
             </div>
-          </div>
-          <span class="mgift" aria-hidden="true">
-            <span class="mgift__shake">
-              <img class="mgift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
-              <img class="mgift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
-            </span>
-          </span>
+            <button type="button" class="mgift" aria-label="Unwrap the gift" fvdrTooltip="Unwrap the gift" tooltipPosition="left" (click)="unwrap.emit()">
+              <span class="mgift__shake">
+                <img class="mgift__body" src="assets/advisory/holiday/gift-body.png" alt="" />
+                <img class="mgift__lid" src="assets/advisory/holiday/gift-lid.png" alt="" />
+              </span>
+            </button>
+          </ng-container>
+          <ng-template #doneTpl>
+            <div class="glass__head"><span class="glass__label">Holiday gift</span><span class="gchip"><img src="assets/advisory/achievements/points-coin.svg" alt="" />+{{ amount }}</span></div>
+            <div class="glass__row">
+              <div class="glass__col">
+                <span class="glass__big">Deal closed</span>
+                <span class="glass__text">Redeem by 10&nbsp;Jan, get 20% back · {{ daysLeft }}&nbsp;days left</span>
+              </div>
+            </div>
+            <span class="mcheck" aria-hidden="true"><img src="assets/advisory/holiday/candy-check.png" alt="" /></span>
+          </ng-template>
         </div>
       </div>
     </section>
@@ -118,14 +132,21 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
     .glass--xmas > .glass__head, .glass--xmas > .glass__row { position: relative; z-index: 1; }
     .glass--xmas { padding-bottom: var(--space-5); }
     .glass--xmas .glass__col { max-width: 200px; }
-    .mgift { position: absolute; z-index: 1; right: 2px; bottom: -1px; width: 112px; height: 91px; }
+    .mgift { position: absolute; z-index: 1; right: 2px; bottom: -1px; width: 112px; height: 91px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .mgift:hover .mgift__shake, .mgift:focus-visible .mgift__shake, .mgift:hover .mgift__lid, .mgift:focus-visible .mgift__lid { animation-duration: 1.6s; animation-delay: 0s; }
+    .mgift:focus-visible { outline: 2px solid var(--color-stone-0); outline-offset: 2px; border-radius: var(--radius-sm); }
+    /* unwrapped: the candy-cane check (same Blender render as the banners) pops in where the box stood */
+    .mcheck { position: absolute; z-index: 1; right: var(--space-4); bottom: var(--space-4); width: 76px; pointer-events: none; }
+    .mcheck img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10px color-mix(in srgb, black 35%, transparent));
+      animation: ach-check-in 700ms cubic-bezier(.2, .9, .3, 1.35) both; }
+    @keyframes ach-check-in { from { opacity: 0; transform: translateY(10px) scale(.4) rotate(-14deg); } }
     .mgift img { position: absolute; left: 0; top: 0; width: 112px; height: auto; }
     .mgift__shake { position: absolute; inset: 0; transform-origin: 44% 80%; animation: ach-shake 4.8s ease-in-out infinite 1.2s; }
     .mgift__lid { transform-origin: 44% 30%; animation: ach-lid 4.8s ease-in-out infinite 1.2s; }
     @keyframes ach-shake { 0%, 66%, 100% { transform: none; } 69% { transform: translateY(-2px) rotate(-5deg); } 72% { transform: rotate(4.5deg); }
       75% { transform: translateY(-1px) rotate(-4deg); } 78% { transform: rotate(3deg); } 81% { transform: rotate(-2deg); } 87% { transform: none; } }
     @keyframes ach-lid { 0%, 66%, 100% { transform: none; } 69% { transform: translateY(-2px) rotate(-2deg); } 75% { transform: translateY(-3px) rotate(2deg); } 84% { transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .mgift__shake, .mgift__lid { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .mgift__shake, .mgift__lid, .mcheck img { animation: none; } }
 
     /* ── Categories ── */
     .cat { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -145,6 +166,12 @@ const KEEP_GOING = 'Keep going – there’s more to unlock';
 })
 export class AchievementsComponent {
   @Input() balance = '0';
+  /** holiday card state: false = gift waiting for a click, true = unwrapped ("Deal closed") */
+  @Input() unwrapped = false;
+  @Input() amount = 0;
+  @Input() daysLeft = 0;
+  /** click on the gift → the parent opens the gift modal */
+  @Output() unwrap = new EventEmitter<void>();
 
   tab = 'achievements';
   readonly tabs: TabItem[] = [
