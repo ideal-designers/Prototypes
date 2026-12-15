@@ -6,6 +6,8 @@ export interface StartRequest {
   rules: RuleSet;
   templateId: string | null;
   autoDetect: boolean;
+  /** Another auto-detect rule already watches these folders: true = switch it off for them, false = keep both. */
+  replaceSync?: boolean;
   done: () => void;
 }
 /** A page asks the host to open the full-screen viewer on a batch of files. */

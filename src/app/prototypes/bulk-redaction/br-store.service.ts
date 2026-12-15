@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import {
   DocStatus, Mark, MarkKind, NODES, PII_CATEGORIES, CATEGORY_LABEL, PdfItem, RuleSet, RuleTemplate, SEED_TEMPLATES, StView, TODAY,
-  cloneRules, detectMarks, emptyRules, filesUnder, newId, nodeById,
+  childrenOf, cloneRules, detectMarks, emptyRules, filesUnder, newId, nodeById,
 } from './bulk-redaction.data';
 import { BrPdfService } from './br-pdf.service';
 
@@ -16,6 +16,28 @@ export interface Run {
   id: string; seq: number; ts: number;
   files: string[]; templateId: string | null; templateName: string; rules: RuleSet; at: string; user: string;
 }
+/**
+ * Auto-detect rule. One redaction = one set of folders + one template + one setting, so the rule belongs to that run:
+ * "keep detecting with THIS template in THESE folders". A later redaction of the same folders with another template and the
+ * checkbox off is just a one-time run; with the checkbox on it can replace (or live next to) the old rule.
+ */
+export interface SyncRule {
+  id: string;
+  /** Node ids picked in the wizard (folders, or files when the file sits in the project root). */
+  scope: string[];
+  /** The whole project was selected. */
+  project: boolean;
+  templateId: string | null; templateName: string; rules: RuleSet;
+  enabled: boolean;
+  since: string; pausedAt?: string;
+  /** Files uploaded into the scope while the rule was paused and not processed. */
+  missed: number;
+  /** Files processed by a catch-up (they are not part of the static tree). */
+  extra: number;
+  /** Files the person chose to leave out when switching the rule back on. */
+  skipped: number;
+}
+export interface RuleGap { total: number; notRedacted: number; same: number; other: number; applied: number }
 export interface MarkWord { key: string; kind: MarkKind; text: string; draft: number; applied: number; fresh: number; docs: string[]; added: string }
 export interface MarkCat { kind: MarkKind; label: string; draft: number; applied: number; fresh: number; docs: string[]; words: MarkWord[]; added: string }
 
@@ -40,8 +62,8 @@ export class BrStore {
   /** Last started batch, used by the progress tray. */
   batch: { ids: string[]; startedAt: number } | null = null;
   runs: Run[] = [];
-  /** Folders with the "detect marks in all new files" toggle on. */
-  autoDetect = new Set<string>();
+  /** Auto-detect rules created by redactions that had "Detect marks in new files" ticked. */
+  syncRules: SyncRule[] = [];
   /** Set by the Documents page ("Redact"): the Redactions page opens the wizard on step 2 for these nodes. */
   wizardSeed: string[] | null = null;
   private applying = new Set<string>();
@@ -62,7 +84,7 @@ export class BrStore {
     this.roots = [];
     this.batch = null;
     this.runs = [];
-    this.autoDetect = new Set();
+    this.syncRules = [];
     this.wizardSeed = null;
     this.applying.clear();
     this.seq = 0; this.visits = 0; this.freshPending = false; this.freshSeen = false;
@@ -145,7 +167,7 @@ export class BrStore {
 
   // ── Detection ────────────────────────────────────────────────────────────
   /** PRD #1: detection starts immediately when the settings are confirmed. */
-  startDetection(nodeIds: string[], rules: RuleSet, mode: ExistingMarksMode, meta: { templateId: string | null; autoDetect: boolean }): string[] {
+  startDetection(nodeIds: string[], rules: RuleSet, mode: ExistingMarksMode, meta: { templateId: string | null; autoDetect: boolean; replaceSync?: boolean }): string[] {
     this.batchRules = cloneRules(rules);
     nodeIds.forEach(i => { if (!this.roots.includes(i)) this.roots.push(i); });
     const ids = this.files(nodeIds);
@@ -153,7 +175,7 @@ export class BrStore {
     const tpl = this.template(meta.templateId);
     this.runs.push({ id: newId('run'), seq: ++this.seq, ts: Date.now(), files: ids, templateId: tpl?.id ?? null, templateName: tpl?.name ?? 'Custom rules',
       rules: cloneRules(rules), at: `${TODAY}, ${clock()}`, user: USER });
-    if (meta.autoDetect) nodeIds.filter(i => nodeById(i).kind === 'folder').forEach(i => this.autoDetect.add(i));
+    if (meta.autoDetect) this.addSyncRule(nodeIds, tpl?.id ?? null, tpl?.name ?? 'Custom rules', rules, !!meta.replaceSync);
     this.pdf.items(); // warm the cache while the "Drafting…" statuses are showing
 
     const epoch = this.epoch;
@@ -236,7 +258,7 @@ export class BrStore {
     for (const g of plan) {
       const t = tpl(g.tpl);
       const ids = this.files(g.ids);
-      g.ids.forEach(i => { if (!this.roots.includes(i)) this.roots.push(i); if (nodeById(i).kind === 'folder') this.autoDetect.add(i); });
+      g.ids.forEach(i => { if (!this.roots.includes(i)) this.roots.push(i); });
       this.runs.push({ id: newId('run'), seq: ++this.seq, ts: Date.now() - 3600_000 * (this.seq + 2), files: ids, templateId: t.id, templateName: t.name,
         rules: cloneRules(t), at: `${TODAY}, 09:${String(10 + this.seq).padStart(2, '0')}`, user: USER });
       for (const id of ids) {
@@ -253,7 +275,72 @@ export class BrStore {
       doc.status = 'draft';
     });
     this.freshPending = true; this.freshSeen = false;
+    // folders that already have auto-detect: two active rules and one that was paused for a while (files piled up meanwhile)
+    const rule = (scope: string[], t: RuleTemplate, extra: Partial<SyncRule> = {}) => this.syncRules.push({ id: newId('rule'), scope, project: false, templateId: t.id,
+      templateName: t.name, rules: cloneRules(t), enabled: true, since: 'Dec 2, 2026', missed: 0, extra: 0, skipped: 0, ...extra });
+    rule(['f2', 'f4'], tpl('tpl-ma'));
+    rule(['f3'], tpl('tpl-nda'));
+    rule(['f5'], tpl('tpl-nda'), { enabled: false, pausedAt: 'Dec 6, 2026', missed: 18 });
   }
+
+  // ── Auto-detect rules ────────────────────────────────────────────────────
+  ruleFiles(r: SyncRule): string[] { return this.files(r.scope); }
+  /** The rule that has this node as one of its scope roots (what a table row shows). */
+  ruleAt(id: string): SyncRule | undefined { return this.syncRules.find(r => r.scope.includes(id)); }
+  coverage(r: SyncRule): { covered: number; total: number } {
+    const files = this.ruleFiles(r);
+    return { covered: files.filter(i => this.inRedaction(i)).length + r.extra, total: files.length + r.extra + r.missed };
+  }
+  /** Active rules with another template that already watch some of these nodes. */
+  syncConflicts(nodes: string[], templateId: string | null): SyncRule[] {
+    const mine = new Set(this.files(nodes));
+    return this.syncRules.filter(r => r.enabled && (templateId === null || r.templateId !== templateId) && this.ruleFiles(r).some(i => mine.has(i)));
+  }
+  private subtract(scope: string[], gone: Set<string>): string[] {
+    return scope.flatMap(id => {
+      if (!filesUnder(id).some(f => gone.has(f.id))) return [id];
+      return nodeById(id).kind === 'file' ? [] : this.subtract(childrenOf(id).map(c => c.id), gone);
+    });
+  }
+  private addSyncRule(nodes: string[], templateId: string | null, templateName: string, rules: RuleSet, replace: boolean): void {
+    const mine = new Set(this.files(nodes));
+    if (replace) for (const r of this.syncConflicts(nodes, templateId)) { r.scope = this.subtract(r.scope, mine); r.project = false; }
+    this.syncRules = this.syncRules.filter(r => r.scope.length);
+    const project = NODES.filter(n => n.kind === 'file').every(n => mine.has(n.id));
+    const same = templateId ? this.syncRules.find(r => r.enabled && r.templateId === templateId) : undefined;
+    if (same) { same.scope = [...new Set([...same.scope, ...nodes])]; same.project = same.project || project; return; }
+    this.syncRules.push({ id: newId('rule'), scope: [...nodes], project, templateId, templateName, rules: cloneRules(rules), enabled: true,
+      since: `Today, ${clock()}`, missed: 0, extra: 0, skipped: 0 });
+  }
+  /** What switching a rule on (or catching up) would touch — numbers for the confirmation. */
+  gap(r: SyncRule): RuleGap {
+    const files = this.ruleFiles(r).filter(i => this.inRedaction(i));
+    const applied = files.filter(i => this.status(i) === 'applied').length;
+    const other = files.filter(i => this.status(i) !== 'applied' && this.runs.some(x => x.files.includes(i) && x.templateId !== r.templateId)).length;
+    return { total: this.ruleFiles(r).length + r.extra + r.missed, notRedacted: r.missed, same: files.length - applied - other, other, applied };
+  }
+  /** `catch`: the files that piled up are redacted with the rule's template; `new`: only files from now on. */
+  enableRule(id: string, mode: 'catch' | 'new'): void {
+    const r = this.syncRules.find(x => x.id === id); if (!r) return;
+    r.enabled = true; delete r.pausedAt;
+    if (mode === 'catch') r.extra += r.missed; else r.skipped += r.missed;
+    r.missed = 0;
+  }
+  /** Catch up while the rule is already on (files that were uploaded during an earlier pause). */
+  catchUp(id: string): void { const r = this.syncRules.find(x => x.id === id); if (r) { r.extra += r.missed; r.missed = 0; } }
+  pauseRule(id: string): void {
+    const r = this.syncRules.find(x => x.id === id); if (!r) return;
+    r.enabled = false; r.pausedAt = `Today, ${clock()}`;
+    // prototype: people keep uploading while the rule is off, so the pile grows a little every few seconds
+    const epoch = this.epoch;
+    const tick = () => this.timers.push(setTimeout(() => {
+      const x = this.syncRules.find(y => y.id === id);
+      if (epoch !== this.epoch || !x || x.enabled || x.missed >= 30) return;
+      x.missed += 3; tick();
+    }, 2500));
+    tick();
+  }
+  removeRule(id: string): void { this.syncRules = this.syncRules.filter(r => r.id !== id); }
 
   // ── Statuses (PRD #9, #10 — manual only) ─────────────────────────────────
   canSetStatus(id: string): boolean {

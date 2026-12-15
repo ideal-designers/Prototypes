@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, HeaderAction, RadioOption, SidebarNavItem, ToastService } from '../../shared/ds';
 import { TrackerService } from '../../services/tracker.service';
 import { ProtoGroup, VdrProtoSwitcherComponent } from '../_shared/proto-switcher.component';
-import { BrStore, ExistingMarksMode } from './br-store.service';
+import { BrStore, ExistingMarksMode, SyncRule } from './br-store.service';
+import { nodeById } from './bulk-redaction.data';
 import { BrRedactionPageComponent } from './br-redaction-page.component';
 import { BrDocumentsPageComponent } from './br-documents-page.component';
 import { BrTemplatesPageComponent } from './br-templates-page.component';
@@ -54,6 +55,16 @@ type Page = 'documents' | 'redactions' | 'templates';
         <fvdr-radio [options]="existingOptions" [value]="existingMode" (valueChange)="existingMode = $any($event)"></fvdr-radio>
       </fvdr-modal>
 
+      <!-- Another auto-detect rule already covers some of these folders -->
+      <fvdr-modal [visible]="!!syncPending" title="Auto-detect is already on" size="s" confirmLabel="Continue" cancelLabel="Cancel"
+                  (confirmed)="confirmSync()" (cancelled)="syncPending = null" (closed)="syncPending = null">
+        <ng-container *ngIf="syncPending as sp">
+          <p class="ex__txt">New files in <b>{{ syncNames(sp.rules) }}</b> are already checked automatically with
+            <b>{{ syncTemplates(sp.rules) }}</b>. You are turning it on with <b>{{ templateLabel(sp.req) }}</b> as well.</p>
+          <fvdr-radio [options]="syncOptions" [value]="syncMode" (valueChange)="syncMode = $any($event)"></fvdr-radio>
+        </ng-container>
+      </fvdr-modal>
+
       <fvdr-vdr-proto-switcher [groups]="groups" (changed)="onOption($event)" (restart)="restart()"></fvdr-vdr-proto-switcher>
       <fvdr-toast-host></fvdr-toast-host>
     </div>
@@ -92,11 +103,17 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   crumbs: BreadcrumbItem[] = [{ id: 'redaction', label: 'Redaction' }];
   viewer: ViewRequest | null = null;
   pending: StartRequest | null = null;
+  syncPending: { req: StartRequest; rules: SyncRule[] } | null = null;
+  syncMode: 'replace' | 'both' = 'replace';
   existingMode: ExistingMarksMode = 'merge';
 
   readonly headerActions: HeaderAction[] = [
     { id: 'theme', icon: 'theme-dark', label: 'Dark mode' },
     { id: 'help', icon: 'help', label: 'Help' },
+  ];
+  readonly syncOptions: RadioOption[] = [
+    { value: 'replace', label: 'Replace it: new files are checked with the new template only' },
+    { value: 'both', label: 'Keep both: new files are checked with both templates' },
   ];
   readonly existingOptions: RadioOption[] = [
     { value: 'merge', label: 'Merge with existing marks' },
@@ -203,6 +220,21 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
 
   /** PRD #1: detection starts immediately — only question is what to do with files that already have marks. */
   onStart(req: StartRequest): void {
+    const clash = req.autoDetect ? this.store.syncConflicts(req.nodes, req.templateId) : [];
+    if (clash.length) { this.syncMode = 'replace'; this.syncPending = { req, rules: clash }; return; }
+    this.checkExisting(req);
+  }
+  confirmSync(): void {
+    const sp = this.syncPending;
+    this.syncPending = null;
+    if (!sp) return;
+    sp.req.replaceSync = this.syncMode === 'replace';
+    this.checkExisting(sp.req);
+  }
+  syncNames(rules: SyncRule[]): string { return [...new Set(rules.flatMap(r => r.project ? ['the whole project'] : r.scope.map(i => nodeById(i).name)))].join(', '); }
+  syncTemplates(rules: SyncRule[]): string { return [...new Set(rules.map(r => r.templateName))].join(', '); }
+  templateLabel(req: StartRequest): string { return this.store.template(req.templateId)?.name ?? 'custom rules'; }
+  private checkExisting(req: StartRequest): void {
     if (this.store.files(req.nodes).some(f => this.store.hasMarks(f))) {
       this.existingMode = 'merge';
       this.pending = req;
@@ -217,7 +249,7 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
     if (req) this.run(req, this.existingMode);
   }
   private run(req: StartRequest, mode: ExistingMarksMode): void {
-    this.store.startDetection(req.nodes, req.rules, mode, { templateId: req.templateId, autoDetect: req.autoDetect });
+    this.store.startDetection(req.nodes, req.rules, mode, { templateId: req.templateId, autoDetect: req.autoDetect, replaceSync: req.replaceSync });
     this.toast.show({ variant: 'success', message: 'Detection started', duration: 4000 });
     req.done();
     this.tracker.trackTask('bulk-redaction', 'task_complete');
