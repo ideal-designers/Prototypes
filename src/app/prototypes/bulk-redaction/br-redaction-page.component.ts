@@ -615,12 +615,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
 
   view: View = 'empty';
   tab: Tab = 'documents';
-  private tabsCache: TabItem[] = [];
-  get tabs(): TabItem[] {
-    const n = this.store.syncRules.length || undefined;
-    if (!this.tabsCache.length || this.tabsCache[2].counter !== n) this.tabsCache = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }, { id: 'sync', label: 'Auto-detect', counter: n }];
-    return this.tabsCache;
-  }
+  readonly tabs: TabItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }, { id: 'sync', label: 'Auto-detect' }];
   rules: RuleSet = emptyRules();
   templateId: string | null = null;
   autoDetect = false;
