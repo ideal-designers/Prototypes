@@ -122,7 +122,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
         <fvdr-tabs class="tabs" [tabs]="tabs" [activeId]="tab" (tabChange)="setTab($any($event))"></fvdr-tabs>
 
         <div class="body" *ngIf="vm as v">
-          <div class="tools" #tools>
+          <div class="tools" #tools *ngIf="tab !== 'sync'">
             <fvdr-btn label="New redaction" variant="primary" iconName="plus" (clicked)="startWizard()"></fvdr-btn>
 
             <!-- Documents: actions of the selected (or menu-opened) rows -->
@@ -188,9 +188,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <div class="tbl" *ngIf="tab === 'documents'">
             <div class="grid grid--head" [style.grid-template-columns]="gridCols">
               <span><fvdr-checkbox [checked]="v.allChecked" [indeterminate]="checked.size > 0 && !v.allChecked" (checkedChange)="checkAll($event, v)"></fvdr-checkbox></span>
-              <span class="h">
-                <button type="button" class="exp" [fvdrTooltip]="allOpen ? 'Collapse all' : 'Expand all'" (click)="toggleExpandAll()"><fvdr-icon [name]="allOpen ? 'collapse' : 'expand'"></fvdr-icon></button>
-                Name</span>
+              <span class="h">Name</span>
               <span class="h" *ngFor="let c of shownCols">{{ c.label }}</span>
               <span class="h h--end" (click)="$event.stopPropagation()">
                 <button type="button" class="ico" fvdrTooltip="Column settings" (click)="colsOpen = !colsOpen"><fvdr-icon name="table-view"></fvdr-icon></button>
@@ -316,16 +314,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="grid grid--row" [style.grid-template-columns]="gridCols" [class.grid--sel]="checked.has(r.node.id) || menuRow === r.node.id"
            [class.grid--on]="drawerNode === r.node.id" (click)="onRowClick(r.node, $event)">
         <span><fvdr-checkbox [checked]="checked.has(r.node.id)" (checkedChange)="toggleCheck(r.node.id, $event)"></fvdr-checkbox></span>
-        <span class="name" [style.padding-left.px]="r.level * 24">
-          <button type="button" class="tchev tchev--btn" *ngIf="r.hasKids" (click)="toggleOpen(r.node.id)"
-                  [attr.aria-label]="open.has(r.node.id) ? 'Collapse' : 'Expand'"><fvdr-icon [name]="open.has(r.node.id) ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
-          <span class="tchev" *ngIf="!r.hasKids"></span>
+        <span class="name">
           <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
-          <span class="tidx">{{ r.node.index }}</span><span class="nm" [title]="r.node.name">{{ r.node.name }}</span>
-          <!-- Auto-detect is a rule of a redaction (folders + template), not a switch of the row: the row only shows that it is covered -->
-          <span class="auto" *ngIf="store.ruleAt(r.node.id) as ru" [fvdrTooltip]="(ru.enabled ? 'Auto-detect on with ' : 'Auto-detect paused, was ') + ru.templateName + (ru.enabled ? ' · new files are detected automatically' : ' · files may be missing')" tooltipPosition="top"
-                (click)="$event.stopPropagation(); setTab('sync')">
-            <fvdr-chip *ngIf="!ru.project" [label]="ru.enabled ? 'Auto' : 'Auto · paused'" [variant]="ru.enabled ? 'green' : 'grey'" size="s"></fvdr-chip>
+          <span class="tidx">{{ r.node.index }}</span><span class="nm" [title]="r.node.parent ? path(r.node.id) + ' / ' + r.node.name : r.node.name">{{ r.node.name }}</span>
+          <!-- detected automatically because the document was uploaded into a folder with an auto-detection rule -->
+          <span class="auto" *ngIf="store.autoBy(r.node.id) as by" [fvdrTooltip]="'Detected automatically by an auto-detection rule · ' + by" tooltipPosition="top">
+            <fvdr-chip label="Auto" variant="green" size="s"></fvdr-chip>
           </span>
         </span>
         <ng-container *ngFor="let c of shownCols" [ngSwitch]="c.id">
@@ -615,7 +609,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
 
   view: View = 'empty';
   tab: Tab = 'documents';
-  readonly tabs: TabItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }, { id: 'sync', label: 'Auto-detect' }];
+  readonly tabs: TabItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }, { id: 'sync', label: 'Auto-detection rules' }];
   rules: RuleSet = emptyRules();
   templateId: string | null = null;
   autoDetect = false;
@@ -843,23 +837,9 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   /** Rows with marks that auto-detect found since the last visit go on top under "New"; the rest follows. */
   private docRows(): { fresh: Row[]; rest: Row[] } {
     const fresh: Row[] = [], rest: Row[] = [];
-    const walk = (n: DocNode, level: number, into: Row[]) => {
-      if (!this.matches(n)) return;
-      const kids = childrenOf(n.id).filter(k => this.matches(k));
-      into.push({ node: n, level, hasKids: kids.length > 0 });
-      if (this.open.has(n.id)) kids.forEach(k => walk(k, level + 1, into));
-    };
-    this.store.roots.map(nodeById).sort((a, b) => NODES.indexOf(a) - NODES.indexOf(b))
-      .forEach(n => walk(n, 0, this.store.marksOf(n.id).fresh > 0 ? fresh : rest));
+    NODES.filter(n => n.kind === 'file' && this.store.inRedaction(n.id) && this.matches(n))
+      .forEach(n => (this.store.marksOf(n.id).fresh > 0 ? fresh : rest).push({ node: n, level: 0, hasKids: false }));
     return { fresh, rest };
-  }
-  get allOpen(): boolean {
-    const folders = NODES.filter(n => n.kind === 'folder' && this.tracked(n).length);
-    return folders.length > 0 && folders.every(n => this.open.has(n.id));
-  }
-  toggleExpandAll(): void {
-    const folders = NODES.filter(n => n.kind === 'folder' && this.tracked(n).length).map(n => n.id);
-    this.open = this.allOpen ? new Set() : new Set(folders);
   }
   toggleFilter(f: DocFilter): void { this.docFilter = this.docFilter === f ? null : f; }
   // ── Auto-detect rules ────────────────────────────────────────────────────

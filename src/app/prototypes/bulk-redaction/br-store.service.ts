@@ -64,6 +64,8 @@ export class BrStore {
   runs: Run[] = [];
   /** Auto-detect rules created by redactions that had "Detect marks in new files" ticked. */
   syncRules: SyncRule[] = [];
+  /** Documents that were picked up by an auto-detection rule (not added by hand) → template name of the rule. */
+  private autoDocs = new Map<string, string>();
   /** Set by the Documents page ("Redact"): the Redactions page opens the wizard on step 2 for these nodes. */
   wizardSeed: string[] | null = null;
   private applying = new Set<string>();
@@ -85,6 +87,7 @@ export class BrStore {
     this.batch = null;
     this.runs = [];
     this.syncRules = [];
+    this.autoDocs.clear();
     this.wizardSeed = null;
     this.applying.clear();
     this.seq = 0; this.visits = 0; this.freshPending = false; this.freshSeen = false;
@@ -281,9 +284,13 @@ export class BrStore {
     rule(['f2', 'f4'], tpl('tpl-ma'));
     rule(['f3'], tpl('tpl-nda'));
     rule(['f5'], tpl('tpl-nda'), { enabled: false, pausedAt: 'Dec 6, 2026', missed: 18 });
+    // documents the rules picked up on their own: everything in a watched folder except the file that started the redaction
+    for (const r of this.syncRules) r.scope.forEach(id => this.files([id]).slice(1).forEach(f => this.autoDocs.set(f, r.templateName)));
+    ['d2-1', 'd3-1'].forEach(f => { if (!this.autoDocs.has(f)) this.autoDocs.set(f, this.syncRules.find(r => this.files(r.scope).includes(f))?.templateName ?? 'rule'); });
   }
 
   // ── Auto-detect rules ────────────────────────────────────────────────────
+  autoBy(id: string): string | undefined { return this.autoDocs.get(id); }
   ruleFiles(r: SyncRule): string[] { return this.files(r.scope); }
   /** The rule that has this node as one of its scope roots (what a table row shows). */
   ruleAt(id: string): SyncRule | undefined { return this.syncRules.find(r => r.scope.includes(id)); }
