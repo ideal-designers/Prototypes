@@ -98,8 +98,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
         <ng-container *ngIf="view === 'files'">
           <fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelWizard()"></fvdr-btn>
           <fvdr-btn label="Next" variant="primary" (clicked)="next()"></fvdr-btn>
-          <fvdr-checkbox label="Detect marks in new files added to selected folders" [disabled]="!pickedFolders" [ngModel]="autoDetect && !!pickedFolders" (ngModelChange)="autoDetect = $event"></fvdr-checkbox>
-          <span class="foot__hint" *ngIf="!pickedFolders && someSelected">Select a folder to turn this on</span>
+          <fvdr-checkbox label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
           <fvdr-btn label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
@@ -176,7 +175,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <fvdr-filter-btn label="No marks" size="S" [showIcon]="false" [showCounter]="true" [counter]="'' + v.counts.none" [selected]="docFilter === 'none'" (clicked)="toggleFilter('none')"></fvdr-filter-btn>
             <span class="grow"></span>
             <button type="button" class="projauto" *ngFor="let ru of projectRules" (click)="setTab('sync')"
-                    [fvdrTooltip]="'New files uploaded anywhere in the project are checked with ' + ru.templateName" tooltipPosition="left">
+                    [fvdrTooltip]="'New files uploaded anywhere in the project are detected automatically with ' + ru.templateName" tooltipPosition="left">
               <fvdr-chip [label]="ru.enabled ? 'Auto-detect · whole project' : 'Auto-detect paused · whole project'" [variant]="ru.enabled ? 'green' : 'grey'" size="s"></fvdr-chip>
             </button>
           </div>
@@ -236,7 +235,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <!-- ───────── Auto-detect tab ───────── -->
           <div class="tbl" *ngIf="tab === 'sync'">
             <p class="sync__lead">Ticking “Detect marks in new files” in a redaction creates one rule: the folders you picked and the template you used.
-              Files uploaded to those folders later are checked with that template automatically.</p>
+              Files uploaded to those folders later are detected automatically with that template.</p>
             <div class="grid grid--head grid--sync">
               <span class="h">Folders</span><span class="h">Template</span><span class="h">Coverage</span><span class="h">Status</span><span class="h">Since</span><span class="h h--end"></span>
             </div>
@@ -324,7 +323,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
           <span class="tidx">{{ r.node.index }}</span><span class="nm" [title]="r.node.name">{{ r.node.name }}</span>
           <!-- Auto-detect is a rule of a redaction (folders + template), not a switch of the row: the row only shows that it is covered -->
-          <span class="auto" *ngIf="store.ruleAt(r.node.id) as ru" [fvdrTooltip]="(ru.enabled ? 'Auto-detect on with ' : 'Auto-detect paused, was ') + ru.templateName + (ru.enabled ? ' · new files are checked automatically' : ' · files may be missing')" tooltipPosition="top"
+          <span class="auto" *ngIf="store.ruleAt(r.node.id) as ru" [fvdrTooltip]="(ru.enabled ? 'Auto-detect on with ' : 'Auto-detect paused, was ') + ru.templateName + (ru.enabled ? ' · new files are detected automatically' : ' · files may be missing')" tooltipPosition="top"
                 (click)="$event.stopPropagation(); setTab('sync')">
             <fvdr-chip *ngIf="!ru.project" [label]="ru.enabled ? 'Auto' : 'Auto · paused'" [variant]="ru.enabled ? 'green' : 'grey'" size="s"></fvdr-chip>
           </span>
@@ -624,7 +623,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   }
   rules: RuleSet = emptyRules();
   templateId: string | null = null;
-  autoDetect = true;
+  autoDetect = false;
   fromDocs = false;
   saveMenu = false;
   confirmUpdate = false;
@@ -718,7 +717,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     this.selectedFiles = new Set(files);
     this.rules = emptyRules();
     this.templateId = null;
-    this.autoDetect = true;
+    this.autoDetect = false;
     this.open = new Set();
     this.closeDrawer();
     this.view = step;
@@ -755,7 +754,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   start(): void {
     if (!this.hasRules) { this.toast.show({ variant: 'error', message: 'Add at least one PII category or custom term to start detection', duration: 4000 }); return; }
     this.startRequest.emit({
-      nodes: this.minimalRoots(), rules: this.rules, templateId: this.templateId, autoDetect: this.autoDetect,
+      nodes: this.minimalRoots(), rules: this.rules, templateId: this.templateId, autoDetect: this.autoDetect && this.pickedFolders > 0,
       // after Start detection the person is on Redactions › Documents with the progress tray
       done: () => { this.view = 'main'; this.tab = 'documents'; this.docFilter = null; this.checked.clear(); this.fromDocs = false; this.trayOpen = true; this.crumbs(); },
     });
