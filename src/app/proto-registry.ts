@@ -326,5 +326,13 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     status: 'wip',
     description: 'Q&A question thread from Figma "Coordinator" screen with the workflow stage and merged History instead of the centred Activity toggle — four variants (Activity drawer, History row, Thread/History tabs, stage-grouped stream) and a role switcher',
   },
+  {
+    slug: 'qna-access-onboarding',
+    title: 'Q&A — Access onboarding & activation',
+    module: 'Q&A',
+    figma: 'https://www.figma.com/design/Ozvxv10oZM9KwGlCcjmOFO/Q-A-set-up?node-id=9282-338892',
+    status: 'wip',
+    description: 'Admin not in Q&A: empty state → question/answer side → role with role-specific fields → notifications → Q&A tab (Threads + Set up). Admin activation: workflow → notifications → activate',
+  },
   // REGISTRY_PLACEHOLDER
 ];

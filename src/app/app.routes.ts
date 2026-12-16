@@ -260,3 +260,8 @@ export const routes: Routes = [
     redirectTo: '',
   },
 ];
+  {
+    path: 'qna-access-onboarding',
+    loadComponent: () =>
+      import('./prototypes/qna-access-onboarding/qna-access-onboarding.component').then(m => m.QnaAccessOnboardingComponent),
+  },
