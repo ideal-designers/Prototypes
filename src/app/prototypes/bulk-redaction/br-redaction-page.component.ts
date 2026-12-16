@@ -234,8 +234,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
           <!-- ───────── Auto-detect tab ───────── -->
           <div class="tbl" *ngIf="tab === 'sync'">
-            <p class="sync__lead">Ticking “Detect marks in new files” in a redaction creates one rule: the folders you picked and the template you used.
-              Files uploaded to those folders later are detected automatically with that template.</p>
+            <fvdr-inline-message class="sync__lead" variant="info" size="m"
+              text="Each rule is created by a redaction with “Automatically detect marks in new files” ticked. It watches the folders of that redaction and uses its template. Files uploaded to those folders later are detected automatically."></fvdr-inline-message>
             <div class="grid grid--head grid--sync">
               <span class="h">Folders</span><span class="h">Template</span><span class="h">Coverage</span><span class="h">Status</span><span class="h">Since</span><span class="h h--end"></span>
             </div>
@@ -471,7 +471,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid.grid--sync { grid-template-columns: minmax(200px, 1.4fr) 190px 150px 300px 170px 100px; }
     .grid.grid--sync > span:first-child { visibility: visible; }
     .grid--row.grid--sync { cursor: default; min-height: 56px; }
-    .sync__lead { margin: 0 0 var(--space-4); color: var(--color-text-secondary); max-width: 760px; }
+    .sync__lead { display: block; margin: 0 0 var(--space-4); }
     .sname { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .sname fvdr-icon { color: var(--color-icon); flex-shrink: 0; }
     .sname__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-semi); }
