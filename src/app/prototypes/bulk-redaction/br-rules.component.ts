@@ -13,7 +13,7 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
  * Used by "Add redaction rules" (concept 1), "Redact N items" (concept 2) and the viewer's
  * "Redaction templates" tool, so PII categories (incl. Signatures), exceptions, custom terms
  * and templates are identical everywhere. `picker` is the only thing that differs: template cards
- * on a page, a dropdown in a modal — in the dropdown, rename / delete live on the row itself.
+ * on a page, a dropdown in a modal — templates are only picked in the dropdown (it links to Templates for managing them).
  */
 @Component({
   selector: 'fvdr-br-rules',
@@ -67,14 +67,10 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
              (click)="pick(null); open = false" (keydown.enter)="pick(null); open = false">From scratch</div>
         <div class="tpl__opt" *ngFor="let t of store.templates" [class.tpl__opt--on]="t.id === templateId" role="option"
              tabindex="0" (click)="selectTemplate(t.id)">
-          <span class="tpl__oname" *ngIf="renamingId !== t.id">{{ t.name }}</span>
-          <span class="tpl__acts" *ngIf="renamingId !== t.id">
-            <button type="button" class="tpl__act" fvdrTooltip="Rename" (click)="startRename(t, $event)"><fvdr-icon name="edit"></fvdr-icon></button>
-            <button type="button" class="tpl__act tpl__act--del" fvdrTooltip="Delete" (click)="removeClick(t, $event)"><fvdr-icon name="trash"></fvdr-icon></button>
-          </span>
-          <input *ngIf="renamingId === t.id" class="rin" [(ngModel)]="renameValue" (click)="$event.stopPropagation()"
-                 (keydown.enter)="commitRename(t)" (keydown.escape)="renamingId = null" (blur)="commitRename(t)" aria-label="Template name" />
+          <span class="tpl__oname">{{ t.name }}</span>
         </div>
+        <!-- templates are managed in their own section, not while redacting -->
+        <button type="button" class="tpl__manage" (click)="open = false; manageTemplates.emit()">Manage templates<fvdr-icon name="arrow-right"></fvdr-icon></button>
       </div>
     </div>
 
@@ -166,12 +162,9 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
     .tpl__opt:hover { background: var(--color-stone-200); }
     .tpl__opt--on { background: var(--color-selected-row); }
     .tpl__oname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tpl__acts { display: none; align-items: center; gap: var(--space-1); }
-    .tpl__opt:hover .tpl__acts { display: inline-flex; }
-    .tpl__act { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: none; background: transparent;
-      cursor: pointer; border-radius: var(--radius-sm); color: var(--color-text-secondary); }
-    .tpl__act:hover { background: var(--color-stone-300); color: var(--color-text-primary); }
-    .tpl__act--del { color: var(--color-error-600); }
+    .tpl__manage { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: 40px; padding: 0 var(--space-4); border: 0; border-top: 1px solid var(--color-divider);
+      background: transparent; color: var(--color-primary-600); font: inherit; cursor: pointer; text-align: left; }
+    .tpl__manage:hover { background: var(--color-stone-200); color: var(--color-primary-700); }
 
     .sec { margin-bottom: var(--space-6); }
     .sec--tight { margin-bottom: var(--space-5); }
@@ -205,6 +198,8 @@ export class BrRulesComponent {
   @Output() namingChange = new EventEmitter<boolean>();
   /** Fires when a template is saved/updated so a host can react (e.g. re-render a footer). */
   @Output() templatesChanged = new EventEmitter<void>();
+  /** The "Manage templates" link at the bottom of the dropdown. */
+  @Output() manageTemplates = new EventEmitter<void>();
 
   readonly cats = PII_CATEGORIES;
   readonly svg: Record<string, SafeHtml> = Object.fromEntries(

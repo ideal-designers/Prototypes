@@ -38,7 +38,7 @@ type Page = 'documents' | 'redactions' | 'templates';
         <ng-container *ngFor="let e of [epoch + '|' + page]">
           <fvdr-br-documents-page *ngIf="page === 'documents'" (crumbsChange)="setCrumbs($event)" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
           <fvdr-br-redaction-page #rp *ngIf="page === 'redactions'" (crumbsChange)="setCrumbs($event)" (startRequest)="onStart($event)"
-                                  (viewRequest)="onView($event)" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
+                                  (viewRequest)="onView($event)" (manageTemplates)="go('templates')" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
           <fvdr-br-templates-page #tp *ngIf="page === 'templates'" (crumbsChange)="setCrumbs($event)"></fvdr-br-templates-page>
         </ng-container>
       </div>
@@ -46,7 +46,7 @@ type Page = 'documents' | 'redactions' | 'templates';
       <!-- Full-screen viewer -->
       <fvdr-br-viewer *ngIf="viewer" [ids]="viewer.ids" [index]="viewer.index" concept="c2"
                       (indexChange)="viewer.index = $event" (closed)="viewer = null"
-                      (openFolder)="onOpenFolder($event)"></fvdr-br-viewer>
+                      (openFolder)="onOpenFolder($event)" (manageTemplates)="viewer = null; go('templates')"></fvdr-br-viewer>
 
       <!-- What to do with files that already have marks -->
       <fvdr-modal [visible]="!!pending" title="Redaction marks found" size="s" confirmLabel="Continue" cancelLabel="Cancel"

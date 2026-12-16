@@ -165,7 +165,7 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
 
       <!-- Redaction templates tool -->
       <fvdr-modal [visible]="tplOpen" title="Templates" size="m" (closed)="tplOpen = false">
-        <fvdr-br-rules picker="dropdown" [(rules)]="rules" [(templateId)]="templateId"></fvdr-br-rules>
+        <fvdr-br-rules picker="dropdown" [(rules)]="rules" [(templateId)]="templateId" (manageTemplates)="manageTemplates.emit()"></fvdr-br-rules>
         <div class="rv-mfoot">
           <fvdr-btn label="Cancel" variant="secondary" (clicked)="tplOpen = false"></fvdr-btn>
           <fvdr-btn label="Mark for redaction" variant="primary" [disabled]="!rules.categories.length && !rules.keywords.length" (clicked)="runTemplates()"></fvdr-btn>
@@ -256,6 +256,7 @@ export class BrViewerComponent implements OnInit, OnChanges {
   @Output() indexChange = new EventEmitter<number>();
   /** Folder breadcrumb clicked: the host closes the viewer and shows that folder ('' = project root). */
   @Output() openFolder = new EventEmitter<string>();
+  @Output() manageTemplates = new EventEmitter<void>();
   @ViewChild('area') area?: ElementRef<HTMLElement>;
 
   readonly ICON_CLOSE = ICON_CLOSE_VIEWER;

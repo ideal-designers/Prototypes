@@ -91,7 +91,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
       <!-- Step 2 -->
       <div class="wiz__body wiz__body--rules" *ngIf="view === 'rules'">
-        <fvdr-br-rules #rulesCmp picker="dropdown" chipSize="S" label="Templates" saveMode="modal" [(rules)]="rules" [(templateId)]="templateId"></fvdr-br-rules>
+        <fvdr-br-rules #rulesCmp picker="dropdown" chipSize="S" label="Templates" saveMode="modal" [(rules)]="rules" [(templateId)]="templateId" (manageTemplates)="manageTemplates.emit()"></fvdr-br-rules>
       </div>
 
       <footer class="foot">
@@ -608,6 +608,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   @Output() crumbsChange = new EventEmitter<BreadcrumbItem[]>();
   @Output() startRequest = new EventEmitter<StartRequest>();
   @Output() viewRequest = new EventEmitter<ViewRequest>();
+  @Output() manageTemplates = new EventEmitter<void>();
   /** Cancel in a wizard that was opened from Documents › All goes back there. */
   @Output() backToDocuments = new EventEmitter<void>();
   @ViewChild('rulesCmp') rulesCmp!: BrRulesComponent;
