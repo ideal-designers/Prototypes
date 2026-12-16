@@ -100,7 +100,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-btn label="Next" variant="primary" (clicked)="next()"></fvdr-btn>
           <fvdr-checkbox label="Detect marks in new files added to selected folders" [disabled]="!pickedFolders" [ngModel]="autoDetect && !!pickedFolders" (ngModelChange)="autoDetect = $event"></fvdr-checkbox>
           <span class="foot__hint" *ngIf="!pickedFolders && someSelected">Select a folder to turn this on</span>
-          <span class="foot__hint" *ngIf="autoDetect && pickedFolders">{{ allSelected ? 'Applies to the whole project' : 'Applies to ' + pickedFolders + (pickedFolders === 1 ? ' selected folder' : ' selected folders') }} · one template for all of them</span>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
           <fvdr-btn label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
@@ -114,7 +113,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             </div>
           </span>
           <fvdr-btn label="Start detection" variant="primary" (clicked)="start()"></fvdr-btn>
-          <span class="foot__hint" *ngIf="syncOn">Auto-detect: new files in {{ allSelected ? 'the whole project' : pickedFolders + (pickedFolders === 1 ? ' folder' : ' folders') }} will be checked with this template</span>
         </ng-container>
       </footer>
     </div>
@@ -879,7 +877,6 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   }
   /** Folders ticked in step 1 (a rule watches folders; loose files in the project root cannot receive uploads). */
   get pickedFolders(): number { return this.minimalRoots().filter(i => nodeById(i).kind === 'folder').length; }
-  get syncOn(): boolean { return this.autoDetect && this.pickedFolders > 0; }
   gapRule: SyncRule | null = null;
   gapKind: 'enable' | 'catch' = 'enable';
   gapMode: 'catch' | 'new' = 'catch';
