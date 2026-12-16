@@ -98,7 +98,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
         <ng-container *ngIf="view === 'files'">
           <fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelWizard()"></fvdr-btn>
           <fvdr-btn label="Next" variant="primary" (clicked)="next()"></fvdr-btn>
-          <fvdr-checkbox label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
+          <fvdr-checkbox *ngIf="pickedFolders > 0" label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
           <fvdr-btn label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
