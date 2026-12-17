@@ -238,7 +238,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               <span class="h">Folders</span><span class="h">Template</span><span class="h">Status</span><span class="h">Since</span><span class="h h--end"></span>
             </div>
             <div class="grid grid--row grid--sync" *ngFor="let ru of store.syncRules; trackBy: trackRule">
-              <span class="sname"><fvdr-icon [name]="ru.project ? 'folder' : 'folder'"></fvdr-icon><span class="sname__t" [title]="scopeLabel(ru)">{{ scopeLabel(ru) }}</span></span>
+              <span class="sname"><fvdr-icon name="folder"></fvdr-icon><span class="sname__t">{{ scopeLabel(ru) }}</span>
+                <span class="sname__pop" *ngIf="!ru.project && ru.scope.length > 2"><span *ngFor="let f of scopeNames(ru)"><fvdr-icon name="folder"></fvdr-icon>{{ f }}</span></span>
+              </span>
               <span><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></span>
               <span class="sst">
                 <fvdr-chip *ngIf="ru.enabled" label="Active" variant="green" size="m"></fvdr-chip>
@@ -507,12 +509,16 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .foot__hint { color: var(--color-text-secondary); font-size: var(--font-size-base); }
     .grid.grid--sync { grid-template-columns: minmax(200px, 1.4fr) 200px 160px 190px 100px; }
     .grid.grid--sync > span:first-child { visibility: visible; }
-    .grid--row.grid--sync { cursor: default; min-height: 56px; }
+    .grid--row.grid--sync { cursor: default; min-height: 48px; }
     /* the remove icon shows only while the row is hovered or focused */
     .grid--sync .sact .ico { visibility: hidden; }
     .grid--sync:hover .sact .ico, .grid--sync .sact .ico:focus-visible { visibility: visible; }
     .sync__lead { display: block; margin: 0 0 var(--space-4); }
-    .sname { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .sname { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; position: relative; }
+    /* every folder of the rule, shown while the name is hovered */
+    .sname__pop { display: none; position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; min-width: 220px; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); font-weight: var(--font-weight-regular); white-space: nowrap; }
+    .sname__pop > span { display: flex; align-items: center; gap: var(--space-2); height: 32px; }
+    .sname:hover .sname__pop { display: flex; }
     .sname fvdr-icon { color: var(--color-icon); flex-shrink: 0; }
     .sname__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-semi); }
     .since { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
@@ -964,6 +970,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   toggleFilter(f: DocFilter): void { this.docFilter = this.docFilter === f ? null : f; }
   // ── Auto-detect rules ────────────────────────────────────────────────────
   readonly trackRule = (_: number, r: SyncRule) => r.id;
+  scopeNames(r: SyncRule): string[] { return r.scope.map(i => nodeById(i).name); }
   scopeLabel(r: SyncRule): string {
     if (r.project) return 'Whole project';
     const n = r.scope.map(i => nodeById(i).name);
