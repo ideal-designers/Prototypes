@@ -94,7 +94,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
               <button class="exp-btn" (click)="toggleAll(); $event.stopPropagation()"
                       [fvdrTooltip]="allOpen ? 'Collapse all' : 'Expand all'" tooltipPosition="right"
                       data-track="toggle-all">
-                <fvdr-icon [name]="allOpen ? 'chevron-up' : 'chevron-down'" />
+                <fvdr-icon name="angles" [class.rot]="allOpen" />
               </button>
               <span class="th-tools">Tools</span>
               <span class="th-status">Status</span>
@@ -136,7 +136,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
               <!-- Tool rows -->
               <ng-container *ngIf="m.open">
-                <div class="tool-row" *ngFor="let t of visible(m)">
+                <div class="tool-row" [class.tool-row--alt]="odd" *ngFor="let t of visible(m); let odd = odd">
                   <div class="tool-name">
                     <span class="tool-title">{{ t.name }}</span>
                     <code class="tool-code" *ngIf="t.code">{{ t.code }}</code>
@@ -241,16 +241,17 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
     .table { width: 100%; }
     .thead, .group-row, .tool-row { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; }
-    .thead { height: 48px; background: var(--color-stone-300, #ECEEF9); border-radius: 4px; font-size: 14px; font-weight: 600; }
+    .thead { height: 48px; background: var(--color-stone-200, #F7F7F7); border-radius: 4px; font-size: 14px; font-weight: 600; }
     .th-tools { flex: 1; }
     .th-status { width: 176px; }
     .exp-btn { width: 24px; height: 24px; border: 0; background: transparent; cursor: pointer; border-radius: 4px;
                color: var(--color-stone-900); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
     .exp-btn:hover { background: var(--color-hover-bg); }
 
-    .group-row { height: 64px; background: var(--color-stone-200, #F7F7F7); }
+    .group-row { height: 64px; background: var(--color-bg-subtle, #FBFBFB); }
+    .rot { display: inline-flex; transform: rotate(180deg); }
     .group-name { font-weight: 600; font-size: 15px; }
-    .count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; background: #E4E7FA;
+    .count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; background: var(--color-stone-300, #ECEEF9);
              display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
 
     .bulk { position: relative; margin-left: auto; width: 176px; }
@@ -269,7 +270,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .bulk-opt--sel fvdr-icon { color: var(--color-primary-500); }
 
     .tool-row { height: 64px; padding-left: 48px; }
-    .tool-row:nth-of-type(odd) { background: transparent; }
+    .tool-row--alt { background: var(--color-bg-subtle, #FBFBFB); }
     .tool-name { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; max-width: 420px; }
     .tool-title { font-size: 14px; }
     .tool-code { font-family: 'DM Mono', ui-monospace, monospace; font-size: 11px; padding: 0 4px; border-radius: 4px; background: #E4E7FA; }
