@@ -93,9 +93,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           <div class="table">
             <div class="thead">
               <button class="exp-btn" (click)="toggleAll(); $event.stopPropagation()"
-                      [fvdrTooltip]="allOpen ? 'Collapse all' : 'Expand all'" tooltipPosition="right"
+                      [fvdrTooltip]="anyOpen ? 'Collapse all' : 'Expand all'" tooltipPosition="right"
                       data-track="toggle-all">
-                <fvdr-icon name="angles" [class.rot]="allOpen" />
+                <fvdr-icon name="angles" [class.rot]="anyOpen" />
               </button>
               <span class="th-tools">Tools</span>
               <span class="th-status">Status</span>
@@ -413,7 +413,8 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   groupsTool: Tool | null = null;
   draftGroups: string[] = [];
 
-  get allOpen(): boolean { return this.modules.every(m => m.open); }
+  /** As in the mockup: arrows point inward as soon as something is expanded, outward when everything is collapsed */
+  get anyOpen(): boolean { return this.modules.some(m => m.open); }
   get noResults(): boolean { return this.modules.every(m => this.visible(m).length === 0); }
 
   visible(m: Module): Tool[] {
@@ -424,7 +425,7 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   onNavItem(item: SidebarNavItem): void { if (item.children) item.open = !item.open; }
 
   toggleAll(): void {
-    const open = !this.allOpen;
+    const open = !this.anyOpen;
     this.modules.forEach(m => (m.open = open));
   }
 
