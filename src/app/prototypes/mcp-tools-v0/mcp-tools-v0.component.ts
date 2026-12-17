@@ -274,7 +274,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .tool-row--alt { background: var(--color-bg-subtle, #FBFBFB); }
     .tool-name { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; max-width: 420px; }
     .tool-title { font-size: 14px; }
-    .tool-code { font-family: 'DM Mono', ui-monospace, monospace; font-size: 11px; padding: 0 4px; border-radius: 4px; background: #E4E7FA; }
+    .tool-code { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; padding: 0 4px; border-radius: 4px; background: var(--color-stone-300, #ECEEF9);
+                 font-family: inherit; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-text-secondary, #5F616A); white-space: nowrap; }
     .tool-hint { flex-basis: 100%; font-size: 12px; color: var(--color-text-secondary); }
 
     .tool-groups { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
