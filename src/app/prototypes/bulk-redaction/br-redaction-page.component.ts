@@ -316,8 +316,10 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                   </ng-container>
                 </ng-container>
               </div>
-              <fvdr-btn class="tl__all" label="View full history" variant="secondary" (clicked)="viewFullHistory()"></fvdr-btn>
             </ng-container>
+          </div>
+          <div class="drawer__foot" *ngIf="d.kind === 'history'">
+            <fvdr-btn label="View full history" variant="secondary" (clicked)="viewFullHistory()"></fvdr-btn>
           </div>
         </div>
       </aside>
@@ -623,7 +625,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     /* connector to the next entry; the last entry has none */
     .tl__item::after, .tl__group::after { content: ''; position: absolute; left: var(--space-3); top: var(--space-6); bottom: calc(-1 * var(--space-5)); width: 1px; background: var(--color-divider); }
     .tl > :last-child::after { display: none; }
-    .tl__all { display: block; margin-top: var(--space-6); }
+    .drawer__foot { flex: 0 0 auto; padding: var(--space-4); border-top: 1px solid var(--color-divider); }
     .tl__item--nested { padding-left: var(--space-1); }
     .tl__group { align-items: center; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--color-text-primary); text-align: left; }
     .tl__mark { flex: 0 0 auto; display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: 50%; background: var(--color-stone-300); color: var(--color-text-primary); font-size: var(--font-size-md); position: relative; z-index: 1; }
