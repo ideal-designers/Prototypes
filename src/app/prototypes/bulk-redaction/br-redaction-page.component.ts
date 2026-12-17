@@ -369,7 +369,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                     <fvdr-chip *ngIf="t.rules.keywords.length" [label]="t.rules.keywords.length + (t.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
                     <small class="tplpop__none" *ngIf="!t.rules.categories.length && !t.rules.keywords.length">No rules</small>
                   </div>
-                  <fvdr-btn *ngIf="t.real" label="Manage this template" variant="secondary" size="s" (clicked)="tplPop = null; manageTemplates.emit()"></fvdr-btn>
+                  <button type="button" class="tplpop__link" *ngIf="t.real" (click)="tplPop = null; manageTemplates.emit()">Manage this template<fvdr-icon name="arrow-right"></fvdr-icon></button>
                 </div>
               </div>
             </ng-container>
@@ -571,6 +571,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .manual { display: inline-flex; }
     .tplpop { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; width: 300px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
     .tplpop__blk { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
+    .tplpop__link { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: transparent; cursor: pointer; font: inherit; font-weight: var(--font-weight-semi); color: var(--color-primary-600); }
+    .tplpop__link:hover { color: var(--color-primary-700); text-decoration: underline; }
     .tplpop__name { font-weight: var(--font-weight-semi); }
     .tplpop__none { color: var(--color-text-secondary); }
     .tpl { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
