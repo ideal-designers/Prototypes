@@ -154,7 +154,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </ng-container>
                     <ng-container *ngIf="t.groups.length > 0">
                       <span class="groups-label">Enabled for:</span>
-                      <span class="group-chip" *ngFor="let g of t.groups"><fvdr-icon name="user" />{{ groupLabel(g) }}</span>
+                      <span class="group-chip" *ngFor="let g of t.groups"><fvdr-icon name="participants" />{{ groupLabel(g) }}</span>
                       <button class="icon-link" (click)="openGroups(t)" fvdrTooltip="Edit groups" tooltipPosition="top"
                               aria-label="Edit groups" data-track="edit-groups">
                         <fvdr-icon name="edit" />
@@ -345,11 +345,11 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   ];
 
   readonly groupOptions: MultiselectOption[] = [
-    { value: 'blue', label: 'Blue team', icon: 'user', iconColor: GROUP_ICON },
-    { value: 'green', label: 'Green Co', icon: 'user', iconColor: GROUP_ICON },
-    { value: 'red', label: 'Red Co', icon: 'user', iconColor: GROUP_ICON },
-    { value: 'yellow', label: 'Yellow team', icon: 'user', iconColor: GROUP_ICON },
-    { value: 'admins', label: 'Administrators', icon: 'user', iconColor: GROUP_ICON },
+    { value: 'blue', label: 'Blue team', icon: 'participants', iconColor: GROUP_ICON },
+    { value: 'green', label: 'Green Co', icon: 'participants', iconColor: GROUP_ICON },
+    { value: 'red', label: 'Red Co', icon: 'participants', iconColor: GROUP_ICON },
+    { value: 'yellow', label: 'Yellow team', icon: 'participants', iconColor: GROUP_ICON },
+    { value: 'admins', label: 'Administrators', icon: 'participants', iconColor: GROUP_ICON },
   ];
 
   docTool: Tool = {
