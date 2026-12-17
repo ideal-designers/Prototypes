@@ -263,6 +263,14 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .group-row { height: 64px; background: var(--color-bg-subtle, #FBFBFB); }
     .rot { display: inline-flex; transform: rotate(180deg); }
     .group-name { font-weight: 600; font-size: 14px; line-height: 20px; }
+    /* Side navigation per mockup: open "Settings" is just bold (no green fill), active sub-item is bold dark,
+       sub-items sit 8px below their parent and 8px apart, project mark is #009688 */
+    fvdr-sidebar-nav ::ng-deep .nav-item { color: var(--color-stone-900, #40424B); }
+    fvdr-sidebar-nav ::ng-deep .nav-item--open { color: var(--color-text-primary); }
+    fvdr-sidebar-nav ::ng-deep .nav-item--active { background: none; }
+    fvdr-sidebar-nav ::ng-deep .nav-subitems { gap: 8px; margin-top: -16px; }
+    fvdr-sidebar-nav ::ng-deep .nav-subitem--active { color: var(--color-text-primary); }
+    fvdr-sidebar-nav ::ng-deep .account-logo { background: #009688 !important; }
     /* other tabs are not part of this prototype: not clickable, but keep the normal look */
     fvdr-tabs ::ng-deep .tab-item:disabled { opacity: 1; cursor: default; }
     .count { height: 24px; padding: 0 7.5px; border-radius: 16px; background: var(--color-stone-300, #ECEEF9);
@@ -356,8 +364,9 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     { id: 'participants', label: 'Participants', icon: 'nav-participants', iconActive: 'nav-participants-active' },
     { id: 'permissions', label: 'Permissions', icon: 'nav-permissions', iconActive: 'nav-permissions-active' },
     { id: 'qa', label: 'Q&A', icon: 'nav-qa', iconActive: 'nav-qa-active' },
-    { id: 'reports', label: 'Reports', icon: 'nav-reports', iconActive: 'nav-reports-active' },
-    { id: 'settings', label: 'Settings', icon: 'nav-settings', iconActive: 'nav-settings-active', active: true, open: true,
+    { id: 'reports', label: 'Reports', icon: 'nav-reports', iconActive: 'nav-reports-active',
+      children: [{ id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity log' }] },
+    { id: 'settings', label: 'Settings', icon: 'nav-settings', iconActive: 'nav-settings-active', open: true,
       children: [{ id: 'project', label: 'Project' }, { id: 'connections', label: 'Connections', active: true }, { id: 'personal', label: 'Personal' }] },
     { id: 'archiving', label: 'Project archiving', icon: 'nav-archiving', iconActive: 'nav-archiving-active' },
     { id: 'recycle', label: 'Recycle bin', icon: 'recycle-bin', iconActive: 'recycle-bin-active' },
