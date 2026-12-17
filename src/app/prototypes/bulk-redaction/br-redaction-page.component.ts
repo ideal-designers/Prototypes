@@ -423,7 +423,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
     <!-- Auto-detect: turning a rule off (error prevention) -->
     <fvdr-modal [visible]="!!pauseRuleFor" title="Turn auto-detect off?" size="s" (closed)="cancelPause()">
-      <p class="mtxt" *ngIf="pauseRuleFor as ru">New files added to <b>{{ scopeLabel(ru) }}</b> will no longer get redaction marks automatically. Files that were already checked keep their marks. You can turn it back on any time.</p>
+      <p class="mtxt" *ngIf="pauseRuleFor as ru">New files added to <b>{{ scopeLabel(ru) }}</b> will no longer get marks from <b>{{ ru.templateName }}</b> automatically. Files that were already checked keep their marks. You can turn it back on any time.</p>
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelPause()"></fvdr-btn><fvdr-btn label="Turn off" variant="danger" (clicked)="confirmPause()"></fvdr-btn></div>
     </fvdr-modal>
 
