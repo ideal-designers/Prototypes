@@ -47,6 +47,7 @@ const WRITE_TOOLS = [
 ];
 
 const GROUP_ICON = '#6D81DC';
+const ADMIN_ICON = '#EB5DB0';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 @Component({
@@ -153,9 +154,28 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </ng-container>
                     <ng-container *ngIf="t.groups.length > 0">
                       <span class="groups-label">Enable with view permissions:</span>
-                      <button class="link-btn link-btn--plain" (click)="openGroups(t)" data-track="groups-count">
-                        {{ t.groups.length }} /{{ groupOptions.length }} groups
-                      </button>
+                      <span class="pop-host" (mouseenter)="showPopover(t)" (mouseleave)="hidePopover()">
+                        <button class="link-btn link-btn--plain" (click)="openGroups(t)" (focus)="showPopover(t)" (blur)="hidePopover()" data-track="groups-count">
+                          {{ t.groups.length }} /{{ groupOptions.length }} groups
+                        </button>
+                        <div class="popover" *ngIf="popoverFor === t" role="tooltip">
+                          <div class="pop-title">Groups</div>
+                          <div class="pop-scroll">
+                            <ng-container *ngIf="selectedOf(t, 'admin').length">
+                              <div class="pop-sub">Administrator groups ({{ selectedOf(t, 'admin').length }})</div>
+                              <div class="pop-item" *ngFor="let g of selectedOf(t, 'admin')">
+                                <fvdr-icon name="participants-admin" [style.color]="ADMIN_ICON" />{{ g.label }}
+                              </div>
+                            </ng-container>
+                            <ng-container *ngIf="selectedOf(t, 'user').length">
+                              <div class="pop-sub">User groups ({{ selectedOf(t, 'user').length }})</div>
+                              <div class="pop-item" *ngFor="let g of selectedOf(t, 'user')">
+                                <fvdr-icon name="participants" [style.color]="GROUP_ICON" />{{ g.label }}
+                              </div>
+                            </ng-container>
+                          </div>
+                        </div>
+                      </span>
                       <button class="icon-btn" (click)="openGroups(t)" fvdrTooltip="Edit groups" tooltipPosition="top"
                               aria-label="Edit groups" data-track="edit-groups">
                         <fvdr-icon name="edit" />
@@ -283,6 +303,14 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; cursor: pointer;
                 color: var(--color-primary-500); font: inherit; font-size: 14px; }
     .link-btn:hover { color: var(--color-primary-600); }
+    .pop-host { position: relative; display: inline-flex; }
+    .link-btn--plain { padding: 0; }
+    .popover { position: absolute; top: 100%; left: 0; z-index: 40; margin-top: 8px; width: 300px; background: #fff;
+               border: 1px solid var(--color-divider); border-radius: 4px; box-shadow: 0 2px 12px rgba(0,0,0,.1); padding-bottom: 8px; white-space: normal; }
+    .pop-title { padding: 16px 16px 8px; font-size: 14px; font-weight: 600; line-height: 20px; }
+    .pop-scroll { max-height: 400px; overflow-y: auto; }
+    .pop-sub, .pop-item { min-height: 40px; padding: 8px 16px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; }
+    .pop-item fvdr-icon { font-size: 16px; flex-shrink: 0; }
     .icon-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary, #5F616A); font-size: 16px; cursor: pointer; }
     .icon-btn:hover { background: var(--color-hover-bg); }
     .tool-row .seg { margin-left: auto; }
@@ -343,13 +371,38 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     { id: 'recycle', label: 'Recycle bin', icon: 'recycle-bin', iconActive: 'recycle-bin-active' },
   ];
 
-  readonly groupOptions: MultiselectOption[] = [
-    { value: 'blue', label: 'Blue team', icon: 'participants', iconColor: GROUP_ICON },
-    { value: 'green', label: 'Green Co', icon: 'participants', iconColor: GROUP_ICON },
-    { value: 'red', label: 'Red Co', icon: 'participants', iconColor: GROUP_ICON },
-    { value: 'yellow', label: 'Yellow team', icon: 'participants', iconColor: GROUP_ICON },
-    { value: 'admins', label: 'Administrators', icon: 'participants', iconColor: GROUP_ICON },
+  /** kind: admin groups show a pink admin icon, user groups a blue one (as in the CA groups popover) */
+  readonly groupDefs: { value: string; label: string; kind: 'admin' | 'user' }[] = [
+    { value: 'admins', label: 'Administrators', kind: 'admin' },
+    { value: 'auditors', label: 'Auditors', kind: 'admin' },
+    { value: 'blue', label: 'Blue team', kind: 'user' },
+    { value: 'green', label: 'Green Co', kind: 'user' },
+    { value: 'red', label: 'Red Co', kind: 'user' },
+    { value: 'yellow', label: 'Yellow team', kind: 'user' },
   ];
+  readonly groupOptions: MultiselectOption[] = this.groupDefs.map(g => ({
+    value: g.value, label: g.label,
+    icon: g.kind === 'admin' ? 'participants-admin' : 'participants',
+    iconColor: g.kind === 'admin' ? ADMIN_ICON : GROUP_ICON,
+  }));
+
+  readonly ADMIN_ICON = ADMIN_ICON;
+  readonly GROUP_ICON = GROUP_ICON;
+  popoverFor: Tool | null = null;
+  private popoverTimer: ReturnType<typeof setTimeout> | null = null;
+
+  showPopover(t: Tool): void {
+    if (this.popoverTimer) { clearTimeout(this.popoverTimer); this.popoverTimer = null; }
+    this.popoverFor = t;
+  }
+  hidePopover(): void {
+    if (this.popoverTimer) clearTimeout(this.popoverTimer);
+    this.popoverTimer = setTimeout(() => (this.popoverFor = null), 120);
+  }
+  selectedOf(t: Tool, kind: 'admin' | 'user') {
+    return this.groupDefs.filter(g => g.kind === kind && (t.groups ?? []).includes(g.value));
+  }
+
 
   docTool: Tool = {
     id: 'get-document-content', name: 'Get document content', code: 'read_file_content',
