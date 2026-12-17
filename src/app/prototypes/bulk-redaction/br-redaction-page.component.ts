@@ -215,7 +215,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               <span><fvdr-checkbox [checked]="v.cats.length > 0 && markSel.size === v.cats.length" [indeterminate]="markSel.size > 0 && markSel.size < v.cats.length" (checkedChange)="markCheckAll($event, v.cats)"></fvdr-checkbox></span>
               <span class="h"><button type="button" class="exp" [fvdrTooltip]="v.cats.length && openCats.size === v.cats.length ? 'Collapse all' : 'Expand all'" (click)="toggleCatsAll(v.cats)"><fvdr-icon name="expand"></fvdr-icon></button>Mark</span>
               <span class="h">Status</span><span class="h">Documents</span><span class="h">Added on</span>
-              <span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="table-view"></fvdr-icon></button></span>
+              <span></span>
             </div>
             <ng-container *ngIf="v.freshCats as fc">
               <ng-container *ngIf="fc.length">
