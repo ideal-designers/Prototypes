@@ -138,7 +138,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
               <!-- Tool rows -->
               <ng-container *ngIf="m.open">
-                <div class="tool-row" [class.tool-row--alt]="odd" [class.tool-row--groups]="t.groups !== undefined" *ngFor="let t of visible(m); let odd = odd">
+                <div class="tool-row" [class.tool-row--alt]="odd" [class.tool-row--groups]="showGroups(t)" *ngFor="let t of visible(m); let odd = odd">
                   <div class="tool-name">
                     <span class="tool-title">{{ t.name }}</span>
                     <code class="tool-code" *ngIf="t.code">{{ t.code }}</code>
@@ -146,7 +146,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                   </div>
 
                   <!-- Get document content: groups enabled via View permissions -->
-                  <div class="tool-groups" *ngIf="t.groups !== undefined" (click)="$event.stopPropagation()">
+                  <div class="tool-groups" *ngIf="!t.disabledInCA && t.groups !== undefined" (click)="$event.stopPropagation()">
                     <ng-container *ngIf="t.groups.length === 0">
                       <span class="groups-label">Enable with view permissions:</span>
                       <button class="link-btn" (click)="openGroups(t)" data-track="add-group">
@@ -461,6 +461,9 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
     const q = this.query.trim().toLowerCase();
     return q ? m.tools.filter(t => t.name.toLowerCase().includes(q)) : m.tools;
   }
+
+  /** Groups setting only makes sense while the tool can be enabled; if it is disabled in CA there is nothing to choose */
+  showGroups(t: Tool): boolean { return t.groups !== undefined && !t.disabledInCA; }
 
   onNavItem(item: SidebarNavItem): void { if (item.children) item.open = !item.open; }
 
