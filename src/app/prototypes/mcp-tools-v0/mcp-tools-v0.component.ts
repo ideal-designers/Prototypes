@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ElementRef, ViewChild, NgZone, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TrackerService } from '../../services/tracker.service';
@@ -54,7 +54,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   standalone: true,
   imports: [CommonModule, FormsModule, ...DS_COMPONENTS],
   template: `
-    <div class="page" (click)="closeMenus()">
+    <div class="page" [class.page--compact]="compact" (click)="closeMenus()">
 
       <!-- ── Sidebar ── -->
       <fvdr-sidebar-nav
@@ -90,7 +90,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           </div>
 
           <!-- ── Table ── -->
-          <div class="table">
+          <div class="table" #tableEl>
             <div class="thead">
               <button class="exp-btn" (click)="toggleAll(); $event.stopPropagation()"
                       [fvdrTooltip]="anyOpen ? 'Collapse all' : 'Expand all'" tooltipPosition="right"
@@ -113,9 +113,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
                 <div class="bulk" (click)="$event.stopPropagation()">
                   <button class="bulk-btn" [class.bulk-btn--open]="m.menuOpen"
-                          (click)="toggleMenu(m)" [attr.data-track]="'bulk-' + m.id">
+                          (click)="toggleMenu(m)" [attr.data-track]="'bulk-' + m.id"
+                          [fvdrTooltip]="bulkLabel(m)" [tooltipDisabled]="!compact || m.menuOpen" tooltipPosition="top"
+                          [attr.aria-label]="bulkLabel(m)">
                     <fvdr-icon [name]="bulkIcon(m)" />
-                    {{ bulkLabel(m) }}
+                    <span class="btn-text">{{ bulkLabel(m) }}</span>
                     <fvdr-icon [name]="m.menuOpen ? 'chevron-up' : 'chevron-down'" />
                   </button>
                   <div class="bulk-menu" *ngIf="m.menuOpen">
@@ -177,13 +179,15 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                        [fvdrTooltip]="t.disabledInCA ? 'Tool disabled in CA' : ''" tooltipPosition="top">
                     <button class="seg-btn seg-btn--allow" [class.on]="t.status === 'allow'"
                             [disabled]="t.disabledInCA" (click)="setStatus(t, 'allow')"
-                            [attr.data-track]="'allow-' + t.id">
-                      <fvdr-icon name="finished" /> Allow
+                            [attr.data-track]="'allow-' + t.id" aria-label="Allow"
+                            fvdrTooltip="Allow" [tooltipDisabled]="!compact" tooltipPosition="top">
+                      <fvdr-icon name="finished" /> <span class="btn-text">Allow</span>
                     </button>
                     <button class="seg-btn seg-btn--block" [class.on]="t.status === 'blocked'"
                             [disabled]="t.disabledInCA" (click)="setStatus(t, 'blocked')"
-                            [attr.data-track]="'block-' + t.id">
-                      <fvdr-icon name="forbid" /> Blocked
+                            [attr.data-track]="'block-' + t.id" aria-label="Blocked"
+                            fvdrTooltip="Blocked" [tooltipDisabled]="!compact" tooltipPosition="top">
+                      <fvdr-icon name="forbid" /> <span class="btn-text">Blocked</span>
                     </button>
                   </div>
                 </div>
@@ -255,7 +259,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .thead, .group-row, .tool-row { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; }
     .thead { height: 48px; background: var(--color-stone-200, #F7F7F7); border-radius: 4px; font-size: 14px; font-weight: 600; }
     .th-tools { flex: 1; }
-    .th-status { width: 176px; }
+    .page { --status-w: 176px; }
+    .page--compact { --status-w: 88px; }
+    .th-status { width: var(--status-w); }
     .exp-btn { width: 24px; height: 24px; border: 0; background: transparent; cursor: pointer; border-radius: 4px;
                color: var(--color-stone-900); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
     .exp-btn:hover { background: var(--color-hover-bg); }
@@ -276,7 +282,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .count { height: 24px; padding: 0 7.5px; border-radius: 16px; background: var(--color-stone-300, #ECEEF9);
              display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
 
-    .bulk { position: relative; margin-left: auto; width: 176px; }
+    .bulk { position: relative; margin-left: auto; width: var(--status-w); }
     .bulk-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
                 border: 1px solid var(--color-stone-500); background: #fff; border-radius: 4px; font: inherit; font-size: 14px; }
     .bulk-btn--open { background: var(--color-stone-300, #ECEEF9); }
@@ -316,7 +322,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .tool-row .seg { margin-left: auto; }
     .tool-groups ~ .seg { margin-left: 0; }
 
-    .seg { width: 176px; display: inline-flex; flex-shrink: 0; }
+    .seg { width: var(--status-w); display: inline-flex; flex-shrink: 0; }
     .seg-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px;
                border: 1px solid var(--color-stone-400); background: #fff; color: var(--color-text-primary); cursor: pointer; }
     .seg-btn:first-child { border-radius: 4px 0 0 4px; }
@@ -327,6 +333,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .seg-btn:last-child.on { border-left: 1px solid var(--color-primary-500); margin-left: -1px; }
     .seg-btn:disabled { color: var(--color-text-disabled); cursor: not-allowed; background: #fff; border-color: var(--color-stone-400); }
     .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
+    /* small screens: statuses are icon-only (labels move to tooltips) */
+    .page--compact .btn-text { display: none; }
+    .page--compact .seg-btn { flex: 1; justify-content: center; padding: 0; gap: 0; }
+    .page--compact .bulk-btn { padding: 0 8px; gap: 4px; }
+    .page--compact .bulk-menu { left: auto; right: 0; }
     .empty { padding: 48px; text-align: center; color: var(--color-text-secondary); }
 
     .proto-panel { position: fixed; right: 16px; bottom: 16px; z-index: 30; padding: 10px 12px; background: #fff; border-radius: 8px;
@@ -344,7 +355,14 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .modal-foot { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; }
   `],
 })
-export class McpToolsV0Component implements OnInit, OnDestroy {
+export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('tableEl') tableEl?: ElementRef<HTMLElement>;
+  private zone = inject(NgZone);
+  private ro?: ResizeObserver;
+  /** table narrower than this → icon-only statuses */
+  private static readonly COMPACT_BELOW = 960;
+  compact = false;
+
   private tracker = inject(TrackerService);
   private toast = inject(ToastService);
 
@@ -492,5 +510,14 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void { this.tracker.trackPageView('mcp-tools-v0'); }
-  ngOnDestroy(): void { this.tracker.destroyListeners(); }
+  ngAfterViewInit(): void {
+    if (!this.tableEl || typeof ResizeObserver === 'undefined') return;
+    this.ro = new ResizeObserver(entries => {
+      const compact = entries[0].contentRect.width < McpToolsV0Component.COMPACT_BELOW;
+      if (compact !== this.compact) this.zone.run(() => (this.compact = compact));
+    });
+    this.ro.observe(this.tableEl.nativeElement);
+  }
+
+  ngOnDestroy(): void { this.ro?.disconnect(); this.tracker.destroyListeners(); }
 }
