@@ -190,6 +190,7 @@ export type FvdrIconName =
   | 'matching-items'
   | 'ai-sparkle'
   | 'stop'
+  | 'forbid'
   | 'voice'
   | 'enter'
   | 'qna'
@@ -444,6 +445,7 @@ export const FVDR_ICONS: Record<FvdrIconName, string> = {
   /** Two sparkles — marks AI-generated content (Figma "Icon Ai"). */
   'ai-sparkle': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.80475 7.08973L5.073 3.31902H6.71343L7.98168 7.08973L11.7864 8.34663V9.97239L7.98168 11.2293L6.71343 15H5.073L3.80475 11.2293L0 9.97239V8.34663L3.80475 7.08973ZM5.89322 6.29958L5.30848 8.03809L4.76167 8.58001L3.00747 9.15951L4.76167 9.73901L5.30848 10.2809L5.89322 12.0194L6.47795 10.2809L7.02476 9.73901L8.77896 9.15951L7.02476 8.58001L6.47795 8.03809L5.89322 6.29958Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M11.6433 2.00537L12.3178 0H13.302L13.9765 2.00537L16 2.67383V3.64928L13.9765 4.31774L13.302 6.32311H12.3178L11.6433 4.31774L9.61981 3.64928V2.67383L11.6433 2.00537Z" fill="currentColor"/></svg>`,
   // Stop generation (Figma AI-Assistant 136:17987) — outlined square.
+  'forbid': `<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M3.4 3.4L12.6 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
   'stop': `<svg viewBox="0 0 16 16" fill="none"><path d="M15 1.46667V14.5333C15 14.7911 14.7911 15 14.5333 15H1.46667C1.20893 15 1 14.7911 1 14.5333V1.46667C1 1.20893 1.20893 1 1.46667 1H14.5333C14.7911 1 15 1.20893 15 1.46667Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   // Documents list actions (Bulk redaction, concept 2)
   'publish': `<svg viewBox="0 0 16 16" fill="none"><path d="M8 0C3.584 0 0 3.584 0 8C0 12.416 3.584 16 8 16C12.416 16 16 12.416 16 8C16 3.584 12.416 0 8 0ZM8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4ZM11 5L7.4 8.736L5.328 6.672L4.2 7.8L7.4 11L12.128 6.136L11 5Z" fill="currentColor"/></svg>`,

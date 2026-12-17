@@ -62,6 +62,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         accountMark="PA"
         [items]="navItems"
         [(collapsed)]="sidebarCollapsed"
+        (itemClick)="onNavItem($event)"
       />
 
       <div class="main">
@@ -123,7 +124,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </button>
                     <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'blocked'"
                             (click)="applyBulk(m, 'blocked')" data-track="bulk-blocked">
-                      <fvdr-icon name="cancel" /> Blocked
+                      <fvdr-icon name="forbid" /> Blocked
                     </button>
                     <button class="bulk-opt bulk-opt--mixed" [class.bulk-opt--sel]="bulkState(m) === 'mixed'"
                             [disabled]="bulkState(m) !== 'mixed'">
@@ -170,7 +171,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     <button class="seg-btn seg-btn--block" [class.on]="t.status === 'blocked'"
                             [disabled]="t.disabledInCA" (click)="setStatus(t, 'blocked')"
                             [attr.data-track]="'block-' + t.id">
-                      <fvdr-icon name="cancel" /> Blocked
+                      <fvdr-icon name="forbid" /> Blocked
                     </button>
                   </div>
                 </div>
@@ -274,7 +275,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .tool-code { font-family: 'DM Mono', ui-monospace, monospace; font-size: 11px; padding: 0 4px; border-radius: 4px; background: #E4E7FA; }
     .tool-hint { flex-basis: 100%; font-size: 12px; color: var(--color-text-secondary); }
 
-    .tool-groups { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+    .tool-groups { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
     .groups-label { color: var(--color-text-primary); }
     .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; cursor: pointer;
                 color: var(--color-primary-500); font: inherit; font-size: 14px; }
@@ -329,10 +330,15 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   navItems: SidebarNavItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: 'nav-overview', iconActive: 'nav-overview-active' },
     { id: 'documents', label: 'Documents', icon: 'documents', iconActive: 'documents-active' },
+    { id: 'checklist', label: 'Due diligence checklist', icon: 'nav-checklist', iconActive: 'nav-checklist' },
     { id: 'participants', label: 'Participants', icon: 'nav-participants', iconActive: 'nav-participants-active' },
     { id: 'permissions', label: 'Permissions', icon: 'nav-permissions', iconActive: 'nav-permissions-active' },
+    { id: 'qa', label: 'Q&A', icon: 'nav-qa', iconActive: 'nav-qa-active' },
     { id: 'reports', label: 'Reports', icon: 'nav-reports', iconActive: 'nav-reports-active' },
-    { id: 'settings', label: 'Settings', icon: 'nav-settings', iconActive: 'nav-settings-active', active: true },
+    { id: 'settings', label: 'Settings', icon: 'nav-settings', iconActive: 'nav-settings-active', active: true, open: true,
+      children: [{ id: 'project', label: 'Project' }, { id: 'connections', label: 'Connections', active: true }, { id: 'personal', label: 'Personal' }] },
+    { id: 'archiving', label: 'Project archiving', icon: 'nav-archiving', iconActive: 'nav-archiving-active' },
+    { id: 'recycle', label: 'Recycle bin', icon: 'recycle-bin', iconActive: 'recycle-bin-active' },
   ];
 
   readonly groupOptions: MultiselectOption[] = [
@@ -370,6 +376,8 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     return q ? m.tools.filter(t => t.name.toLowerCase().includes(q)) : m.tools;
   }
 
+  onNavItem(item: SidebarNavItem): void { if (item.children) item.open = !item.open; }
+
   toggleAll(): void {
     const open = !this.allOpen;
     this.modules.forEach(m => (m.open = open));
@@ -383,9 +391,9 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     const s = this.bulkState(m);
     return s === 'allowed' ? 'All allowed' : s === 'blocked' ? 'Blocked' : 'Mixed';
   }
-  bulkIcon(m: Module): 'finished' | 'cancel' | 'more' {
+  bulkIcon(m: Module): 'finished' | 'forbid' | 'more' {
     const s = this.bulkState(m);
-    return s === 'allowed' ? 'finished' : s === 'blocked' ? 'cancel' : 'more';
+    return s === 'allowed' ? 'finished' : s === 'blocked' ? 'forbid' : 'more';
   }
 
   toggleMenu(m: Module): void {
