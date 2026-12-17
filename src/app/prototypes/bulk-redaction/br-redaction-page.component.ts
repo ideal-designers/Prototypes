@@ -78,8 +78,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="wiz__body" *ngIf="view === 'files'">
         <div class="trow trow--root" [class.trow--sel]="allSelected">
           <span class="tchev"></span>
-          <span class="badge">PA</span>
-          <fvdr-checkbox [checked]="allSelected" [indeterminate]="someSelected && !allSelected" (checkedChange)="toggleAll($event)" aria-label="Select everything"></fvdr-checkbox><span class="tname">Project Alpha</span>
+          <fvdr-checkbox [checked]="allSelected" [indeterminate]="someSelected && !allSelected" (checkedChange)="toggleAll($event)" aria-label="Select everything"></fvdr-checkbox>
+          <span class="badge">PA</span><span class="tname">Project Alpha</span>
         </div>
         <div class="trow" *ngFor="let r of pickRows; trackBy: trackRow" [class.trow--sel]="isChecked(r.node)" [style.padding-left.px]="r.level * 24">
           <button type="button" class="tchev tchev--btn" *ngIf="r.hasKids" [attr.aria-label]="open.has(r.node.id) ? 'Collapse' : 'Expand'"
