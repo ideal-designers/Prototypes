@@ -118,7 +118,7 @@ const A = 'assets/integrations/';
                         <img class="chip__logo" [src]="it.chipLogo" alt="" />
                         {{ it.name }}
                         <button class="chip__x" (click)="remove(it, $event)" [attr.aria-label]="'Remove ' + it.name"
-                                [attr.data-track]="'remove-' + it.id"><fvdr-icon name="cross-circle" /></button>
+                                [attr.data-track]="'remove-' + it.id"><fvdr-icon name="cross-circle-light" /></button>
                       </span>
                     </div>
                     <button class="field__clear" *ngIf="selected.length" (click)="clearAll($event)" aria-label="Clear all"
@@ -247,7 +247,7 @@ const A = 'assets/integrations/';
             background: var(--color-stone-300, #ECEEF9); white-space: nowrap; }
     .chip__logo { width: 16px; height: 16px; object-fit: contain; }
     .chip__x { border: 0; background: transparent; padding: 0; width: 16px; height: 16px; cursor: pointer; display: inline-flex;
-               align-items: center; justify-content: center; font-size: 16px; color: var(--color-stone-900); }
+               align-items: center; justify-content: center; font-size: 16px; color: var(--color-text-secondary, #5F616A); }
 
     .panel { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 4px); z-index: 30; background: #fff; border-radius: 4px;
              box-shadow: 0 2px 6px rgba(0,0,0,.1); max-height: 392px; display: flex; flex-direction: column; }
