@@ -19,6 +19,10 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin",
     "preview": true
   },
+  "mcp-tools-v0": {
+    "updated": "2026-12-17T19:56:39+01:00",
+    "author": "Olena Zhyvodorova"
+  },
   "ca-settings-integrations": {
     "updated": "2026-09-28T12:12:04+03:00",
     "author": "Dmitriy Siniehin",
