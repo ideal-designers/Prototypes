@@ -295,10 +295,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .seg-btn:first-child { border-radius: 4px 0 0 4px; }
     .seg-btn:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
     .seg-btn fvdr-icon { font-size: 14px; }
-    .seg-btn.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); }
+    .seg-btn.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); position: relative; z-index: 1; }
     .seg-btn.on fvdr-icon { color: var(--color-primary-500); }
-    .seg-btn--block.on { border-left: 1px solid var(--color-primary-500); }
-    .seg-btn--block.on:not(.seg-btn--allow) { background: #fff; border-color: var(--color-stone-900); }
+    .seg-btn:last-child.on { border-left: 1px solid var(--color-primary-500); margin-left: -1px; }
     .seg-btn:disabled { color: var(--color-text-disabled); cursor: not-allowed; background: #fff; border-color: var(--color-stone-400); }
     .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
     .empty { padding: 48px; text-align: center; color: var(--color-text-secondary); }
