@@ -23,6 +23,8 @@ export interface HistEvent {
   /** edit: the session started at / lasted until */
   from?: string; to?: string;
   added: number; removed: number; items: { op: '+' | '-'; text: string }[];
+  /** edit: marks added by hand in this session */
+  manual?: number;
   count?: number; fromStatus?: string; toStatus?: string; templateName?: string;
 }
 /** What the drawer lists: a template run or an event. */
@@ -83,6 +85,8 @@ export class BrStore {
   syncRules: SyncRule[] = [];
   /** Documents that were picked up by an auto-detection rule (not added by hand) → template name of the rule. */
   private autoDocs = new Map<string, string>();
+  /** Documents where somebody added marks by hand. */
+  private manualDocs = new Set<string>();
   /** Set by the Documents page ("Redact"): the Redactions page opens the wizard on step 2 for these nodes. */
   wizardSeed: string[] | null = null;
   private applying = new Set<string>();
@@ -106,6 +110,7 @@ export class BrStore {
     this.events = [];
     this.syncRules = [];
     this.autoDocs.clear();
+    this.manualDocs.clear();
     this.wizardSeed = null;
     this.applying.clear();
     this.seq = 0; this.visits = 0; this.freshPending = false; this.freshSeen = false;
@@ -345,7 +350,9 @@ export class BrStore {
       const w1 = when(4 + (i % 2), 11, 5 + i), w2 = when(4 + (i % 2), 12, 20 + i);
       // two separate editing sessions by two people
       add(f.id, 'edit', w1, SARAH, { from: '10:41', to: String(w1.at.slice(-5)), removed: 3, added: 0, items: names.slice(0, 3).map(t => ({ op: '-' as const, text: t })) });
-      add(f.id, 'edit', w2, USER, { from: '12:02', to: String(w2.at.slice(-5)), removed: 1, added: 2, items: [{ op: '-' as const, text: names[3] ?? names[0] }, { op: '+' as const, text: 'Manual mark' }, { op: '+' as const, text: 'Manual mark' }] });
+      const man = i % 2 === 0 ? 2 : 0;   // some documents also got marks by hand
+      add(f.id, 'edit', w2, USER, { from: '12:02', to: String(w2.at.slice(-5)), removed: 1, added: man, manual: man,
+        items: [{ op: '-' as const, text: names[3] ?? names[0] }, ...Array.from({ length: man }, () => ({ op: '+' as const, text: 'Manual mark' }))] });
       if (f.status === 'ready' || f.status === 'reviewed') add(f.id, 'status', when(6, 9, 30 + i), SARAH, { fromStatus: 'Draft', toStatus: 'Ready for review' });
       if (f.status === 'reviewed') add(f.id, 'status', when(6, 15, 10 + i), USER, { fromStatus: 'Ready for review', toStatus: 'Reviewed' });
       if (f.applied) {
@@ -359,6 +366,7 @@ export class BrStore {
   }
 
   // ── Auto-detect rules ────────────────────────────────────────────────────
+  hasManual(id: string): boolean { return this.manualDocs.has(id) || this.events.some(e => e.docId === id && e.kind === 'edit' && e.manual); }
   autoBy(id: string): string | undefined { return this.autoDocs.get(id); }
   ruleFiles(r: SyncRule): string[] { return this.files(r.scope); }
   /** The rule that has this node as one of its scope roots (what a table row shows). */

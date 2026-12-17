@@ -26,7 +26,7 @@ type Drawer =
 const DRAWER_W = 440;
 const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
   { id: 'status', label: 'Status', width: '200px', locked: true }, { id: 'marks', label: 'Marks', width: '90px' },
-  { id: 'templates', label: 'Template', width: '210px' }, { id: 'last', label: 'Last run', width: '120px' },
+  { id: 'templates', label: 'Source', width: '280px' }, { id: 'last', label: 'Last run', width: '120px' },
   { id: 'added', label: 'Added on', width: '120px' }, { id: 'pages', label: 'Pages with marks', width: '150px' }, { id: 'exceptions', label: 'Exceptions', width: '120px' },
 ];
 const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', label: 'Status', locked: true }, { id: 'docs', label: 'Documents' }, { id: 'added', label: 'Added on' }];
@@ -357,7 +357,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <ng-container *ngIf="store.templatesFor(r.node.id) as tn">
               <button type="button" class="tpl" *ngIf="tn.length" (click)="menuRow = null; tplPop = tplPop === r.node.id ? null : r.node.id"><fvdr-chip [label]="tn[0]" variant="indigo" size="m"></fvdr-chip>
                 <fvdr-chip *ngIf="tn.length > 1" [label]="'+' + (tn.length - 1)" variant="grey" size="m"></fvdr-chip></button>
-              <ng-container *ngIf="!tn.length"><ng-container *ngTemplateOutlet="dash"></ng-container></ng-container>
+              <span class="manual" *ngIf="store.hasManual(r.node.id)" fvdrTooltip="Marks were added manually" tooltipPosition="top"><fvdr-chip label="Manual" variant="grey" size="m"></fvdr-chip></span>
+              <ng-container *ngIf="!tn.length && !store.hasManual(r.node.id)"><ng-container *ngTemplateOutlet="dash"></ng-container></ng-container>
               <!-- what the template (or custom rules) contains -->
               <div class="tplpop" *ngIf="tplPop === r.node.id" role="dialog">
                 <div class="tplpop__blk" *ngFor="let t of tplBlocks(r.node.id); trackBy: trackTpl">
@@ -566,7 +567,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .marks { display: inline-flex; align-items: center; gap: var(--space-2); }
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
-    .tpls { min-width: 0; position: relative; }
+    .tpls { min-width: 0; position: relative; display: flex; align-items: center; gap: var(--space-1); flex-wrap: nowrap; }
+    .manual { display: inline-flex; }
     .tplpop { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; width: 300px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
     .tplpop__blk { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
     .tplpop__name { font-weight: var(--font-weight-semi); }
