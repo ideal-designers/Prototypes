@@ -64,10 +64,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     <!-- ═══ New redaction wizard ═══ -->
     <div class="wiz" *ngIf="view === 'files' || view === 'rules'">
       <div class="stepper">
+        <ng-container *ngIf="!fromDocs">
         <span class="stepper__s" [class.stepper__s--on]="view === 'files'" [class.stepper__s--done]="view === 'rules'">
           <span class="stepper__n"><fvdr-icon *ngIf="view === 'rules'" name="check"></fvdr-icon><ng-container *ngIf="view === 'files'">1</ng-container></span>Add files</span>
         <span class="stepper__line"></span>
         <span class="stepper__s" [class.stepper__s--on]="view === 'rules'"><span class="stepper__n">2</span>Add redaction rules</span>
+        </ng-container>
         <span class="grow"></span>
         <a class="learn">Learn more <fvdr-icon name="link"></fvdr-icon></a>
       </div>
@@ -101,7 +103,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-checkbox *ngIf="pickedFolders > 0" label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
-          <fvdr-btn label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
+          <fvdr-btn *ngIf="!fromDocs" label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
+          <fvdr-btn *ngIf="fromDocs" label="Cancel" variant="secondary" (clicked)="cancelWizard()"></fvdr-btn>
           <fvdr-btn *ngIf="!templateId" label="Save as template" variant="secondary" (clicked)="saveAsTemplate()"></fvdr-btn>
           <!-- Template changed (3.7–3.9): Update the template, or save the rules as a new one -->
           <span class="savemenu" *ngIf="templateModified" (click)="$event.stopPropagation()">
@@ -112,6 +115,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             </div>
           </span>
           <fvdr-btn label="Start detection" variant="primary" (clicked)="start()"></fvdr-btn>
+          <fvdr-checkbox *ngIf="fromDocs && pickedFolders > 0" label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
       </footer>
     </div>
@@ -729,7 +733,9 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   // ── Breadcrumbs + wizard ─────────────────────────────────────────────────
   crumbs(): void {
     const wiz = this.view === 'files' || this.view === 'rules';
-    this.crumbsChange.emit(wiz
+    this.crumbsChange.emit(wiz && this.fromDocs
+      ? [{ id: 'documents', label: 'Documents' }, { id: 'new', label: 'Redaction' }]
+      : wiz
       ? [{ id: 'redaction', label: 'Redaction' }, { id: 'redactions', label: 'Redactions' }, { id: 'new', label: 'New redaction' }]
       : [{ id: 'redaction', label: 'Redaction' }]);
   }

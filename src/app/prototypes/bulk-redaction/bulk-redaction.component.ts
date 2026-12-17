@@ -35,9 +35,9 @@ type Page = 'documents' | 'redactions' | 'templates';
       <div class="main">
         <fvdr-header [breadcrumbs]="crumbs" [actions]="headerActions" userName="TN" (breadcrumbClick)="onCrumb($event)"></fvdr-header>
 
-        <ng-container *ngFor="let e of [epoch + '|' + page]">
-          <fvdr-br-documents-page *ngIf="page === 'documents'" (crumbsChange)="setCrumbs($event)" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
-          <fvdr-br-redaction-page #rp *ngIf="page === 'redactions'" (crumbsChange)="setCrumbs($event)" (startRequest)="onStart($event)"
+        <ng-container *ngFor="let e of [epoch + '|' + (docRedact ? 'redactions' : page) + '|' + inlineRev]">
+          <fvdr-br-documents-page *ngIf="page === 'documents' && !docRedact" (crumbsChange)="setCrumbs($event)" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
+          <fvdr-br-redaction-page #rp *ngIf="page === 'redactions' || docRedact" (crumbsChange)="setCrumbs($event)" (startRequest)="onStart($event)"
                                   (viewRequest)="onView($event)" (manageTemplates)="go('templates')" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
           <fvdr-br-templates-page #tp *ngIf="page === 'templates'" (crumbsChange)="setCrumbs($event)"></fvdr-br-templates-page>
         </ng-container>
@@ -102,6 +102,9 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   sidebarCollapsed = false;
   crumbs: BreadcrumbItem[] = [{ id: 'redaction', label: 'Redaction' }];
   viewer: ViewRequest | null = null;
+  /** Redaction started from Documents › All: the wizard shows inside the Documents section (menu and breadcrumbs stay there). */
+  docRedact = false;
+  inlineRev = 0;
   pending: StartRequest | null = null;
   syncPending: { req: StartRequest; rules: SyncRule[] } | null = null;
   syncMode: 'replace' | 'both' = 'replace';
@@ -188,8 +191,10 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
     ];
   }
   /** Moves between the three screens and keeps the menu in step (also when the move did not come from the menu). */
-  go(p: Page): void {
+  go(p: Page, keepInline = false): void {
     this.viewer = null;
+    if (this.docRedact && p === 'redactions' && !keepInline) this.inlineRev++;   // the menu opens a fresh Redactions page
+    this.docRedact = false;
     this.page = p;
     this.navItems.forEach(i => { i.active = false; i.children?.forEach(c => (c.active = false)); });
     const sec = this.navItems.find(i => i.id === (p === 'documents' ? 'documents' : 'redaction'));
@@ -202,7 +207,8 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
     else if (id === 'templates') { if (this.page === 'templates') this.tp?.backToList(); else this.go('templates'); }
   }
   onCrumb(id: string): void {
-    if (this.page === 'redactions' && (id === 'redaction' || id === 'redactions')) this.rp?.backToList();
+    if (this.docRedact && id === 'documents') this.rp?.backToList();
+    if (this.page === 'redactions' && !this.docRedact && (id === 'redaction' || id === 'redactions')) this.rp?.backToList();
     if (this.page === 'templates' && id === 'templates') this.tp?.backToList();
   }
 
@@ -211,7 +217,7 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   setCrumbs(c: BreadcrumbItem[]): void { queueMicrotask(() => (this.crumbs = c)); }
   onView(r: ViewRequest): void { this.viewer = r; }
   /** Documents › All → More actions → Redact: the wizard opens on step 2 with the selection carried over. */
-  onRedact(nodes: string[]): void { this.store.wizardSeed = nodes; this.go('redactions'); }
+  onRedact(nodes: string[]): void { this.store.wizardSeed = nodes; this.docRedact = true; }
   /** Folder clicked in the viewer: leave the viewer and show that folder in the Redactions table. */
   onOpenFolder(id: string): void {
     this.viewer = null;
@@ -252,6 +258,7 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
     this.store.startDetection(req.nodes, req.rules, mode, { templateId: req.templateId, autoDetect: req.autoDetect, replaceSync: req.replaceSync });
     this.toast.show({ variant: 'success', message: 'Detection started', duration: 4000 });
     req.done();
+    if (this.docRedact) this.go('redactions', true);   // results live on Redactions
     this.tracker.trackTask('bulk-redaction', 'task_complete');
   }
 }
