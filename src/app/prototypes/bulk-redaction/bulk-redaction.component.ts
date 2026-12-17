@@ -104,7 +104,6 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   readonly existingOptions: RadioOption[] = [
     { value: 'merge', label: 'Merge with existing marks' },
     { value: 'keep', label: 'Keep existing marks only' },
-    { value: 'replace', label: 'Replace with new detection results' },
   ];
 
   navItems: SidebarNavItem[] = [];
