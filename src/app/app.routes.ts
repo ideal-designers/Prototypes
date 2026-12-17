@@ -51,6 +51,12 @@ export const routes: Routes = [
       import('./prototypes/deal-room/deal-room.component').then(m => m.DealRoomComponent),
   },
   {
+    path: 'group-feature-permissions-v2',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./prototypes/group-feature-permissions-v2/group-feature-permissions-v2.component').then(m => m.GroupFeaturePermissionsV2Component),
+  },
+  {
     path: 'mcp-tools-v0',
     canActivate: [authGuard],
     loadComponent: () =>

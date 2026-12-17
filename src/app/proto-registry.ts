@@ -44,6 +44,14 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     description: 'Project archive creation and flow testing',
   },
   {
+    slug: 'group-feature-permissions-v2',
+    title: 'Group — Feature permissions (v2.0)',
+    module: 'Participants',
+    figma: 'https://www.figma.com/design/PITzEfwRA26GWSG2MvzmDy/Corporate-account?node-id=48966-18219',
+    status: 'wip',
+    description: 'Group settings: feature permissions with an Integrations multiselect (search, select all, chips with logos)',
+  },
+  {
     slug: 'mcp-tools-v0',
     title: 'MCP tools V0',
     module: 'Settings',
