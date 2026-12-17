@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, RadioOption, TabItem, ToastService } from '../../shared/ds';
 import type { StatusChipPick } from '../../shared/ds';
-import { BrStore, MarkCat, MarkWord, SyncRule } from './br-store.service';
+import { AUTO_USER, BrStore, HistItem, MarkCat, MarkWord, SyncRule } from './br-store.service';
 import { BrRulesComponent } from './br-rules.component';
 import { BrStatusComponent } from './br-status.component';
 import { BrTrayComponent } from './br-tray.component';
@@ -26,7 +26,7 @@ type Drawer =
 const DRAWER_W = 440;
 const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
   { id: 'status', label: 'Status', width: '200px', locked: true }, { id: 'marks', label: 'Marks', width: '90px' },
-  { id: 'templates', label: 'Templates', width: '210px' }, { id: 'last', label: 'Last run', width: '120px' },
+  { id: 'templates', label: 'Template & history', width: '210px' }, { id: 'last', label: 'Last run', width: '120px' },
   { id: 'added', label: 'Added on', width: '120px' }, { id: 'pages', label: 'Pages with marks', width: '150px' }, { id: 'exceptions', label: 'Exceptions', width: '120px' },
 ];
 const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', label: 'Status', locked: true }, { id: 'docs', label: 'Documents' }, { id: 'added', label: 'Added on' }];
@@ -289,19 +289,47 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                 <fvdr-icon name="chevron-right" class="dr__go"></fvdr-icon>
               </button>
             </ng-container>
-            <!-- 5.6 Templates history of a folder or file -->
+            <!-- 5.6 History of a folder or file: template runs, editing sessions, apply / unredact, statuses, auto-detect -->
             <ng-container *ngIf="d.kind === 'history'">
-              <p class="drawer__sub">Templates history</p>
-              <div class="run" *ngFor="let r of store.runsFor(d.nodeId)">
-                <b class="run__name">{{ r.templateName }}</b>
-                <div class="run__chips">
-                  <fvdr-chip *ngFor="let c of runCats(r.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
-                  <fvdr-chip *ngIf="r.rules.doNotRedact.length" [label]="r.rules.doNotRedact.length + (r.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
-                  <fvdr-chip *ngIf="r.rules.keywords.length" [label]="r.rules.keywords.length + (r.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
-                </div>
-                <small class="run__meta">{{ r.at }} · {{ r.user }} · {{ r.files.length }} {{ r.files.length === 1 ? 'file' : 'files' }}</small>
-                <fvdr-inline-message *ngIf="store.templateChangedAfter(r) as on" class="run__info" variant="info" size="s"
-                                     [text]="'The template was changed on ' + on + '. Rules are shown as they were at the time of this run.'"></fvdr-inline-message>
+              <div class="tl">
+                <ng-container *ngFor="let row of timeline(d.nodeId); trackBy: trackTl">
+                  <button type="button" class="tl__group" *ngIf="row.group" (click)="toggleGroup(row.id)">
+                    <span class="tl__mark tl__mark--sm"><fvdr-icon [name]="openGroups.has(row.id) ? 'chevron-down' : 'chevron-right'"></fvdr-icon></span>
+                    <b>{{ row.items.length }} editing sessions</b>
+                  </button>
+                  <ng-container *ngIf="row.group ? openGroups.has(row.id) : true">
+                    <div class="tl__item" *ngFor="let it of row.items; trackBy: trackItem" [class.tl__item--nested]="row.group">
+                      <span class="tl__mark" [class.tl__mark--soft]="it.kind === 'edit'"><fvdr-icon [name]="histIcon(it.kind)"></fvdr-icon></span>
+                      <div class="tl__body">
+                        <b class="tl__title">{{ histTitle(it) }}</b>
+                        <small class="tl__doc" *ngIf="it.docId && node(d.nodeId).kind === 'folder'">{{ node(it.docId).name }}</small>
+                        <ng-container *ngIf="it.run as r">
+                          <div class="run__chips">
+                            <fvdr-chip *ngFor="let c of runCats(r.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
+                            <fvdr-chip *ngIf="r.rules.doNotRedact.length" [label]="r.rules.doNotRedact.length + (r.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
+                            <fvdr-chip *ngIf="r.rules.keywords.length" [label]="r.rules.keywords.length + (r.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
+                          </div>
+                          <small class="tl__text">{{ r.files.length }} {{ r.files.length === 1 ? 'file' : 'files' }} in this run</small>
+                          <fvdr-inline-message *ngIf="store.templateChangedAfter(r) as on" class="run__info" variant="info" size="s"
+                                               [text]="'The template was changed on ' + on + '. Rules are shown as they were at the time of this run.'"></fvdr-inline-message>
+                        </ng-container>
+                        <ng-container *ngIf="it.ev as e">
+                          <small class="tl__text" *ngIf="histText(it) as t">{{ t }}</small>
+                          <ul class="tl__list" *ngIf="e.kind === 'edit' || e.kind === 'auto'">
+                            <li *ngFor="let x of e.items | slice:0:3"><span class="tl__op" [class.tl__op--add]="x.op === '+'">{{ x.op === '+' ? '+' : '−' }}</span>{{ x.text }}</li>
+                            <li class="tl__more" *ngIf="e.items.length > 3">and {{ e.items.length - 3 }} more</li>
+                          </ul>
+                        </ng-container>
+                        <span class="tl__who">
+                          <span class="tl__bot" *ngIf="it.user === autoUser"><fvdr-icon name="clock"></fvdr-icon></span>
+                          <fvdr-avatar *ngIf="it.user !== autoUser" [initials]="initials(it.user)" size="sm" [color]="avatarColor(it.user)"></fvdr-avatar>
+                          <span>{{ it.user }}</span><span class="tl__dot">·</span><span>{{ it.at }}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </ng-container>
+                </ng-container>
+                <p class="tl__end">Showing the full history</p>
               </div>
             </ng-container>
           </div>
@@ -578,6 +606,26 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .dr__path { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
     .dr__n { color: var(--color-text-secondary); white-space: nowrap; }
     .dr__go { color: var(--color-text-secondary); }
+    /* history timeline */
+    .tl { position: relative; display: flex; flex-direction: column; gap: var(--space-5); padding-top: var(--space-2); }
+    .tl::before { content: ''; position: absolute; left: var(--space-3); top: var(--space-4); bottom: var(--space-8); width: 1px; background: var(--color-divider); }
+    .tl__item, .tl__group { position: relative; display: flex; gap: var(--space-3); align-items: flex-start; }
+    .tl__item--nested { padding-left: var(--space-1); }
+    .tl__group { align-items: center; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--color-text-primary); text-align: left; }
+    .tl__mark { flex: 0 0 auto; display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: 50%; background: var(--color-stone-300); color: var(--color-text-primary); font-size: var(--font-size-md); position: relative; z-index: 1; }
+    .tl__mark--soft { background: var(--color-stone-200); color: var(--color-text-secondary); }
+    .tl__mark--sm { color: var(--color-text-secondary); }
+    .tl__body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
+    .tl__title { font-weight: var(--font-weight-semi); line-height: var(--space-6); }
+    .tl__doc, .tl__text { color: var(--color-text-secondary); }
+    .tl__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); color: var(--color-text-secondary); }
+    .tl__list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tl__op { display: inline-block; width: var(--space-4); color: var(--color-error-600); }
+    .tl__op--add { color: var(--color-primary-600); }
+    .tl__more { padding-left: var(--space-4); }
+    .tl__who { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
+    .tl__bot { display: grid; place-items: center; width: var(--avatar-sm); height: var(--avatar-sm); border-radius: 50%; background: var(--color-stone-300); color: var(--color-text-secondary); }
+    .tl__end { margin: 0; padding-left: calc(var(--space-6) + var(--space-3)); color: var(--color-text-placeholder); }
     .run { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-5); }
     .run__name { font-weight: var(--font-weight-semi); }
     .run__chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -776,10 +824,50 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   get drawerShown(): Drawer | null { if (this.drawer) this.lastDrawer = this.drawer; return this.drawer ?? this.lastDrawer; }
   closeDrawer(): void { this.drawer = null; }
   get drawerNode(): string | null { return this.drawer?.kind === 'history' ? this.drawer.nodeId : null; }
-  openHistory(n: DocNode): void { this.drawer = { kind: 'history', title: n.name, nodeId: n.id }; }
+  openHistory(n: DocNode): void { this.drawer = { kind: 'history', title: 'History · ' + n.name, nodeId: n.id }; }
   openMarkDrawer(title: string, markKind: MarkKind, text: string | null): void { this.drawer = { kind: 'marks', title, markKind, text }; }
   isDrawerMark(kind: MarkKind, text: string | null): boolean { const d = this.drawer; return !!d && d.kind === 'marks' && d.markKind === kind && d.text === text; }
   markDocs(d: Drawer): { docId: string; n: number }[] { return d.kind === 'marks' ? this.store.docsOfMark(d.markKind, d.text) : []; }
+  readonly autoUser = AUTO_USER;
+  openGroups = new Set<string>();
+  trackTl = (_: number, r: { id: string }) => r.id;
+  trackItem = (_: number, i: HistItem) => i.id;
+  toggleGroup(id: string): void { this.openGroups.has(id) ? this.openGroups.delete(id) : this.openGroups.add(id); }
+  /** Newest first; two or more editing sessions in a row fold into one expandable line (like autosave versions). */
+  timeline(nodeId: string): { id: string; group: boolean; items: HistItem[] }[] {
+    const rows: { id: string; group: boolean; items: HistItem[] }[] = [];
+    let run: HistItem[] = [];
+    const flush = () => { if (run.length > 1) rows.push({ id: 'g-' + run[0].id, group: true, items: run }); else run.forEach(i => rows.push({ id: i.id, group: false, items: [i] })); run = []; };
+    for (const it of this.store.historyFor(nodeId)) { if (it.kind === 'edit') run.push(it); else { flush(); rows.push({ id: it.id, group: false, items: [it] }); } }
+    flush();
+    return rows;
+  }
+  histIcon(k: HistItem['kind']): 'redact' | 'edit' | 'check' | 'undo' | 'eye' | 'clock' {
+    return ({ template: 'redact', edit: 'edit', applied: 'check', unredacted: 'undo', status: 'eye', auto: 'clock' } as const)[k];
+  }
+  histTitle(it: HistItem): string {
+    switch (it.kind) {
+      case 'template': return 'Template applied · ' + it.run!.templateName;
+      case 'edit': return 'Edited marks';
+      case 'applied': return 'Redaction applied';
+      case 'unredacted': return 'Unredacted';
+      case 'status': return 'Status changed';
+      default: return 'Auto-detection found new marks';
+    }
+  }
+  histText(it: HistItem): string {
+    const e = it.ev!;
+    const n = (v: number) => `${v} ${v === 1 ? 'mark' : 'marks'}`;
+    switch (it.kind) {
+      case 'edit': return [e.removed ? `Removed ${n(e.removed)}` : '', e.added ? `added ${n(e.added)}` : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + (e.from ? ` · ${e.from}–${e.to}` : '');
+      case 'applied': return `${n(e.count ?? 0)} applied to the document`;
+      case 'unredacted': return `${n(e.count ?? 0)} back to Draft`;
+      case 'status': return `${e.fromStatus} → ${e.toStatus}`;
+      default: return `${n(e.added)} added with ${e.templateName}`;
+    }
+  }
+  initials(name: string): string { return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(); }
+  avatarColor(name: string): string | undefined { return name.startsWith('Nikita') ? undefined : 'var(--color-stone-700)'; }
   runCats(r: RuleSet): string[] {
     if (r.categories.length === PII_CATEGORIES.length) return ['All categories'];
     const l = r.categories.map(c => CATEGORY_LABEL[c]);

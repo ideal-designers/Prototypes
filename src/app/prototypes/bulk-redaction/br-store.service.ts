@@ -16,6 +16,18 @@ export interface Run {
   id: string; seq: number; ts: number;
   files: string[]; templateId: string | null; templateName: string; rules: RuleSet; at: string; user: string;
 }
+export type HistKind = 'edit' | 'applied' | 'unredacted' | 'status' | 'auto';
+/** One entry of a document's history. Manual edits are grouped into sessions (autosave: every mark is not an event of its own). */
+export interface HistEvent {
+  id: string; ts: number; docId: string; kind: HistKind; user: string; at: string;
+  /** edit: the session started at / lasted until */
+  from?: string; to?: string;
+  added: number; removed: number; items: { op: '+' | '-'; text: string }[];
+  count?: number; fromStatus?: string; toStatus?: string; templateName?: string;
+}
+/** What the drawer lists: a template run or an event. */
+export interface HistItem { id: string; ts: number; kind: 'template' | HistKind; user: string; at: string; docId?: string; run?: Run; ev?: HistEvent }
+
 /**
  * Auto-detect rule. One redaction = one set of folders + one template + one setting, so the rule belongs to that run:
  * "keep detecting with THIS template in THESE folders". A later redaction of the same folders with another template and the
@@ -42,7 +54,10 @@ export interface MarkWord { key: string; kind: MarkKind; text: string; draft: nu
 export interface MarkCat { kind: MarkKind; label: string; draft: number; applied: number; fresh: number; docs: string[]; words: MarkWord[]; added: string }
 
 const USER = 'Nikita Tonkonozhenko';
-const clock = (): string => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+export const AUTO_USER = 'Auto-detection';
+const SESSION_GAP = 30 * 60_000;
+const STATUS_NAME: Record<string, string> = { draft: 'Draft', ready: 'Ready for review', reviewed: 'Reviewed', applied: 'Applied', none: 'No marks' };
+const clock = (d = new Date()): string => { return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const seedTemplates = (): RuleTemplate[] => SEED_TEMPLATES.map(t => ({ ...cloneRules(t), id: t.id, name: t.name, updatedOn: t.updatedOn, changedSeq: t.changedSeq }));
 
 /**
@@ -62,6 +77,8 @@ export class BrStore {
   /** Last started batch, used by the progress tray. */
   batch: { ids: string[]; startedAt: number } | null = null;
   runs: Run[] = [];
+  /** Document history: edit sessions, applying, unredacting, status changes, auto-detect finds. */
+  events: HistEvent[] = [];
   /** Auto-detect rules created by redactions that had "Detect marks in new files" ticked. */
   syncRules: SyncRule[] = [];
   /** Documents that were picked up by an auto-detection rule (not added by hand) → template name of the rule. */
@@ -86,6 +103,7 @@ export class BrStore {
     this.roots = [];
     this.batch = null;
     this.runs = [];
+    this.events = [];
     this.syncRules = [];
     this.autoDocs.clear();
     this.wizardSeed = null;
@@ -151,6 +169,29 @@ export class BrStore {
   draftTotal(): number { let n = 0; this.docs.forEach((_, id) => (n += this.count(id, 'draft'))); return n; }
 
   // ── History ──────────────────────────────────────────────────────────────
+  private log(docId: string, kind: HistKind, p: Partial<HistEvent> = {}, ts = Date.now(), user = USER, at?: string): HistEvent {
+    const e: HistEvent = { id: newId('ev'), ts, docId, kind, user, at: at ?? `${TODAY}, ${clock()}`, added: 0, removed: 0, items: [], ...p };
+    this.events.push(e);
+    return e;
+  }
+  /** Manual change of marks: lands in the open editing session of this person (30 min of quiet closes it), or starts a new one. */
+  private editSession(docId: string, op: '+' | '-', texts: string[]): void {
+    if (!texts.length) return;
+    const now = Date.now();
+    let e = this.events.filter(x => x.docId === docId && x.kind === 'edit' && x.user === USER).sort((a, b) => b.ts - a.ts)[0];
+    if (!e || now - e.ts > SESSION_GAP || this.events.some(x => x.docId === docId && x.ts > e.ts && x.kind !== 'edit')) {
+      e = this.log(docId, 'edit', { from: clock() });
+    }
+    e.ts = now; e.to = clock();
+    if (op === '+') e.added += texts.length; else e.removed += texts.length;
+    texts.forEach(t => e.items.push({ op, text: t }));
+  }
+  historyFor(id: string): HistItem[] {
+    const files = new Set(filesUnder(id).map(f => f.id));
+    const out: HistItem[] = this.runsFor(id).map(r => ({ id: r.id, ts: r.ts, kind: 'template' as const, user: r.user, at: r.at, run: r }));
+    this.events.filter(e => files.has(e.docId)).forEach(e => out.push({ id: e.id, ts: e.ts, kind: e.kind, user: e.user, at: e.at, docId: e.docId, ev: e }));
+    return out.sort((a, b) => b.ts - a.ts);
+  }
   runsFor(id: string): Run[] {
     const files = new Set(filesUnder(id).map(f => f.id));
     return this.runs.filter(r => r.files.some(f => files.has(f))).sort((a, b) => b.seq - a.seq);
@@ -159,8 +200,8 @@ export class BrStore {
   lastRun(id: string): string {
     const r = this.runsFor(id)[0];
     if (!r) return '—';
-    const d = new Date(r.ts);
-    return `Today, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if (r.at.startsWith(TODAY)) { const d = new Date(r.ts); return `Today, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+    return r.at.replace(', 2026', '');
   }
   /** The template of a run was edited after the run, so its rules differ from the saved template now. */
   templateChangedAfter(r: Run): string | null {
@@ -201,8 +242,10 @@ export class BrStore {
   async detectNow(id: string, rules: RuleSet): Promise<number> {
     const items = await this.pdf.items();
     if (!this.docs.has(id)) this.docs.set(id, { status: 'none', marks: [] });
+    const before = new Set(this.marks(id).map(m => m.id));
     const added = this.merge(id, detectMarks(id, nodeById(id).content ?? 'plain', items, rules));
     const doc = this.docs.get(id)!;
+    this.editSession(id, '+', doc.marks.filter(m => !before.has(m.id)).map(m => m.text));
     if (added && doc.marks.length) doc.status = 'draft';
     return added;
   }
@@ -262,8 +305,8 @@ export class BrStore {
       const t = tpl(g.tpl);
       const ids = this.files(g.ids);
       g.ids.forEach(i => { if (!this.roots.includes(i)) this.roots.push(i); });
-      this.runs.push({ id: newId('run'), seq: ++this.seq, ts: Date.now() - 3600_000 * (this.seq + 2), files: ids, templateId: t.id, templateName: t.name,
-        rules: cloneRules(t), at: `${TODAY}, 09:${String(10 + this.seq).padStart(2, '0')}`, user: USER });
+      this.runs.push({ id: newId('run'), seq: ++this.seq, ts: Date.now() + ((2 - 9) * 24 - 3) * 3600_000 + this.seq * 60_000, files: ids, templateId: t.id, templateName: t.name,
+        rules: cloneRules(t), at: `Dec 2, 2026, 09:${String(10 + this.seq).padStart(2, '0')}`, user: USER });
       for (const id of ids) {
         const marks = detectMarks(id, nodeById(id).content ?? 'plain', items, t);
         if (g.applied) marks.forEach(m => (m.state = 'applied'));
@@ -278,6 +321,7 @@ export class BrStore {
       doc.status = 'draft';
     });
     this.freshPending = true; this.freshSeen = false;
+    this.seedHistory(plan.flatMap(g => g.ids.flatMap(i => this.files([i]).map(f => ({ id: f, applied: !!g.applied, status: g.status, tpl: tpl(g.tpl).name })))));
     // folders that already have auto-detect: two active rules and one that was paused for a while (files piled up meanwhile)
     const rule = (scope: string[], t: RuleTemplate, extra: Partial<SyncRule> = {}) => this.syncRules.push({ id: newId('rule'), scope, project: false, templateId: t.id,
       templateName: t.name, rules: cloneRules(t), enabled: true, since: 'Dec 2, 2026', missed: 0, extra: 0, skipped: 0, ...extra });
@@ -287,6 +331,31 @@ export class BrStore {
     // documents the rules picked up on their own: everything in a watched folder except the file that started the redaction
     for (const r of this.syncRules) r.scope.forEach(id => this.files([id]).slice(1).forEach(f => this.autoDocs.set(f, r.templateName)));
     ['d2-1', 'd3-1'].forEach(f => { if (!this.autoDocs.has(f)) this.autoDocs.set(f, this.syncRules.find(r => this.files(r.scope).includes(f))?.templateName ?? 'rule'); });
+  }
+
+  /** Past activity for the "New findings" flow: people edited marks, changed statuses, applied; auto-detect found more later. */
+  private seedHistory(files: { id: string; applied: boolean; status: DocStatus; tpl: string }[]): void {
+    const SARAH = 'Sarah Miller';
+    // "now" is Dec 9, 12:00; runs happened on Dec 2
+    const when = (day: number, h: number, m: number) => ({ ts: Date.now() + ((day - 9) * 24 + (h - 12)) * 3600_000 + m * 60_000, at: `Dec ${day}, 2026, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` });
+    const add = (docId: string, kind: HistKind, w: { ts: number; at: string }, user: string, p: Partial<HistEvent> = {}) => this.log(docId, kind, p, w.ts, user, w.at);
+    files.forEach((f, i) => {
+      const marks = this.marks(f.id);
+      const names = marks.map(m => m.text);
+      const w1 = when(4 + (i % 2), 11, 5 + i), w2 = when(4 + (i % 2), 12, 20 + i);
+      // two separate editing sessions by two people
+      add(f.id, 'edit', w1, SARAH, { from: '10:41', to: String(w1.at.slice(-5)), removed: 3, added: 0, items: names.slice(0, 3).map(t => ({ op: '-' as const, text: t })) });
+      add(f.id, 'edit', w2, USER, { from: '12:02', to: String(w2.at.slice(-5)), removed: 1, added: 2, items: [{ op: '-' as const, text: names[3] ?? names[0] }, { op: '+' as const, text: 'Manual mark' }, { op: '+' as const, text: 'Manual mark' }] });
+      if (f.status === 'ready' || f.status === 'reviewed') add(f.id, 'status', when(6, 9, 30 + i), SARAH, { fromStatus: 'Draft', toStatus: 'Ready for review' });
+      if (f.status === 'reviewed') add(f.id, 'status', when(6, 15, 10 + i), USER, { fromStatus: 'Ready for review', toStatus: 'Reviewed' });
+      if (f.applied) {
+        add(f.id, 'applied', when(7, 10, 15 + i), USER, { count: marks.length });
+        add(f.id, 'unredacted', when(8, 13, 2 + i), USER, { count: marks.length });
+        add(f.id, 'applied', when(8, 16, 40 + i), USER, { count: marks.length });
+      }
+      const fresh = marks.filter(m => m.isNew).length;
+      if (fresh) add(f.id, 'auto', when(9, 8, 12), AUTO_USER, { added: fresh, templateName: f.tpl, items: marks.filter(m => m.isNew).slice(0, 3).map(m => ({ op: '+' as const, text: m.text })) });
+    });
   }
 
   // ── Auto-detect rules ────────────────────────────────────────────────────
@@ -357,7 +426,11 @@ export class BrStore {
 
   setStatus(ids: string[], status: ManualStatus): number {
     let n = 0;
-    for (const id of ids) if (this.canSetStatus(id)) { this.docs.get(id)!.status = status; n++; }
+    for (const id of ids) if (this.canSetStatus(id)) {
+      const from = this.docs.get(id)!.status;
+      this.docs.get(id)!.status = status; n++;
+      if (from !== status) this.log(id, 'status', { fromStatus: STATUS_NAME[from], toStatus: STATUS_NAME[status] });
+    }
     return n;
   }
 
@@ -368,6 +441,7 @@ export class BrStore {
     for (const id of ids) {
       const doc = this.docs.get(id);
       if (!doc || !this.count(id, 'draft') || doc.status === 'detecting') continue;
+      this.log(id, 'applied', { count: this.count(id, 'draft') });
       doc.marks.forEach(m => (m.state = 'applied'));
       doc.status = 'applied';
       this.applying.add(id);
@@ -383,6 +457,7 @@ export class BrStore {
     for (const id of ids) {
       const doc = this.docs.get(id);
       if (!doc || !this.count(id, 'applied')) continue;
+      this.log(id, 'unredacted', { count: this.count(id, 'applied') });
       doc.marks.forEach(m => (m.state = 'draft'));
       doc.status = 'draft';
       n++;
@@ -396,6 +471,8 @@ export class BrStore {
     const m = doc?.marks.find(x => x.id === markId);
     if (!doc || !m) return 0;
     const before = doc.marks.length;
+    const gone = doc.marks.filter(x => x.text.toLowerCase() === m.text.toLowerCase() && x.kind === m.kind);
+    this.editSession(id, '-', gone.map(x => x.text));
     doc.marks = doc.marks.filter(x => x.text.toLowerCase() !== m.text.toLowerCase() || x.kind !== m.kind);
     if (!doc.marks.length) doc.status = 'none';
     return before - doc.marks.length;
@@ -404,6 +481,8 @@ export class BrStore {
   removeMark(id: string, markId: string): void {
     const doc = this.docs.get(id);
     if (!doc) return;
+    const gone = doc.marks.find(m => m.id === markId);
+    if (gone) this.editSession(id, '-', [gone.text]);
     doc.marks = doc.marks.filter(m => m.id !== markId);
     if (!doc.marks.length) doc.status = 'none';
   }
@@ -444,7 +523,9 @@ export class BrStore {
   /** "Delete from all files": drops the mark (or the whole category) in every document. */
   deleteMarks(kind: MarkKind, text: string | null): { marks: number; docs: number } {
     const res = this.countMarks(kind, text);
-    this.docs.forEach(d => {
+    this.docs.forEach((d, id) => {
+      const gone = d.marks.filter(m => m.kind === kind && (text === null || m.text.toLowerCase() === text.toLowerCase()));
+      this.editSession(id, '-', gone.map(m => m.text));
       d.marks = d.marks.filter(m => !(m.kind === kind && (text === null || m.text.toLowerCase() === text.toLowerCase())));
       if (!d.marks.length && d.status !== 'detecting') d.status = 'none';
     });
