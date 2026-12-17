@@ -284,6 +284,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             </ng-container>
             <!-- 5.6 History of a folder or file: template runs, editing sessions, apply / unredact, statuses, auto-detect -->
             <ng-container *ngIf="d.kind === 'history'">
+              <fvdr-inline-message class="tl__note" variant="info" size="s"
+                text="Here you see status changes and applied templates. Manual marks are shown only in the full report."></fvdr-inline-message>
               <div class="tl">
                 <ng-container *ngFor="let row of timeline(d.nodeId); trackBy: trackTl">
                   <button type="button" class="tl__group" *ngIf="row.group" (click)="toggleGroup(row.id)">
@@ -631,6 +633,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     /* connector to the next entry; the last entry has none */
     .tl__item::after, .tl__group::after { content: ''; position: absolute; left: var(--space-3); top: var(--space-6); bottom: calc(-1 * var(--space-5)); width: 1px; background: var(--color-divider); }
     .tl > :last-child::after { display: none; }
+    .tl__note { display: block; margin-bottom: var(--space-4); }
     .drawer__foot { flex: 0 0 auto; padding: var(--space-4); border-top: 1px solid var(--color-divider); }
     .tl__item--nested { padding-left: var(--space-1); }
     .tl__group { align-items: center; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--color-text-primary); text-align: left; }
