@@ -20,7 +20,7 @@ interface Role {
   title: string;
   chip: string;
   body: string;
-  icon: 'participants-admin' | 'participants' | 'user-edit';
+  icon: 'participants-admin' | 'participants' | 'participants-custom';
   color: string;
 }
 
@@ -202,7 +202,7 @@ const A = 'assets/integrations/';
     .role:hover { border-color: var(--color-stone-500); }
     .role--sel, .role--sel:hover { border-color: var(--color-primary-500); }
     .role__left { width: 72px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-                  background: var(--color-stone-200, #F7F7F7); font-size: 24px; }
+                  background: var(--color-stone-200, #F7F7F7); font-size: 20px; }
     .role--sel .role__left { background: var(--color-primary-50, #EBF8EF); }
     .role__mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 24px 16px; }
     .role__head { display: flex; align-items: center; gap: 16px; }
@@ -240,8 +240,8 @@ const A = 'assets/integrations/';
     .field__chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .field__ph { font-size: 15px; color: var(--color-text-placeholder); }
     .field__clear { border: 0; background: transparent; cursor: pointer; padding: 0; width: 16px; height: 16px; font-size: 14px;
-                    color: var(--color-stone-900); display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; margin-top: 12px; }
-    .field__chev { font-size: 16px; color: var(--color-stone-900); align-self: flex-start; margin-top: 11px; transition: transform .15s; }
+                    color: var(--color-stone-900); display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; margin-top: 6px; }
+    .field__chev { font-size: 16px; color: var(--color-stone-900); align-self: flex-start; margin-top: 6px; transition: transform .15s; }
     .field__chev--up { transform: rotate(180deg); }
     .chip { height: 28px; padding: 0 8px; gap: 8px; display: inline-flex; align-items: center; border-radius: 4px; font-size: 14px; line-height: 20px;
             background: var(--color-stone-300, #ECEEF9); white-space: nowrap; }
@@ -303,7 +303,7 @@ export class GroupFeaturePermissionsV2Component implements OnInit, OnDestroy {
       body: 'All documents, participants, permissions, reports, and project settings' },
     { id: 'user', title: 'User', chip: 'Limited access', icon: 'participants', color: '#6D81DC',
       body: 'Permitted documents and optional rights to view users and activity of their group' },
-    { id: 'custom', title: 'Custom', chip: 'Limited management', icon: 'user-edit', color: '#E2B100',
+    { id: 'custom', title: 'Custom', chip: 'Limited management', icon: 'participants-custom', color: '#D1B200',
       body: 'Permitted documents and optional rights to view and manage selected groups' },
   ];
   role: Role['id'] = 'user';
