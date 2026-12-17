@@ -389,7 +389,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     </ng-template>
     <ng-template #catRow let-c="c" let-force="force">
               <div class="grid grid--row grid--marks" [class.grid--sel]="markSel.has(catKey(c))" (click)="toggleCat(c.kind)">
-                <span (click)="$event.stopPropagation()"><fvdr-checkbox [checked]="markSel.has(catKey(c))" [indeterminate]="catPartial(c)" (checkedChange)="markToggle(catKey(c), $event)"></fvdr-checkbox></span>
+                <span (click)="$event.stopPropagation()"><fvdr-checkbox [checked]="markSel.has(catKey(c))" [indeterminate]="catPartial(c)" (checkedChange)="catToggle(c, $event)"></fvdr-checkbox></span>
                 <span class="name">
                   <fvdr-icon [name]="force || openCats.has(c.kind) ? 'chevron-down' : 'chevron-right'" class="tchev"></fvdr-icon>
                   <fvdr-icon *ngIf="catIcon(c.kind) as ic" [name]="ic" class="mico"></fvdr-icon>
@@ -400,8 +400,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                 <span class="upd">{{ c.added }}</span><span></span>
               </div>
               <ng-container *ngIf="force || openCats.has(c.kind)">
-                <div class="grid grid--row grid--marks grid--word" *ngFor="let w of c.words; trackBy: trackWord" [class.grid--sel]="markSel.has(wordKey(w))" [class.grid--on]="isDrawerMark(c.kind, w.text)">
-                  <span><fvdr-checkbox [checked]="markSel.has(wordKey(w))" (checkedChange)="markToggle(wordKey(w), $event)"></fvdr-checkbox></span>
+                <div class="grid grid--row grid--marks grid--word" *ngFor="let w of c.words; trackBy: trackWord" [class.grid--sel]="wordSel(c, w)" [class.grid--on]="isDrawerMark(c.kind, w.text)">
+                  <span><fvdr-checkbox [checked]="wordSel(c, w)" (checkedChange)="wordToggle(c, w, $event)"></fvdr-checkbox></span>
                   <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
                   <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
                   <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><span class="mk">{{ w.docs.length }}</span></button></span>
@@ -411,8 +411,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     </ng-template>
     <ng-template #dash><span class="dash">—</span></ng-template>
     <ng-template #mchips let-d="d" let-a="a" let-f="f">
-      <span class="mc mc--draft" *ngIf="d"><i></i>Draft <b>{{ d }}</b><em *ngIf="f">+{{ f }}</em></span>
-      <span class="mc mc--applied" *ngIf="a"><i></i>Applied <b>{{ a }}</b></span>
+      <fvdr-status-chip *ngIf="d" status="draft" [label]="'Draft ' + d"></fvdr-status-chip><em class="mfresh" *ngIf="d && f">+{{ f }}</em>
+      <fvdr-status-chip *ngIf="a" status="applied" [label]="'Applied ' + a"></fvdr-status-chip>
     </ng-template>
 
     <!-- Save template → Update: confirmation (3.9) -->
@@ -444,21 +444,37 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="removeRuleFor = null"></fvdr-btn><fvdr-btn label="Remove" variant="danger" (clicked)="doRemoveRule()"></fvdr-btn></div>
     </fvdr-modal>
 
+    <!-- Template cards shared by both marks modals: checkbox on the left, name, main categories below -->
+    <ng-template #tplCards>
+      <div class="tcards">
+        <label class="tcard" *ngFor="let t of store.templates" [class.tcard--on]="excTpls.has(t.id)">
+          <span class="tcard__txt"><b>{{ t.name }}</b><small>{{ runCats(t).join(', ') }}</small></span>
+          <fvdr-checkbox [checked]="excTpls.has(t.id)" (checkedChange)="toggleExcTpl(t.id, $event)" [attr.aria-label]="t.name"></fvdr-checkbox>
+        </label>
+        <p class="mtxt mtxt--soft" *ngIf="!store.templates.length">There are no templates yet. Create one in Redaction › Templates.</p>
+      </div>
+    </ng-template>
+
     <!-- Marks: Delete from all files (7.4) -->
     <fvdr-modal [visible]="deleteOpen" title="Delete from all files" size="s" (closed)="deleteOpen = false">
-      <p class="mtxt"><b>{{ deleteName }}</b>{{ deleteText }}</p>
+      <div class="mbody">
+        <p class="mtxt"><b>{{ deleteName }}</b>{{ deleteText }}</p>
+        <fvdr-checkbox [label]="'Also add ' + deleteName + ' to exceptions'" [(ngModel)]="delExc"></fvdr-checkbox>
+        <ng-container *ngIf="delExc">
+          <p class="mtxt mtxt--soft">Select templates where it will be added as an exception. It won’t be marked in future detections with these templates.</p>
+          <ng-container *ngTemplateOutlet="tplCards"></ng-container>
+        </ng-container>
+      </div>
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="deleteOpen = false"></fvdr-btn><fvdr-btn label="Delete" variant="danger" (clicked)="doDelete()"></fvdr-btn></div>
     </fvdr-modal>
 
     <!-- Marks: Add to exceptions (7.5) -->
     <fvdr-modal [visible]="excOpen" title="Add to exceptions" size="s" (closed)="excOpen = false">
-      <p class="mtxt">Select templates where <b>{{ excLabel }}</b> will be added as an exception. It won’t be marked in future detections with these templates.</p>
-      <div class="tplist">
-        <fvdr-checkbox *ngFor="let t of store.templates" [label]="t.name" [checked]="excTpls.has(t.id)" (checkedChange)="toggleExcTpl(t.id, $event)"></fvdr-checkbox>
-        <p class="mtxt mtxt--soft" *ngIf="!store.templates.length">There are no templates yet. Create one in Redaction › Templates.</p>
+      <div class="mbody">
+        <p class="mtxt">Select templates where <b>{{ excLabel }}</b> will be added as an exception. It won’t be marked in future detections with these templates.</p>
+        <ng-container *ngTemplateOutlet="tplCards"></ng-container>
+        <fvdr-checkbox [label]="'Also delete existing ' + excLabel + ' marks from all files'" [(ngModel)]="excDelete"></fvdr-checkbox>
       </div>
-      <hr class="excsep" />
-      <fvdr-checkbox class="excdel" [label]="'Also delete existing ' + excLabel + ' marks from all files'" [(ngModel)]="excDelete"></fvdr-checkbox>
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="excOpen = false"></fvdr-btn><fvdr-btn label="Add to exceptions" variant="primary" (clicked)="doExceptions()"></fvdr-btn></div>
     </fvdr-modal>
   `,
@@ -557,7 +573,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     /* Figma: row checkboxes appear on hover or once something is selected */
     .grid--row > span:first-child, .grid--head > span:first-child { visibility: hidden; }
     .grid--row:hover > span:first-child, .grid--head:hover > span:first-child, .grid--sel > span:first-child, .page--sel .grid > span:first-child { visibility: visible; }
-    .grid--word { background: var(--color-stone-100); }
     /* the name cell hugs its content so the toggle sits next to the name; the right padding separates it from Status */
     .name { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; padding-right: var(--space-6); }
     .name--word { padding-left: 72px; }
@@ -579,16 +594,11 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tpl:hover { filter: brightness(0.96); }
     .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
     .cnt--on { outline: 2px solid var(--color-primary-500); }
-    .mchips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+    .mchips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     /* status chips and mark counts share one size: 28px high, base font */
-    .mc, .mk { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--font-size-base); line-height: 20px; white-space: nowrap; }
+    .mk { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--font-size-base); line-height: 20px; white-space: nowrap; }
     .mk { background: var(--chip-bg-indigo, #f0f0ff); color: var(--color-text-primary); }
-    .mc i { width: 8px; height: 8px; margin: 0 2px; border-radius: 2px; background: var(--color-stone-500); }
-    .mc b { font-weight: var(--font-weight-regular); }
-    .mc em { font-style: normal; color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
-    .mc--draft { background: var(--chip-bg-grey, #f7f7f7); }
-    .mc--applied { background: var(--chip-bg-green, #eaf6ed); }
-    .mc--applied i { background: var(--chip-dot-green, #b1eac2); }
+    .mfresh { font-style: normal; color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .acts { position: relative; display: inline-flex; justify-content: flex-end; opacity: 0; }
     .grid--row:hover .acts, .acts--open { opacity: 1; }
     .rowmenu { position: absolute; top: 100%; right: 0; z-index: 40; }
@@ -648,9 +658,14 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
     .mtxt { margin: 0 0 var(--space-4); }
     .mtxt--soft { color: var(--color-text-secondary); }
-    .tplist { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
-    .excdel { display: block; margin-bottom: var(--space-6); }
-    .excsep { border: 0; border-top: 1px solid var(--color-divider); margin: var(--space-4) 0; }
+    .mbody { display: flex; flex-direction: column; gap: var(--space-4); }
+    .mbody .mtxt { margin: 0; }
+    .mbody + .mfoot { margin-top: var(--space-6); }
+    .tcards { display: flex; flex-direction: column; gap: var(--space-2); }
+    .tcard { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); cursor: pointer; }
+    .tcard--on { border-color: var(--color-primary-500); background: var(--color-primary-50); }
+    .tcard__txt { flex: 1; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+    .tcard__txt small { color: var(--color-text-secondary); }
     .mfoot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
   `],
 })
@@ -1136,6 +1151,19 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   toggleCat(kind: string): void { this.openCats.has(kind) ? this.openCats.delete(kind) : this.openCats.add(kind); }
   toggleCatsAll(cats: MarkCat[]): void { this.openCats = this.openCats.size === cats.length ? new Set() : new Set(cats.map(c => c.kind)); }
   catPartial(c: MarkCat): boolean { return !this.markSel.has(this.catKey(c)) && c.words.some(w => this.markSel.has(this.wordKey(w))); }
+  wordSel(c: MarkCat, w: MarkWord): boolean { return this.markSel.has(this.catKey(c)) || this.markSel.has(this.wordKey(w)); }
+  /** Ticking a word under a selected category keeps the others selected; ticking the last missing one selects the whole category. */
+  wordToggle(c: MarkCat, w: MarkWord, on: boolean): void {
+    if (this.markSel.has(this.catKey(c))) {
+      if (on) return;
+      this.markSel.delete(this.catKey(c));
+      c.words.filter(x => x.key !== w.key).forEach(x => this.markSel.add(this.wordKey(x)));
+      return;
+    }
+    on ? this.markSel.add(this.wordKey(w)) : this.markSel.delete(this.wordKey(w));
+    if (c.words.every(x => this.markSel.has(this.wordKey(x)))) { c.words.forEach(x => this.markSel.delete(this.wordKey(x))); this.markSel.add(this.catKey(c)); }
+  }
+  catToggle(c: MarkCat, on: boolean): void { c.words.forEach(x => this.markSel.delete(this.wordKey(x))); on ? this.markSel.add(this.catKey(c)) : this.markSel.delete(this.catKey(c)); }
   markToggle(key: string, on: boolean): void { on ? this.markSel.add(key) : this.markSel.delete(key); }
   markCheckAll(on: boolean, cats: MarkCat[]): void { this.markSel = new Set(on ? cats.map(c => this.catKey(c)) : []); }
 
@@ -1154,6 +1182,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     t.forEach(x => this.store.docsOfMark(x.kind, x.text).forEach(d => { docs.add(d.docId); marks += d.n; }));
     return { marks, docs: docs.size };
   }
+  delExc = false;
   deleteText = '';
   deleteName = '';
   askDelete(): void {
@@ -1161,15 +1190,18 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const c = this.uniqDocs(t);
     this.deleteName = t.length === 1 ? `“${t[0].label}”` : `${t.length} selected marks`;
     this.deleteText = ` will be deleted from all files where ${t.length === 1 ? 'it’s' : 'they’re'} marked: ${c.marks} marks in ${c.docs} documents. You can’t undo this action.`;
+    this.delExc = false; this.excTpls = new Set(this.store.templates.slice(0, 2).map(t => t.id));
     this.deleteOpen = true;
   }
   doDelete(): void {
+    if (this.delExc && !this.excTpls.size) { this.toast.show({ variant: 'error', message: 'Select at least one template', duration: 4000 }); return; }
     this.deleteOpen = false;
     const t = this.targets();
     let marks = 0;
+    if (this.delExc) this.store.addExceptions([...this.excTpls], [...new Set(t.flatMap(x => x.words))]);
     t.forEach(x => (marks += this.store.deleteMarks(x.kind, x.text).marks));
     this.markSel.clear(); this.closeDrawer();
-    this.toast.show({ variant: 'success', message: `${marks} marks deleted`, duration: 4000 });
+    this.toast.show({ variant: 'success', message: `${marks} marks deleted${this.delExc ? ` · added to exceptions in ${this.excTpls.size} template${this.excTpls.size === 1 ? '' : 's'}` : ''}`, duration: 4000 });
   }
   get excLabel(): string { const t = this.targets(); return t.length === 1 ? `“${t[0].label}”` : 'selected marks'; }
   askExceptions(): void { this.excTpls = new Set(this.store.templates.slice(0, 2).map(t => t.id)); this.excDelete = true; this.excOpen = true; }
