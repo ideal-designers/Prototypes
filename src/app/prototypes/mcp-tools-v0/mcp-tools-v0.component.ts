@@ -338,6 +338,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
     /* small screens: statuses are icon-only (labels move to tooltips) */
     /* groups setting keeps its own column; the button/link goes under the "Enable with view permissions:" text */
+    /* title and "Enable with view permissions:" share one baseline row */
+    .page--compact .tool-row--groups { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; height: auto; min-height: 64px; }
+    .page--compact .tool-row--groups .seg { align-self: center; }
+    .page--compact .tool-row--groups .tool-name { align-self: flex-start; }
+    .tool-title { line-height: 20px; }
     .page--compact .tool-row--groups .tool-groups { flex-direction: column; align-items: flex-start; gap: 0; white-space: normal; }
     .page--compact .tool-row--groups .groups-label { line-height: 20px; }
     .page--compact .tool-row--groups .link-btn { height: 24px; }
