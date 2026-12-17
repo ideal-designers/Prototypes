@@ -152,9 +152,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                       </button>
                     </ng-container>
                     <ng-container *ngIf="t.groups.length > 0">
-                      <span class="groups-label">Enabled for:</span>
-                      <span class="group-chip" *ngFor="let g of t.groups"><fvdr-icon name="participants" />{{ groupLabel(g) }}</span>
-                      <button class="icon-link" (click)="openGroups(t)" fvdrTooltip="Edit groups" tooltipPosition="top"
+                      <span class="groups-label">Enable with view permissions:</span>
+                      <button class="link-btn link-btn--plain" (click)="openGroups(t)" data-track="groups-count">
+                        {{ t.groups.length }} /{{ groupOptions.length }} groups
+                      </button>
+                      <button class="icon-btn" (click)="openGroups(t)" fvdrTooltip="Edit groups" tooltipPosition="top"
                               aria-label="Edit groups" data-track="edit-groups">
                         <fvdr-icon name="edit" />
                       </button>
@@ -281,9 +283,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; cursor: pointer;
                 color: var(--color-primary-500); font: inherit; font-size: 14px; }
     .link-btn:hover { color: var(--color-primary-600); }
-    .group-chip { height: 28px; padding: 0 12px; gap: 8px; border-radius: 8px; background: var(--color-stone-300, #ECEEF9); font-size: 14px; display: inline-flex; align-items: center; }
-    .group-chip fvdr-icon { font-size: 16px; color: #6D81DC; }
-    .icon-link { border: 0; background: transparent; color: var(--color-primary-500); cursor: pointer; font-size: 16px; }
+    .icon-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary, #5F616A); font-size: 16px; cursor: pointer; }
+    .icon-btn:hover { background: var(--color-hover-bg); }
     .tool-row .seg { margin-left: auto; }
     .tool-groups ~ .seg { margin-left: 0; }
 
@@ -420,8 +421,6 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     this.docTool.disabledInCA = !this.docTool.disabledInCA;
     if (this.docTool.disabledInCA) this.docTool.status = 'blocked';
   }
-
-  groupLabel(v: string): string { return this.groupOptions.find(o => o.value === v)?.label ?? v; }
 
   openGroups(t: Tool): void {
     this.groupsTool = t;
