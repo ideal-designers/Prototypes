@@ -332,7 +332,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
           <span class="tidx">{{ r.node.index }}</span><span class="nm" [title]="r.node.parent ? path(r.node.id) + ' / ' + r.node.name : r.node.name">{{ r.node.name }}</span>
           <!-- detected automatically because the document was uploaded into a folder with an auto-detection rule -->
-          <span class="auto" *ngIf="store.autoBy(r.node.id) as by" [fvdrTooltip]="'Detected automatically by an auto-detection rule · ' + by" tooltipPosition="top">
+          <span class="auto" *ngIf="store.autoBy(r.node.id) as by" [fvdrTooltip]="'Detected automatically by an auto-detection rule · ' + by" tooltipPosition="top" (click)="setTab('sync')">
             <fvdr-chip label="Auto" variant="green" size="s"></fvdr-chip>
           </span>
         </span>
@@ -563,7 +563,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .name--word { padding-left: 72px; }
     .nm { min-width: 0; }
     .mico { color: var(--color-text-secondary); flex: 0 0 auto; }
-    .auto { display: inline-flex; flex: 0 0 auto; padding-left: var(--space-1); }
+    .auto { display: inline-flex; flex: 0 0 auto; padding-left: var(--space-1); cursor: pointer; }
     .marks { display: inline-flex; align-items: center; gap: var(--space-2); }
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
