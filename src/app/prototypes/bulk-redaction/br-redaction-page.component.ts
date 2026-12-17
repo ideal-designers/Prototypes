@@ -63,8 +63,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
     <!-- ═══ New redaction wizard ═══ -->
     <div class="wiz" *ngIf="view === 'files' || view === 'rules'">
-      <div class="stepper">
-        <ng-container *ngIf="!fromDocs">
+      <div class="stepper" *ngIf="!fromDocs">
+        <ng-container>
         <span class="stepper__s" [class.stepper__s--on]="view === 'files'" [class.stepper__s--done]="view === 'rules'">
           <span class="stepper__n"><fvdr-icon *ngIf="view === 'rules'" name="check"></fvdr-icon><ng-container *ngIf="view === 'files'">1</ng-container></span>Add files</span>
         <span class="stepper__line"></span>
@@ -92,7 +92,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       </div>
 
       <!-- Step 2 -->
-      <div class="wiz__body wiz__body--rules" *ngIf="view === 'rules'">
+      <div class="wiz__body wiz__body--rules" [class.wiz__body--solo]="fromDocs" *ngIf="view === 'rules'">
         <fvdr-br-rules #rulesCmp picker="dropdown" chipSize="S" label="Templates" saveMode="modal" [(rules)]="rules" [(templateId)]="templateId" (manageTemplates)="manageTemplates.emit()"></fvdr-br-rules>
       </div>
 
@@ -485,6 +485,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .stepper__line { width: 16px; height: 1px; background: var(--color-divider); }
     .learn { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-primary-600); font-size: var(--font-size-base); cursor: pointer; }
     .wiz__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-6) var(--space-6); }
+    .wiz__body--rules.wiz__body--solo { padding-top: var(--space-6); }
     .wiz__body--rules { padding-top: var(--space-2); max-width: calc(520px + var(--space-12)); }
     .trow { display: flex; align-items: center; gap: var(--space-2); height: 40px; border-radius: var(--radius-sm); font-size: var(--font-size-base); }
     .trow--sel { background: var(--color-selected-row); }
