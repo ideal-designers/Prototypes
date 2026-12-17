@@ -191,7 +191,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               <span class="h">Name</span>
               <span class="h" *ngFor="let c of shownCols">{{ c.label }}</span>
               <span class="h h--end" (click)="$event.stopPropagation()">
-                <button type="button" class="ico" fvdrTooltip="Column settings" (click)="colsOpen = !colsOpen"><fvdr-icon name="table-view"></fvdr-icon></button>
+                <button type="button" class="ico" fvdrTooltip="Column settings" (click)="colsOpen = !colsOpen"><fvdr-icon name="column-settings"></fvdr-icon></button>
                 <div class="cols" *ngIf="colsOpen">
                   <label class="cols__i" *ngFor="let c of allCols"><fvdr-checkbox [label]="c.label" [checked]="colsOn[c.id]" [disabled]="!!c.locked" (checkedChange)="colsOn[c.id] = $event"></fvdr-checkbox></label>
                 </div>

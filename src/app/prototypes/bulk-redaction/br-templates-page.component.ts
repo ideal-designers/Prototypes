@@ -32,7 +32,7 @@ type View = 'list' | 'form';
       </div>
       <div class="grid grid--head">
         <span class="h">Template name</span><span class="h">PII categories</span><span class="h">Custom terms</span><span class="h">Updated on</span>
-        <span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="table-view"></fvdr-icon></button></span>
+        <span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="column-settings"></fvdr-icon></button></span>
       </div>
       <div class="grid grid--row" *ngFor="let t of rows" [class.grid--on]="menuFor === t.id" (click)="openEdit(t)">
         <span class="nm">{{ t.name }}</span>
