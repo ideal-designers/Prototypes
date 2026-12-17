@@ -27,7 +27,7 @@ const DRAWER_W = 440;
 const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
   { id: 'status', label: 'Status', width: '200px', locked: true }, { id: 'marks', label: 'Marks', width: '90px' },
   { id: 'templates', label: 'Source', width: '280px' }, { id: 'last', label: 'Last run', width: '120px' },
-  { id: 'added', label: 'Added on', width: '120px' }, { id: 'pages', label: 'Pages with marks', width: '150px' }, { id: 'exceptions', label: 'Exceptions', width: '120px' },
+  { id: 'pages', label: 'Pages with marks', width: '150px' },
 ];
 const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', label: 'Status', locked: true }, { id: 'docs', label: 'Documents' }, { id: 'added', label: 'Added on' }];
 
@@ -1089,7 +1089,6 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
       ...(!drafting && reviewable ? [{ id: 'apply', label: 'Apply', icon: 'check' as const }] : []),
       ...(applied ? [{ id: 'unredact', label: 'Unredact', icon: 'undo' as const }] : []),
       ...(redact ? [{ id: 'redact', label: 'Redact', icon: 'redact' as const }] : []),
-      ...(!drafting && reviewable ? [{ id: 'status', label: 'Change status', icon: 'edit' as const, children: this.statusMenu }] : []),
       ...(files.length ? [{ id: 'history', label: 'View version history', icon: 'clock' as const }] : []),
     ]);
   }
