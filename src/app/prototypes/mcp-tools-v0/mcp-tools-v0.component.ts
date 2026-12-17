@@ -47,7 +47,6 @@ const WRITE_TOOLS = [
 ];
 
 const GROUP_ICON = '#6D81DC';
-const ADMIN_ICON = '#EB5DB0';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 @Component({
@@ -161,18 +160,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                         <div class="popover" *ngIf="popoverFor === t" role="tooltip">
                           <div class="pop-title">Groups</div>
                           <div class="pop-scroll">
-                            <ng-container *ngIf="selectedOf(t, 'admin').length">
-                              <div class="pop-sub">Administrator groups ({{ selectedOf(t, 'admin').length }})</div>
-                              <div class="pop-item" *ngFor="let g of selectedOf(t, 'admin')">
-                                <fvdr-icon name="participants-admin" [style.color]="ADMIN_ICON" />{{ g.label }}
-                              </div>
-                            </ng-container>
-                            <ng-container *ngIf="selectedOf(t, 'user').length">
-                              <div class="pop-sub">User groups ({{ selectedOf(t, 'user').length }})</div>
-                              <div class="pop-item" *ngFor="let g of selectedOf(t, 'user')">
-                                <fvdr-icon name="participants" [style.color]="GROUP_ICON" />{{ g.label }}
-                              </div>
-                            </ng-container>
+                            <div class="pop-item" *ngFor="let g of selectedOf(t)">
+                              <fvdr-icon name="participants" [style.color]="GROUP_ICON" />{{ g.label }}
+                            </div>
                           </div>
                         </div>
                       </span>
@@ -371,22 +361,20 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     { id: 'recycle', label: 'Recycle bin', icon: 'recycle-bin', iconActive: 'recycle-bin-active' },
   ];
 
-  /** kind: admin groups show a pink admin icon, user groups a blue one (as in the CA groups popover) */
-  readonly groupDefs: { value: string; label: string; kind: 'admin' | 'user' }[] = [
-    { value: 'admins', label: 'Administrators', kind: 'admin' },
-    { value: 'auditors', label: 'Auditors', kind: 'admin' },
-    { value: 'blue', label: 'Blue team', kind: 'user' },
-    { value: 'green', label: 'Green Co', kind: 'user' },
-    { value: 'red', label: 'Red Co', kind: 'user' },
-    { value: 'yellow', label: 'Yellow team', kind: 'user' },
+  /** Only user groups can be picked: administrators always have access by their permissions,
+   *  so this setting is an exception for groups that only have View permission. */
+  readonly groupDefs: { value: string; label: string }[] = [
+    { value: 'blue', label: 'Blue team' },
+    { value: 'green', label: 'Green Co' },
+    { value: 'red', label: 'Red Co' },
+    { value: 'yellow', label: 'Yellow team' },
+    { value: 'bidder1', label: 'Bidder 1' },
+    { value: 'bidder2', label: 'Bidder 2' },
   ];
   readonly groupOptions: MultiselectOption[] = this.groupDefs.map(g => ({
-    value: g.value, label: g.label,
-    icon: g.kind === 'admin' ? 'participants-admin' : 'participants',
-    iconColor: g.kind === 'admin' ? ADMIN_ICON : GROUP_ICON,
+    value: g.value, label: g.label, icon: 'participants', iconColor: GROUP_ICON,
   }));
 
-  readonly ADMIN_ICON = ADMIN_ICON;
   readonly GROUP_ICON = GROUP_ICON;
   popoverFor: Tool | null = null;
   private popoverTimer: ReturnType<typeof setTimeout> | null = null;
@@ -399,8 +387,8 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     if (this.popoverTimer) clearTimeout(this.popoverTimer);
     this.popoverTimer = setTimeout(() => (this.popoverFor = null), 120);
   }
-  selectedOf(t: Tool, kind: 'admin' | 'user') {
-    return this.groupDefs.filter(g => g.kind === kind && (t.groups ?? []).includes(g.value));
+  selectedOf(t: Tool) {
+    return this.groupDefs.filter(g => (t.groups ?? []).includes(g.value));
   }
 
 
