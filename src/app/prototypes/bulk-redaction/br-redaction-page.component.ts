@@ -1,7 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, RadioOption, TabItem, ToastService } from '../../shared/ds';
+import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, TabItem, ToastService } from '../../shared/ds';
 import type { StatusChipPick } from '../../shared/ds';
 import { AUTO_USER, BrStore, HistItem, MarkCat, MarkWord, SyncRule } from './br-store.service';
 import { BrRulesComponent } from './br-rules.component';
@@ -233,25 +233,16 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <!-- ───────── Auto-detect tab ───────── -->
           <div class="tbl" *ngIf="tab === 'sync'">
             <fvdr-inline-message class="sync__lead" variant="info" size="m"
-              text="Each rule is created by a redaction with “Automatically detect marks in new files” ticked. It watches the folders of that redaction and uses its template. Files uploaded to those folders later are detected automatically."></fvdr-inline-message>
+              text="A rule checks new files in its folders with the template it was created with. To add one, tick “Automatically detect marks in new files” when you start a redaction."></fvdr-inline-message>
             <div class="grid grid--head grid--sync">
-              <span class="h">Folders</span><span class="h">Template</span><span class="h">Coverage</span><span class="h">Status</span><span class="h">Since</span><span class="h h--end"></span>
+              <span class="h">Folders</span><span class="h">Template</span><span class="h">Status</span><span class="h">Since</span><span class="h h--end"></span>
             </div>
             <div class="grid grid--row grid--sync" *ngFor="let ru of store.syncRules; trackBy: trackRule">
               <span class="sname"><fvdr-icon [name]="ru.project ? 'folder' : 'folder'"></fvdr-icon><span class="sname__t" [title]="scopeLabel(ru)">{{ scopeLabel(ru) }}</span></span>
               <span><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></span>
-              <span class="cov">
-                <ng-container *ngIf="store.coverage(ru) as c">
-                  <span>{{ c.covered }} / {{ c.total }} files</span>
-                  <small *ngIf="ru.skipped">{{ ru.skipped }} skipped</small>
-                </ng-container>
-              </span>
               <span class="sst">
-                <fvdr-chip *ngIf="ru.enabled && !ru.missed" label="Active" variant="green" size="m"></fvdr-chip>
+                <fvdr-chip *ngIf="ru.enabled" label="Active" variant="green" size="m"></fvdr-chip>
                 <fvdr-chip *ngIf="!ru.enabled" label="Paused" variant="grey" size="m"></fvdr-chip>
-                <button type="button" class="gapbtn" *ngIf="ru.missed" (click)="openGap(ru, 'catch')" [fvdrTooltip]="'Files uploaded while auto-detect was off were not checked'" tooltipPosition="top">
-                  <fvdr-chip [label]="ru.missed + ' files not checked'" variant="orange" size="m"></fvdr-chip>
-                </button>
               </span>
               <span class="since">{{ ru.enabled ? ru.since : 'Paused ' + ru.pausedAt }}</span>
               <span class="sact">
@@ -421,22 +412,19 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="confirmUpdate = false"></fvdr-btn><fvdr-btn label="Update" variant="primary" (clicked)="doUpdate()"></fvdr-btn></div>
     </fvdr-modal>
 
-    <!-- Auto-detect: turning a rule back on / catching up. Shows what is in the folders so the person knows what will be touched -->
-    <fvdr-modal [visible]="!!gapRule" [title]="gapKind === 'catch' ? 'Catch up' : 'Turn auto-detect on'" size="s" (closed)="cancelGap()">
-      <ng-container *ngIf="gapRule as ru">
-        <ng-container *ngIf="store.gap(ru) as g">
-          <p class="mtxt">Auto-detect for <b>{{ scopeLabel(ru) }}</b> with <b>{{ ru.templateName }}</b> was off, so some files were uploaded without being checked.
-            {{ g.total }} files are in these folders now:</p>
-          <ul class="gaplist">
-            <li><b>{{ g.notRedacted }}</b> not checked yet<span>will get marks from {{ ru.templateName }}</span></li>
-            <li><b>{{ g.same }}</b> already checked with {{ ru.templateName }}<span>skipped</span></li>
-            <li><b>{{ g.other }}</b> checked with another template or by hand<span>left as they are</span></li>
-            <li><b>{{ g.applied }}</b> already applied<span>cannot be changed</span></li>
-          </ul>
-          <fvdr-radio [options]="gapOptions(ru)" [value]="gapMode" (valueChange)="gapMode = $any($event)"></fvdr-radio>
-        </ng-container>
-      </ng-container>
-      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelGap()"></fvdr-btn><fvdr-btn [label]="gapKind === 'catch' ? 'Catch up' : 'Turn on'" variant="primary" (clicked)="confirmGap()"></fvdr-btn></div>
+    <!-- Auto-detect: turning a rule on. Tells how many files in its folders were not checked with the template yet -->
+    <fvdr-modal [visible]="!!gapRule" title="Turn auto-detect on" size="s" (closed)="cancelGap()">
+      <p class="mtxt" *ngIf="gapRule as ru">
+        <b>{{ ru.missed }} {{ ru.missed === 1 ? 'file' : 'files' }}</b> in <b>{{ scopeLabel(ru) }}</b> {{ ru.missed === 1 ? 'was' : 'were' }} added while auto-detect was off and {{ ru.missed === 1 ? 'hasn’t' : 'haven’t' }} been checked with <b>{{ ru.templateName }}</b>.
+        The redaction will be applied to {{ ru.missed === 1 ? 'it' : 'them' }} now, and new files will be checked automatically.
+      </p>
+      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelGap()"></fvdr-btn><fvdr-btn label="Turn on" variant="primary" (clicked)="confirmGap()"></fvdr-btn></div>
+    </fvdr-modal>
+
+    <!-- Auto-detect: turning a rule off (error prevention) -->
+    <fvdr-modal [visible]="!!pauseRuleFor" title="Turn auto-detect off?" size="s" (closed)="cancelPause()">
+      <p class="mtxt" *ngIf="pauseRuleFor as ru">New files added to <b>{{ scopeLabel(ru) }}</b> will no longer get redaction marks automatically. Files that were already checked keep their marks. You can turn it back on any time.</p>
+      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelPause()"></fvdr-btn><fvdr-btn label="Turn off" variant="danger" (clicked)="confirmPause()"></fvdr-btn></div>
     </fvdr-modal>
 
     <fvdr-modal [visible]="!!removeRuleFor" title="Remove auto-detect rule" size="s" (closed)="removeRuleFor = null">
@@ -515,23 +503,20 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tname, .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .foot fvdr-checkbox { margin-left: var(--space-3); }
     .foot__hint { color: var(--color-text-secondary); font-size: var(--font-size-base); }
-    .grid.grid--sync { grid-template-columns: minmax(200px, 1.4fr) 190px 150px 300px 170px 100px; }
+    .grid.grid--sync { grid-template-columns: minmax(200px, 1.4fr) 200px 160px 190px 100px; }
     .grid.grid--sync > span:first-child { visibility: visible; }
     .grid--row.grid--sync { cursor: default; min-height: 56px; }
+    /* the remove icon shows only while the row is hovered or focused */
+    .grid--sync .sact .ico { visibility: hidden; }
+    .grid--sync:hover .sact .ico, .grid--sync .sact .ico:focus-visible { visibility: visible; }
     .sync__lead { display: block; margin: 0 0 var(--space-4); }
     .sname { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .sname fvdr-icon { color: var(--color-icon); flex-shrink: 0; }
     .sname__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-semi); }
-    .cov { display: flex; flex-direction: column; }
-    .cov small, .since { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
+    .since { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
     .since { font-size: var(--font-size-base); }
     .sst { display: inline-flex; align-items: center; gap: var(--space-2); }
-    .gapbtn { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
     .sact { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-    .gaplist { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-    .gaplist li { display: flex; align-items: baseline; gap: var(--space-2); }
-    .gaplist li b { min-width: 24px; }
-    .gaplist li span { color: var(--color-text-secondary); margin-left: auto; font-size: var(--text-caption1-size); }
     .foot { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-6); height: 72px; flex-shrink: 0; border-top: 1px solid var(--color-divider); background: var(--color-stone-0); }
     .savemenu { position: relative; display: inline-flex; }
     .savemenu__panel { position: absolute; bottom: calc(100% + var(--space-1)); left: 0; z-index: 40; min-width: 220px; background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
@@ -985,30 +970,30 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   /** Folders ticked in step 1 (a rule watches folders; loose files in the project root cannot receive uploads). */
   get pickedFolders(): number { return this.minimalRoots().filter(i => nodeById(i).kind === 'folder').length; }
   gapRule: SyncRule | null = null;
-  gapKind: 'enable' | 'catch' = 'enable';
-  gapMode: 'catch' | 'new' = 'catch';
+  pauseRuleFor: SyncRule | null = null;
   removeRuleFor: SyncRule | null = null;
-  gapOptions(r: SyncRule): RadioOption[] {
-    return [
-      { value: 'catch', label: `Catch up: check the ${r.missed} missed files now, then keep checking new ones` },
-      ...(this.gapKind === 'enable' ? [{ value: 'new', label: 'Only new files from now on' }] : []),
-    ];
-  }
+  /** Switching a rule off asks first; switching it on asks only when files piled up while it was off. */
   onRuleToggle(r: SyncRule, on: boolean): void {
-    if (!on) { this.store.pauseRule(r.id); return; }
+    if (!on) { this.pauseRuleFor = r; return; }
     if (!r.missed) { this.store.enableRule(r.id, 'new'); this.toast.show({ variant: 'success', message: 'Auto-detect is on', duration: 4000 }); return; }
-    this.openGap(r, 'enable');
+    this.gapRule = r;
   }
-  openGap(r: SyncRule, kind: 'enable' | 'catch'): void { this.gapKind = kind; this.gapMode = 'catch'; this.gapRule = r; }
   confirmGap(): void {
     const r = this.gapRule; if (!r) return;
     const n = r.missed;
-    if (this.gapKind === 'catch') this.store.catchUp(r.id); else this.store.enableRule(r.id, this.gapMode);
+    this.store.enableRule(r.id, 'catch');
     this.gapRule = null; this.toggleRev++;
-    this.toast.show({ variant: 'success', message: this.gapMode === 'catch' ? `Auto-detect is on. Checking ${n} files that were missed` : 'Auto-detect is on for new files', duration: 5000 });
+    this.toast.show({ variant: 'success', message: `Auto-detect is on. Checking ${n} ${n === 1 ? 'file' : 'files'} now`, duration: 5000 });
   }
   toggleRev = 0;
   cancelGap(): void { this.gapRule = null; this.toggleRev++; }
+  confirmPause(): void {
+    const r = this.pauseRuleFor; if (!r) return;
+    this.store.pauseRule(r.id);
+    this.pauseRuleFor = null; this.toggleRev++;
+    this.toast.show({ variant: 'success', message: 'Auto-detect is off', duration: 4000 });
+  }
+  cancelPause(): void { this.pauseRuleFor = null; this.toggleRev++; }
   askRemove(r: SyncRule): void { this.removeRuleFor = r; }
   doRemoveRule(): void { if (this.removeRuleFor) this.store.removeRule(this.removeRuleFor.id); this.removeRuleFor = null; this.toast.show({ variant: 'success', message: 'Auto-detect rule removed', duration: 4000 }); }
 
