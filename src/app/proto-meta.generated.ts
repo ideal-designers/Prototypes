@@ -19,6 +19,10 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin",
     "preview": true
   },
+  "group-feature-permissions-v2": {
+    "updated": "2026-12-17T22:41:02+01:00",
+    "author": "Olena Zhyvodorova"
+  },
   "mcp-tools-v0": {
     "updated": "2026-12-17T22:23:20+01:00",
     "author": "Olena Zhyvodorova"
