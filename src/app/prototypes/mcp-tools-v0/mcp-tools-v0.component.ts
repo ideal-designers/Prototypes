@@ -127,8 +127,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                             (click)="applyBulk(m, 'blocked')" data-track="bulk-blocked">
                       <fvdr-icon name="forbid" /> Blocked
                     </button>
-                    <button class="bulk-opt bulk-opt--mixed" [class.bulk-opt--sel]="bulkState(m) === 'mixed'"
-                            [disabled]="bulkState(m) !== 'mixed'">
+                    <button class="bulk-opt bulk-opt--mixed bulk-opt--sel" *ngIf="bulkState(m) === 'mixed'" disabled>
                       <fvdr-icon name="more" /> Mixed
                     </button>
                   </div>
@@ -267,7 +266,6 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .bulk-opt:hover:not(:disabled) { background: var(--color-hover-bg); }
     .bulk-opt--sel { background: var(--color-primary-50, #EBF8EF); }
     .bulk-opt:disabled { cursor: default; color: var(--color-text-primary); }
-    .bulk-opt--mixed:disabled:not(.bulk-opt--sel) { color: var(--color-text-disabled); }
     .bulk-opt--sel fvdr-icon { color: var(--color-primary-500); }
 
     .tool-row { height: 64px; padding-left: 48px; }
