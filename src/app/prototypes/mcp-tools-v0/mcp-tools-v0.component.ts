@@ -138,7 +138,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
               <!-- Tool rows -->
               <ng-container *ngIf="m.open">
-                <div class="tool-row" [class.tool-row--alt]="odd" *ngFor="let t of visible(m); let odd = odd">
+                <div class="tool-row" [class.tool-row--alt]="odd" [class.tool-row--groups]="t.groups !== undefined" *ngFor="let t of visible(m); let odd = odd">
                   <div class="tool-name">
                     <span class="tool-title">{{ t.name }}</span>
                     <code class="tool-code" *ngIf="t.code">{{ t.code }}</code>
@@ -334,6 +334,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .seg-btn:disabled { color: var(--color-text-disabled); cursor: not-allowed; background: #fff; border-color: var(--color-stone-400); }
     .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
     /* small screens: statuses are icon-only (labels move to tooltips) */
+    .page--compact .tool-row--groups { display: grid; grid-template-columns: 1fr var(--status-w); column-gap: 12px; row-gap: 4px;
+                                       align-items: center; height: auto; min-height: 64px; padding-top: 12px; padding-bottom: 12px; }
+    .page--compact .tool-row--groups .tool-name { grid-column: 1; grid-row: 1; max-width: none; }
+    .page--compact .tool-row--groups .tool-groups { grid-column: 1; grid-row: 2; flex-wrap: wrap; row-gap: 0; }
+    .page--compact .tool-row--groups .seg { grid-column: 2; grid-row: 1 / span 2; margin-left: 0; align-self: center; }
     .page--compact .btn-text { display: none; }
     .page--compact .seg-btn { flex: 1; justify-content: center; padding: 0; gap: 0; }
     .page--compact .bulk-btn { padding: 0 8px; gap: 4px; }
