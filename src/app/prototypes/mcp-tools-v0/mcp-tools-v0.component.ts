@@ -191,8 +191,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     </div>
 
     <!-- ── Modal: Add / Edit groups ── -->
-    <div class="overlay" *ngIf="groupsTool" (click)="closeGroups()">
-      <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="overlay" *ngIf="groupsTool" (click)="onOverlayClick($event)">
+      <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-head">
           <span>{{ groupsTool.groups?.length ? 'Edit groups' : 'Add groups' }}</span>
           <button class="ic-btn" (click)="closeGroups()" aria-label="Close" data-track="modal-close"><fvdr-icon name="close" /></button>
@@ -419,6 +419,9 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
     this.draftGroups = [...(t.groups ?? [])];
   }
   closeGroups(): void { this.groupsTool = null; }
+  onOverlayClick(e: MouseEvent): void {
+    if (e.target === e.currentTarget) this.closeGroups();
+  }
   confirmGroups(): void {
     if (!this.groupsTool) return;
     this.groupsTool.groups = [...this.draftGroups];
