@@ -44,6 +44,14 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     description: 'Project archive creation and flow testing',
   },
   {
+    slug: 'mcp-tools-v0',
+    title: 'MCP tools V0',
+    module: 'Settings',
+    figma: 'https://www.figma.com/design/s9SLIYPtDS3ypeKk6eyrnf/Settings?node-id=904-10815',
+    status: 'wip',
+    description: 'Project settings → Connections → MCP tools: per-tool Allow/Blocked, bulk actions, Get document content groups',
+  },
+  {
     slug: 'ca-settings-integrations',
     title: 'CA Settings — Integrations',
     module: 'Corporate Account',

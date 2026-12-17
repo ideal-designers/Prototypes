@@ -51,6 +51,12 @@ export const routes: Routes = [
       import('./prototypes/deal-room/deal-room.component').then(m => m.DealRoomComponent),
   },
   {
+    path: 'mcp-tools-v0',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./prototypes/mcp-tools-v0/mcp-tools-v0.component').then(m => m.McpToolsV0Component),
+  },
+  {
     path: 'ca-settings-integrations',
     canActivate: [authGuard],
     loadComponent: () =>

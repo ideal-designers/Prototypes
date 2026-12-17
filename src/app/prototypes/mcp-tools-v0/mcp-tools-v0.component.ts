@@ -1,0 +1,432 @@
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { TrackerService } from '../../services/tracker.service';
+import {
+  DS_COMPONENTS, SidebarNavItem, TabItem, MultiselectOption, ToastService,
+} from '../../shared/ds';
+
+type ToolStatus = 'allow' | 'blocked';
+type BulkState = 'allowed' | 'blocked' | 'mixed';
+
+interface Tool {
+  id: string;
+  name: string;
+  code?: string;
+  hint?: string;
+  status: ToolStatus;
+  /** Tool is switched off at corporate-account level */
+  disabledInCA?: boolean;
+  /** Get document content: user groups it is enabled for (via View permissions) */
+  groups?: string[];
+}
+
+interface Module {
+  id: 'read' | 'write';
+  title: string;
+  open: boolean;
+  menuOpen: boolean;
+  tools: Tool[];
+}
+
+const READ_TOOLS = [
+  'Search documents', 'Get list of documents', 'Summarize document', 'Download documents',
+  'Export document index', 'Get labels and attributes', 'View recycle bin', 'Get participants',
+  'Get groups', 'Get current user', 'Get document permissions', 'Get group permissions',
+  'Get Q&A threads', 'Search Q&A threads', 'Get Q&A settings', 'Get activity logs',
+  'Export activity logs', 'Get permissions report', 'Get projects', 'Get project details',
+  'Get terms of use', 'Get link templates',
+];
+
+const WRITE_TOOLS = [
+  'Upload documents', 'Create folders', 'Copy documents', 'Rename or move documents',
+  'Delete documents', 'Restore documents', 'Delete permanently', 'Add participants',
+  'Update participant', 'Remove participants', 'Create group', 'Edit groups', 'Delete groups',
+  'Ask question', 'Answer question', 'Assign experts', 'Create project', 'Close project',
+  'Cancel project closure',
+];
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+@Component({
+  selector: 'fvdr-mcp-tools-v0',
+  standalone: true,
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS],
+  template: `
+    <div class="page" (click)="closeMenus()">
+
+      <!-- ── Sidebar ── -->
+      <fvdr-sidebar-nav
+        variant="vdr"
+        accountName="Project Alpha"
+        accountMark="PA"
+        [items]="navItems"
+        [(collapsed)]="sidebarCollapsed"
+      />
+
+      <div class="main">
+
+        <!-- ── Header ── -->
+        <header class="top-bar">
+          <nav class="crumbs">
+            <span>Settings</span><fvdr-icon name="chevron-right" />
+            <span>Connections</span><fvdr-icon name="chevron-right" />
+            <strong>MCP tools</strong>
+          </nav>
+          <div class="hdr-actions">
+            <button class="ic-btn" fvdrTooltip="Help" tooltipPosition="bottom" aria-label="Help"><fvdr-icon name="help" /></button>
+            <span class="avatar">TN</span>
+          </div>
+        </header>
+
+        <div class="content">
+          <fvdr-tabs [tabs]="tabs" [(activeId)]="activeTab" />
+
+          <!-- Search (v0: sits where "How it works" used to be) -->
+          <div class="search-row">
+            <fvdr-search placeholder="Search" [(ngModel)]="query" data-track="search" />
+          </div>
+
+          <!-- ── Table ── -->
+          <div class="table">
+            <div class="thead">
+              <button class="exp-btn" (click)="toggleAll(); $event.stopPropagation()"
+                      [fvdrTooltip]="allOpen ? 'Collapse all' : 'Expand all'" tooltipPosition="right"
+                      data-track="toggle-all">
+                <fvdr-icon [name]="allOpen ? 'chevron-up' : 'chevron-down'" />
+              </button>
+              <span class="th-tools">Tools</span>
+              <span class="th-status">Status</span>
+            </div>
+
+            <ng-container *ngFor="let m of modules">
+              <!-- Module header row -->
+              <div class="group-row">
+                <button class="exp-btn" (click)="m.open = !m.open; $event.stopPropagation()"
+                        [attr.data-track]="'toggle-' + m.id">
+                  <fvdr-icon [name]="m.open ? 'chevron-down' : 'chevron-right'" />
+                </button>
+                <span class="group-name">{{ m.title }}</span>
+                <span class="count">{{ m.tools.length }}</span>
+
+                <div class="bulk" (click)="$event.stopPropagation()">
+                  <button class="bulk-btn" [class.bulk-btn--open]="m.menuOpen"
+                          (click)="toggleMenu(m)" [attr.data-track]="'bulk-' + m.id">
+                    <fvdr-icon [name]="bulkIcon(m)" />
+                    {{ bulkLabel(m) }}
+                    <fvdr-icon [name]="m.menuOpen ? 'chevron-up' : 'chevron-down'" />
+                  </button>
+                  <div class="bulk-menu" *ngIf="m.menuOpen">
+                    <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'allowed'"
+                            (click)="applyBulk(m, 'allow')" data-track="bulk-all-allowed">
+                      <fvdr-icon name="finished" /> All allowed
+                    </button>
+                    <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'blocked'"
+                            (click)="applyBulk(m, 'blocked')" data-track="bulk-blocked">
+                      <fvdr-icon name="cancel" /> Blocked
+                    </button>
+                    <button class="bulk-opt bulk-opt--mixed" [class.bulk-opt--sel]="bulkState(m) === 'mixed'"
+                            [disabled]="bulkState(m) !== 'mixed'">
+                      <fvdr-icon name="more" /> Mixed
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tool rows -->
+              <ng-container *ngIf="m.open">
+                <div class="tool-row" *ngFor="let t of visible(m)">
+                  <div class="tool-name">
+                    <span class="tool-title">{{ t.name }}</span>
+                    <code class="tool-code" *ngIf="t.code">{{ t.code }}</code>
+                    <span class="tool-hint" *ngIf="t.hint">{{ t.hint }}</span>
+                  </div>
+
+                  <!-- Get document content: groups enabled via View permissions -->
+                  <div class="tool-groups" *ngIf="t.groups !== undefined" (click)="$event.stopPropagation()">
+                    <ng-container *ngIf="t.groups.length === 0">
+                      <span class="groups-label">Enable with view permissions:</span>
+                      <button class="link-btn" (click)="openGroups(t)" data-track="add-group">
+                        <fvdr-icon name="plus" /> Add group
+                      </button>
+                    </ng-container>
+                    <ng-container *ngIf="t.groups.length > 0">
+                      <span class="groups-label">Enabled for:</span>
+                      <span class="group-chip" *ngFor="let g of t.groups">{{ groupLabel(g) }}</span>
+                      <button class="icon-link" (click)="openGroups(t)" fvdrTooltip="Edit groups" tooltipPosition="top"
+                              aria-label="Edit groups" data-track="edit-groups">
+                        <fvdr-icon name="edit" />
+                      </button>
+                    </ng-container>
+                  </div>
+
+                  <div class="seg" (click)="$event.stopPropagation()"
+                       [fvdrTooltip]="t.disabledInCA ? 'Tool disabled in CA' : ''" tooltipPosition="top">
+                    <button class="seg-btn seg-btn--allow" [class.on]="t.status === 'allow'"
+                            [disabled]="t.disabledInCA" (click)="setStatus(t, 'allow')"
+                            [attr.data-track]="'allow-' + t.id">
+                      <fvdr-icon name="finished" /> Allow
+                    </button>
+                    <button class="seg-btn seg-btn--block" [class.on]="t.status === 'blocked'"
+                            [disabled]="t.disabledInCA" (click)="setStatus(t, 'blocked')"
+                            [attr.data-track]="'block-' + t.id">
+                      <fvdr-icon name="cancel" /> Blocked
+                    </button>
+                  </div>
+                </div>
+              </ng-container>
+            </ng-container>
+
+            <div class="empty" *ngIf="query && noResults">No tools match "{{ query }}"</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prototype scenarios -->
+      <div class="proto-panel" (click)="$event.stopPropagation()">
+        <span class="proto-title">Prototype</span>
+        <label><input type="checkbox" [checked]="docTool.disabledInCA" (change)="toggleCA()" data-track="scenario-ca" />
+          “Get document content” disabled in CA</label>
+      </div>
+    </div>
+
+    <!-- ── Modal: Add / Edit groups ── -->
+    <div class="overlay" *ngIf="groupsTool" (click)="closeGroups()">
+      <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <span>{{ groupsTool.groups?.length ? 'Edit groups' : 'Add groups' }}</span>
+          <button class="ic-btn" (click)="closeGroups()" aria-label="Close" data-track="modal-close"><fvdr-icon name="close" /></button>
+        </div>
+        <p class="modal-text">
+          <strong>{{ groupsTool.name }}</strong> will be allowed to be used by selected user groups only.
+        </p>
+        <fvdr-multiselect label="Groups" placeholder="Select" searchPlaceholder="Search"
+                          [options]="groupOptions" [(values)]="draftGroups" [maxChips]="3" />
+        <div class="modal-note">
+          <fvdr-icon name="info" />
+          <span>Project administrators can later manage integrations in the project settings. <a href="#" (click)="$event.preventDefault()">Learn more</a></span>
+        </div>
+        <div class="modal-foot">
+          <fvdr-btn label="Cancel" variant="secondary" size="m" (clicked)="closeGroups()" />
+          <fvdr-btn label="Confirm" variant="primary" size="m" [disabled]="draftGroups.length === 0"
+                    dataTrack="confirm-groups" (clicked)="confirmGroups()" />
+        </div>
+      </div>
+    </div>
+
+    <fvdr-toast-host />
+  `,
+  styles: [`
+    :host { display: block; }
+    .page { display: flex; height: 100vh; background: var(--color-stone-0, #fff); overflow: hidden;
+            font-family: var(--font-family, 'Open Sans', sans-serif); color: var(--color-text-primary); }
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    .top-bar { height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+               padding: 0 24px; border-bottom: 1px solid var(--color-divider); }
+    .crumbs { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--color-text-secondary); }
+    .crumbs strong { color: var(--color-text-primary); font-weight: 600; }
+    .crumbs fvdr-icon { font-size: 12px; }
+    .hdr-actions { display: flex; align-items: center; gap: 16px; }
+    .ic-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+              border: 0; background: transparent; border-radius: 4px; color: var(--color-stone-900); font-size: 20px; cursor: pointer; }
+    .ic-btn:hover { background: var(--color-hover-bg); }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: #E4E7FA; color: var(--color-stone-900);
+              display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+
+    .content { flex: 1; overflow-y: auto; padding: 24px; }
+    .search-row { display: flex; justify-content: flex-end; margin: 24px 0 16px; }
+    .search-row fvdr-search { width: 304px; }
+
+    .table { width: 100%; }
+    .thead, .group-row, .tool-row { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; }
+    .thead { height: 48px; background: var(--color-stone-300, #ECEEF9); border-radius: 4px; font-size: 14px; font-weight: 600; }
+    .th-tools { flex: 1; }
+    .th-status { width: 176px; }
+    .exp-btn { width: 24px; height: 24px; border: 0; background: transparent; cursor: pointer; border-radius: 4px;
+               color: var(--color-stone-900); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+    .exp-btn:hover { background: var(--color-hover-bg); }
+
+    .group-row { height: 64px; background: var(--color-stone-200, #F7F7F7); }
+    .group-name { font-weight: 600; font-size: 15px; }
+    .count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; background: #E4E7FA;
+             display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+
+    .bulk { position: relative; margin-left: auto; width: 176px; }
+    .bulk-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+                border: 1px solid var(--color-stone-500); background: #fff; border-radius: 4px; font: inherit; font-size: 14px; }
+    .bulk-btn--open { background: var(--color-stone-300, #ECEEF9); }
+    .bulk-btn fvdr-icon { font-size: 14px; }
+    .bulk-menu { position: absolute; top: 36px; left: 0; z-index: 20; width: 172px; padding: 4px 0; background: #fff;
+                 border-radius: 4px; box-shadow: 0 4px 16px rgba(31,33,41,.16); }
+    .bulk-opt { width: 100%; height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border: 0;
+                background: #fff; font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+    .bulk-opt:hover:not(:disabled) { background: var(--color-hover-bg); }
+    .bulk-opt--sel { background: var(--color-primary-50, #EBF8EF); }
+    .bulk-opt:disabled { cursor: default; color: var(--color-text-primary); }
+    .bulk-opt--mixed:disabled:not(.bulk-opt--sel) { color: var(--color-text-disabled); }
+    .bulk-opt--sel fvdr-icon { color: var(--color-primary-500); }
+
+    .tool-row { height: 64px; padding-left: 48px; }
+    .tool-row:nth-of-type(odd) { background: transparent; }
+    .tool-name { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; max-width: 420px; }
+    .tool-title { font-size: 14px; }
+    .tool-code { font-family: 'DM Mono', ui-monospace, monospace; font-size: 11px; padding: 0 4px; border-radius: 4px; background: #E4E7FA; }
+    .tool-hint { flex-basis: 100%; font-size: 12px; color: var(--color-text-secondary); }
+
+    .tool-groups { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+    .groups-label { color: var(--color-text-primary); }
+    .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; cursor: pointer;
+                color: var(--color-primary-500); font: inherit; font-size: 14px; }
+    .link-btn:hover { color: var(--color-primary-600); }
+    .group-chip { height: 24px; padding: 0 8px; border-radius: 12px; background: #E4E7FA; font-size: 13px; display: inline-flex; align-items: center; }
+    .icon-link { border: 0; background: transparent; color: var(--color-primary-500); cursor: pointer; font-size: 16px; }
+    .tool-row .seg { margin-left: auto; }
+    .tool-groups ~ .seg { margin-left: 0; }
+
+    .seg { width: 176px; display: inline-flex; flex-shrink: 0; }
+    .seg-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px;
+               border: 1px solid var(--color-stone-400); background: #fff; color: var(--color-text-primary); cursor: pointer; }
+    .seg-btn:first-child { border-radius: 4px 0 0 4px; }
+    .seg-btn:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+    .seg-btn fvdr-icon { font-size: 14px; }
+    .seg-btn.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); }
+    .seg-btn.on fvdr-icon { color: var(--color-primary-500); }
+    .seg-btn--block.on { border-left: 1px solid var(--color-primary-500); }
+    .seg-btn--block.on:not(.seg-btn--allow) { background: #fff; border-color: var(--color-stone-900); }
+    .seg-btn:disabled { color: var(--color-text-disabled); cursor: not-allowed; background: #fff; border-color: var(--color-stone-400); }
+    .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
+    .empty { padding: 48px; text-align: center; color: var(--color-text-secondary); }
+
+    .proto-panel { position: fixed; right: 16px; bottom: 16px; z-index: 30; padding: 10px 12px; background: #fff; border-radius: 8px;
+                   box-shadow: 0 2px 12px rgba(31,33,41,.18); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+    .proto-title { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-secondary); }
+    .proto-panel label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+    .overlay { position: fixed; inset: 0; z-index: 100; background: rgba(31,33,41,.5); display: flex; align-items: center; justify-content: center; }
+    .modal { width: 512px; padding: 24px; background: #fff; border-radius: 4px; box-shadow: 0 8px 32px rgba(31,33,41,.24);
+             display: flex; flex-direction: column; gap: 16px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 600; }
+    .modal-text { margin: 0; font-size: 16px; line-height: 1.5; }
+    .modal-note { display: flex; gap: 12px; padding: 12px; background: var(--color-stone-200, #F7F7F7); border-radius: 4px; font-size: 14px; line-height: 1.5; }
+    .modal-note a { color: var(--color-primary-500); text-decoration: none; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; }
+  `],
+})
+export class McpToolsV0Component implements OnInit, OnDestroy {
+  private tracker = inject(TrackerService);
+  private toast = inject(ToastService);
+
+  sidebarCollapsed = false;
+  query = '';
+  tabs: TabItem[] = [
+    { id: 'integrations', label: 'Integrations' },
+    { id: 'mcp', label: 'MCP tools' },
+    { id: 'ai', label: 'Ideals AI' },
+  ];
+  activeTab = 'mcp';
+
+  navItems: SidebarNavItem[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: 'nav-overview', iconActive: 'nav-overview-active' },
+    { id: 'documents', label: 'Documents', icon: 'documents', iconActive: 'documents-active' },
+    { id: 'participants', label: 'Participants', icon: 'nav-participants', iconActive: 'nav-participants-active' },
+    { id: 'permissions', label: 'Permissions', icon: 'nav-permissions', iconActive: 'nav-permissions-active' },
+    { id: 'reports', label: 'Reports', icon: 'nav-reports', iconActive: 'nav-reports-active' },
+    { id: 'settings', label: 'Settings', icon: 'nav-settings', iconActive: 'nav-settings-active', active: true },
+  ];
+
+  readonly groupOptions: MultiselectOption[] = [
+    { value: 'blue', label: 'Blue team' },
+    { value: 'green', label: 'Green Co' },
+    { value: 'red', label: 'Red Co' },
+    { value: 'yellow', label: 'Yellow team' },
+    { value: 'admins', label: 'Administrators' },
+  ];
+
+  docTool: Tool = {
+    id: 'get-document-content', name: 'Get document content', code: 'read_file_content',
+    hint: 'Available for the download permissions', status: 'allow', groups: [],
+  };
+
+  modules: Module[] = [
+    {
+      id: 'read', title: 'Read-only', open: true, menuOpen: false,
+      tools: [this.docTool, ...READ_TOOLS.map(n => ({ id: slug(n), name: n, status: 'allow' as ToolStatus }))],
+    },
+    {
+      id: 'write', title: 'Write', open: false, menuOpen: false,
+      tools: WRITE_TOOLS.map(n => ({ id: slug(n), name: n, status: 'allow' as ToolStatus })),
+    },
+  ];
+
+  groupsTool: Tool | null = null;
+  draftGroups: string[] = [];
+
+  get allOpen(): boolean { return this.modules.every(m => m.open); }
+  get noResults(): boolean { return this.modules.every(m => this.visible(m).length === 0); }
+
+  visible(m: Module): Tool[] {
+    const q = this.query.trim().toLowerCase();
+    return q ? m.tools.filter(t => t.name.toLowerCase().includes(q)) : m.tools;
+  }
+
+  toggleAll(): void {
+    const open = !this.allOpen;
+    this.modules.forEach(m => (m.open = open));
+  }
+
+  bulkState(m: Module): BulkState {
+    const n = m.tools.filter(t => t.status === 'allow').length;
+    return n === m.tools.length ? 'allowed' : n === 0 ? 'blocked' : 'mixed';
+  }
+  bulkLabel(m: Module): string {
+    const s = this.bulkState(m);
+    return s === 'allowed' ? 'All allowed' : s === 'blocked' ? 'Blocked' : 'Mixed';
+  }
+  bulkIcon(m: Module): 'finished' | 'cancel' | 'more' {
+    const s = this.bulkState(m);
+    return s === 'allowed' ? 'finished' : s === 'blocked' ? 'cancel' : 'more';
+  }
+
+  toggleMenu(m: Module): void {
+    const was = m.menuOpen;
+    this.closeMenus();
+    m.menuOpen = !was;
+  }
+  closeMenus(): void { this.modules.forEach(x => (x.menuOpen = false)); }
+
+  applyBulk(m: Module, status: ToolStatus): void {
+    m.tools.filter(t => !t.disabledInCA).forEach(t => (t.status = status));
+    m.menuOpen = false;
+    this.toast.show({ variant: 'success', message: 'Settings updated', duration: 3000 });
+  }
+
+  setStatus(t: Tool, s: ToolStatus): void {
+    if (t.disabledInCA || t.status === s) return;
+    t.status = s;
+    this.toast.show({ variant: 'success', message: 'Settings updated', duration: 3000 });
+  }
+
+  toggleCA(): void {
+    this.docTool.disabledInCA = !this.docTool.disabledInCA;
+    if (this.docTool.disabledInCA) this.docTool.status = 'blocked';
+  }
+
+  groupLabel(v: string): string { return this.groupOptions.find(o => o.value === v)?.label ?? v; }
+
+  openGroups(t: Tool): void {
+    this.groupsTool = t;
+    this.draftGroups = [...(t.groups ?? [])];
+  }
+  closeGroups(): void { this.groupsTool = null; }
+  confirmGroups(): void {
+    if (!this.groupsTool) return;
+    this.groupsTool.groups = [...this.draftGroups];
+    this.groupsTool = null;
+    this.toast.show({ variant: 'success', message: 'Settings updated', duration: 3000 });
+    this.tracker.trackTask('mcp-tools-v0', 'task_complete');
+  }
+
+  ngOnInit(): void { this.tracker.trackPageView('mcp-tools-v0'); }
+  ngOnDestroy(): void { this.tracker.destroyListeners(); }
+}
