@@ -309,16 +309,11 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                             <fvdr-chip *ngIf="r.rules.doNotRedact.length" [label]="r.rules.doNotRedact.length + (r.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
                             <fvdr-chip *ngIf="r.rules.keywords.length" [label]="r.rules.keywords.length + (r.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
                           </div>
-                          <small class="tl__text">{{ r.files.length }} {{ r.files.length === 1 ? 'file' : 'files' }} in this run</small>
                           <fvdr-inline-message *ngIf="store.templateChangedAfter(r) as on" class="run__info" variant="info" size="s"
                                                [text]="'The template was changed on ' + on + '. Rules are shown as they were at the time of this run.'"></fvdr-inline-message>
                         </ng-container>
                         <ng-container *ngIf="it.ev as e">
                           <small class="tl__text" *ngIf="histText(it) as t">{{ t }}</small>
-                          <ul class="tl__list" *ngIf="e.kind === 'edit' || e.kind === 'auto'">
-                            <li *ngFor="let x of e.items | slice:0:3"><span class="tl__op" [class.tl__op--add]="x.op === '+'">{{ x.op === '+' ? '+' : '−' }}</span>{{ x.text }}</li>
-                            <li class="tl__more" *ngIf="e.items.length > 3">and {{ e.items.length - 3 }} more</li>
-                          </ul>
                         </ng-container>
                         <span class="tl__who">
                           <span class="tl__bot" *ngIf="it.user === autoUser"><fvdr-icon name="clock"></fvdr-icon></span>
@@ -618,11 +613,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tl__body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
     .tl__title { font-weight: var(--font-weight-semi); line-height: var(--space-6); }
     .tl__doc, .tl__text { color: var(--color-text-secondary); }
-    .tl__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); color: var(--color-text-secondary); }
-    .tl__list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tl__op { display: inline-block; width: var(--space-4); color: var(--color-error-600); }
-    .tl__op--add { color: var(--color-primary-600); }
-    .tl__more { padding-left: var(--space-4); }
     .tl__who { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
     .tl__bot { display: grid; place-items: center; width: var(--avatar-sm); height: var(--avatar-sm); border-radius: 50%; background: var(--color-stone-300); color: var(--color-text-secondary); }
     .tl__end { margin: 0; padding-left: calc(var(--space-6) + var(--space-3)); color: var(--color-text-placeholder); }
