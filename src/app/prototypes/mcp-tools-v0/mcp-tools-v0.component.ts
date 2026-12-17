@@ -155,6 +155,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </ng-container>
                     <ng-container *ngIf="t.groups.length > 0">
                       <span class="groups-label">Enable with view permissions:</span>
+                      <span class="groups-actions">
                       <span class="pop-host" (mouseenter)="showPopover(t)" (mouseleave)="hidePopover()">
                         <button class="link-btn link-btn--plain" (click)="openGroups(t)" (focus)="showPopover(t)" (blur)="hidePopover()" data-track="groups-count">
                           {{ t.groups.length }} /{{ groupOptions.length }} groups
@@ -172,6 +173,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                               aria-label="Edit groups" data-track="edit-groups">
                         <fvdr-icon name="edit" />
                       </button>
+                      </span>
                     </ng-container>
                   </div>
 
@@ -309,6 +311,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; cursor: pointer;
                 color: var(--color-primary-500); font: inherit; font-size: 14px; }
     .link-btn:hover { color: var(--color-primary-600); }
+    .groups-actions { display: inline-flex; align-items: center; gap: 8px; }
     .pop-host { position: relative; display: inline-flex; }
     .link-btn--plain { padding: 0; }
     .popover { position: absolute; top: 100%; left: 0; z-index: 40; margin-top: 8px; width: 300px; background: #fff;
@@ -334,11 +337,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .seg-btn:disabled { color: var(--color-text-disabled); cursor: not-allowed; background: #fff; border-color: var(--color-stone-400); }
     .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
     /* small screens: statuses are icon-only (labels move to tooltips) */
-    .page--compact .tool-row--groups { display: grid; grid-template-columns: 1fr var(--status-w); column-gap: 12px; row-gap: 4px;
-                                       align-items: center; height: auto; min-height: 64px; padding-top: 12px; padding-bottom: 12px; }
-    .page--compact .tool-row--groups .tool-name { grid-column: 1; grid-row: 1; max-width: none; }
-    .page--compact .tool-row--groups .tool-groups { grid-column: 1; grid-row: 2; flex-wrap: wrap; row-gap: 0; }
-    .page--compact .tool-row--groups .seg { grid-column: 2; grid-row: 1 / span 2; margin-left: 0; align-self: center; }
+    /* groups setting keeps its own column; the button/link goes under the "Enable with view permissions:" text */
+    .page--compact .tool-row--groups .tool-groups { flex-direction: column; align-items: flex-start; gap: 0; white-space: normal; }
+    .page--compact .tool-row--groups .groups-label { line-height: 20px; }
+    .page--compact .tool-row--groups .link-btn { height: 24px; }
+    .page--compact .tool-row--groups .icon-btn { width: 24px; height: 24px; }
     .page--compact .btn-text { display: none; }
     .page--compact .seg-btn { flex: 1; justify-content: center; padding: 0; gap: 0; }
     .page--compact .bulk-btn { padding: 0 8px; gap: 4px; }
