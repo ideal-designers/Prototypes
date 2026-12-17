@@ -46,6 +46,7 @@ const WRITE_TOOLS = [
   'Cancel project closure',
 ];
 
+const GROUP_ICON = '#6D81DC';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 @Component({
@@ -153,7 +154,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </ng-container>
                     <ng-container *ngIf="t.groups.length > 0">
                       <span class="groups-label">Enabled for:</span>
-                      <span class="group-chip" *ngFor="let g of t.groups">{{ groupLabel(g) }}</span>
+                      <span class="group-chip" *ngFor="let g of t.groups"><fvdr-icon name="user" />{{ groupLabel(g) }}</span>
                       <button class="icon-link" (click)="openGroups(t)" fvdrTooltip="Edit groups" tooltipPosition="top"
                               aria-label="Edit groups" data-track="edit-groups">
                         <fvdr-icon name="edit" />
@@ -281,7 +282,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; cursor: pointer;
                 color: var(--color-primary-500); font: inherit; font-size: 14px; }
     .link-btn:hover { color: var(--color-primary-600); }
-    .group-chip { height: 24px; padding: 0 8px; border-radius: 12px; background: #E4E7FA; font-size: 13px; display: inline-flex; align-items: center; }
+    .group-chip { height: 28px; padding: 0 12px; gap: 8px; border-radius: 8px; background: var(--color-stone-300, #ECEEF9); font-size: 14px; display: inline-flex; align-items: center; }
+    .group-chip fvdr-icon { font-size: 16px; color: #6D81DC; }
     .icon-link { border: 0; background: transparent; color: var(--color-primary-500); cursor: pointer; font-size: 16px; }
     .tool-row .seg { margin-left: auto; }
     .tool-groups ~ .seg { margin-left: 0; }
@@ -343,11 +345,11 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   ];
 
   readonly groupOptions: MultiselectOption[] = [
-    { value: 'blue', label: 'Blue team' },
-    { value: 'green', label: 'Green Co' },
-    { value: 'red', label: 'Red Co' },
-    { value: 'yellow', label: 'Yellow team' },
-    { value: 'admins', label: 'Administrators' },
+    { value: 'blue', label: 'Blue team', icon: 'user', iconColor: GROUP_ICON },
+    { value: 'green', label: 'Green Co', icon: 'user', iconColor: GROUP_ICON },
+    { value: 'red', label: 'Red Co', icon: 'user', iconColor: GROUP_ICON },
+    { value: 'yellow', label: 'Yellow team', icon: 'user', iconColor: GROUP_ICON },
+    { value: 'admins', label: 'Administrators', icon: 'user', iconColor: GROUP_ICON },
   ];
 
   docTool: Tool = {
