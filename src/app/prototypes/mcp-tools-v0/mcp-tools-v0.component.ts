@@ -262,8 +262,10 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
     .group-row { height: 64px; background: var(--color-bg-subtle, #FBFBFB); }
     .rot { display: inline-flex; transform: rotate(180deg); }
-    .group-name { font-weight: 600; font-size: 15px; }
-    .count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; background: var(--color-stone-300, #ECEEF9);
+    .group-name { font-weight: 600; font-size: 14px; line-height: 20px; }
+    /* other tabs are not part of this prototype: not clickable, but keep the normal look */
+    fvdr-tabs ::ng-deep .tab-item:disabled { opacity: 1; cursor: default; }
+    .count { height: 24px; padding: 0 7.5px; border-radius: 16px; background: var(--color-stone-300, #ECEEF9);
              display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
 
     .bulk { position: relative; margin-left: auto; width: 176px; }
@@ -341,9 +343,9 @@ export class McpToolsV0Component implements OnInit, OnDestroy {
   sidebarCollapsed = false;
   query = '';
   tabs: TabItem[] = [
-    { id: 'integrations', label: 'Integrations' },
+    { id: 'integrations', label: 'Integrations', disabled: true },
     { id: 'mcp', label: 'MCP tools' },
-    { id: 'ai', label: 'Ideals AI' },
+    { id: 'ai', label: 'Ideals AI', disabled: true },
   ];
   activeTab = 'mcp';
 
