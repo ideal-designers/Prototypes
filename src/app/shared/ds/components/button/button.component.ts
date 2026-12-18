@@ -41,7 +41,7 @@ export type ButtonSize = 's' | 'm' | 'l';
       [disabled]="disabled || loading"
       [attr.data-track]="dataTrack"
       [attr.aria-label]="iconOnly && !label ? ariaLabel : null"
-      [fvdrTooltip]="iconOnly && !label ? ariaLabel : ''"
+      [fvdrTooltip]="iconOnly && !label && !noTooltip ? ariaLabel : ''"
       (click)="!disabled && !loading && clicked.emit($event)"
     >
       <span *ngIf="loading" class="btn__spinner"></span>
@@ -215,6 +215,7 @@ export class ButtonComponent {
   @Input() iconName?: FvdrIconName; // preferred: DS icon name
   @Input() iconOnly = false;        // square icon button (no label)
   @Input() ariaLabel = '';          // accessible name for icon-only buttons
+  @Input() noTooltip = false;       // icon-only buttons show ariaLabel as a tooltip unless this is set
   @Input() dataTrack?: string;
   @Output() clicked = new EventEmitter<MouseEvent>();
 }

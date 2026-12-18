@@ -162,7 +162,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                 </span>
               </ng-container>
               <span class="chg" *ngIf="actMode === 'more'" (click)="$event.stopPropagation()">
-                <fvdr-btn variant="secondary" iconName="more" [iconOnly]="true" ariaLabel="More" (clicked)="actMenu = !actMenu"></fvdr-btn>
+                <fvdr-btn variant="secondary" iconName="more" [iconOnly]="true" ariaLabel="More" [noTooltip]="true" (clicked)="actMenu = !actMenu"></fvdr-btn>
                 <fvdr-droplist *ngIf="actMenu" class="chg__drop" [items]="moreItems(v.acts)" [minWidth]="200" (itemClick)="onActMenu($event)"></fvdr-droplist>
               </span>
             </ng-container>
@@ -203,6 +203,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               <span class="h h--rs" *ngFor="let c of shownCols" [class.th-hover]="hoverCol?.id === c.id" [class.th-active]="resizingCol === c.id"
                     (mouseenter)="colEnter($event, c.id)" (mouseleave)="colLeave()">{{ c.label }}
                 <ng-container *ngTemplateOutlet="rsHandle; context: { id: c.id, label: c.label }"></ng-container></span>
+              <span></span>
               <span class="h h--end" (click)="$event.stopPropagation()">
                 <button type="button" class="ico" fvdrTooltip="Column settings" (click)="colsOpen = !colsOpen"><fvdr-icon name="column-settings"></fvdr-icon></button>
                 <div class="cols" *ngIf="colsOpen">
@@ -395,11 +396,14 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <span *ngSwitchCase="'pages'" class="upd">{{ pagesWithMarks(r.node) }}</span>
           <span *ngSwitchCase="'exceptions'" class="upd">{{ exceptionsOf(r.node) }}</span>
         </ng-container>
+        <span></span>
+        <span class="lastc" [class.lastc--open]="menuRow === r.node.id">
         <span class="acts" [class.acts--open]="menuRow === r.node.id" (click)="$event.stopPropagation()">
           <ng-container *ngIf="rowMenu(r.node) as items">
             <button type="button" class="act" *ngIf="items.length" aria-label="More actions" (click)="tplPop = null; menuRow = menuRow === r.node.id ? null : r.node.id"><fvdr-icon name="more"></fvdr-icon></button>
             <fvdr-droplist *ngIf="menuRow === r.node.id && items.length" class="rowmenu" [items]="items" [minWidth]="220" (itemClick)="onRowMenu(r.node, $event)"></fvdr-droplist>
           </ng-container>
+        </span>
         </span>
       </div>
     </ng-template>
@@ -570,7 +574,14 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tbl__in { position: relative; min-width: max-content; }
     .tbl--docs .grid--head { position: sticky; top: 0; z-index: 5; }
     /* the column-settings button stays reachable while the table is scrolled sideways */
-    .tbl--docs .grid--head > .h--end { position: sticky; right: 0; align-self: stretch; background: var(--color-stone-200); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; z-index: 6; }
+    .tbl--docs .grid { padding-right: 0; }
+    .tbl--docs .grid--head > .h--end { position: sticky; right: 0; align-self: stretch; justify-content: center; width: 48px; padding: 0; background: var(--color-stone-200); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; z-index: 6; }
+    /* last column: 48px (16px icon + 16px each side), pinned to the right edge of the table */
+    .lastc { position: sticky; right: 0; z-index: 1; display: flex; align-items: center; justify-content: center; align-self: stretch; width: 48px; background: var(--color-stone-0); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    .lastc--open { z-index: 20; }
+    .newsec .lastc { background: var(--color-stone-100); }
+    .grid--row:hover > .lastc { background: var(--color-hover-bg); }
+    .grid--sel > .lastc, .grid--on > .lastc, .grid--sel:hover > .lastc, .grid--on:hover > .lastc { background: var(--color-selected-row); }
     .tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
     .search { width: 320px; flex: 0 0 auto; }
     .sel { font-size: var(--font-size-base); color: var(--color-text-secondary); white-space: nowrap; }
@@ -1056,7 +1067,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
 
   // columns
   get shownCols() { return COLS.filter(c => this.colsOn[c.id] && (!this.drawer || COMPACT_COLS.includes(c.id))); }
-  get gridCols(): string { return `40px ${this.colWidths['name']}px ${this.shownCols.map(c => this.colWidths[c.id] + 'px').join(' ')} 48px`; }
+  get gridCols(): string { return `40px ${this.colWidths['name']}px ${this.shownCols.map(c => this.colWidths[c.id] + 'px').join(' ')} minmax(0, 1fr) 48px`; }
 
   // ── Column resize ────────────────────────────────────────────────────────
   colWidths: Record<string, number> = this.loadColWidths();
@@ -1078,7 +1089,8 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const cell = e.currentTarget as HTMLElement;
     const tbl = cell.closest('.tbl--docs') as HTMLElement | null;
     if (!tbl) return;
-    this.hoverCol = { id, left: cell.offsetLeft - 0, width: cell.offsetWidth, height: tbl.scrollHeight };
+    // the header cell is pulled 12px left of its grid track; the lines sit in the middle of the 8px gaps, where the drag handle is
+    this.hoverCol = { id, left: cell.offsetLeft + 12 - 4, width: this.colWidths[id] + 8, height: tbl.scrollHeight };
   }
   colLeave(): void { if (!this.resizingCol) this.hoverCol = null; }
   startColResize(e: MouseEvent, id: string): void {
@@ -1091,7 +1103,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   private onColMove = (e: MouseEvent): void => {
     const id = this.resizingCol; if (!id) return;
     this.colWidths = { ...this.colWidths, [id]: this.clampCol(id, this.colW0 + e.clientX - this.colX) };
-    if (this.hoverCol && this.hoverCol.id === id) this.hoverCol = { ...this.hoverCol, width: this.colWidths[id] };
+    if (this.hoverCol && this.hoverCol.id === id) this.hoverCol = { ...this.hoverCol, width: this.colWidths[id] + 8 };
   };
   private onColUp = (): void => {
     this.saveColWidths();
