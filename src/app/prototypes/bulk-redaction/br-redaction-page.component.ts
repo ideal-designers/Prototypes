@@ -29,6 +29,14 @@ const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
   { id: 'templates', label: 'Source', width: '280px' }, { id: 'last', label: 'Last run', width: '120px' },
   { id: 'pages', label: 'Pages with marks', width: '150px' },
 ];
+/** Column widths (px) — the rules of the column-resize pattern: every column has a default, a minimum and a maximum. */
+const COL_W: Record<string, { def: number; min: number; max: number }> = {
+  name: { def: 280, min: 160, max: 720 }, status: { def: 180, min: 140, max: 320 }, marks: { def: 80, min: 70, max: 200 },
+  templates: { def: 260, min: 160, max: 520 }, last: { def: 130, min: 100, max: 240 }, pages: { def: 140, min: 110, max: 260 },
+};
+/** With the side drawer open the table keeps only its core columns. */
+const COMPACT_COLS = ['status', 'marks'];
+const COLS_KEY = 'fvdr-bulk-redaction:col-widths';
 const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', label: 'Status', locked: true }, { id: 'docs', label: 'Documents' }, { id: 'added', label: 'Added on' }];
 
 /**
@@ -125,7 +133,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="col">
         <fvdr-tabs class="tabs" [tabs]="tabs" [activeId]="tab" (tabChange)="setTab($any($event))"></fvdr-tabs>
 
-        <div class="body" *ngIf="vm as v">
+        <div class="body" [class.body--fit]="tab === 'documents'" *ngIf="vm as v">
           <div class="tools" #tools *ngIf="tab !== 'sync'">
             <fvdr-btn label="New redaction" variant="primary" iconName="plus" (clicked)="startWizard()"></fvdr-btn>
 
@@ -185,11 +193,16 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </div>
 
           <!-- ───────── Documents tab ───────── -->
-          <div class="tbl" *ngIf="tab === 'documents'">
+          <div class="tbl tbl--docs" *ngIf="tab === 'documents'" [class.is-col-resizing]="!!resizingCol">
+           <div class="tbl__in">
             <div class="grid grid--head" [style.grid-template-columns]="gridCols">
               <span><fvdr-checkbox [checked]="v.allChecked" [indeterminate]="checked.size > 0 && !v.allChecked" (checkedChange)="checkAll($event, v)"></fvdr-checkbox></span>
-              <span class="h">Name</span>
-              <span class="h" *ngFor="let c of shownCols">{{ c.label }}</span>
+              <span class="h h--rs" [class.th-hover]="hoverCol?.id === 'name'" [class.th-active]="resizingCol === 'name'"
+                    (mouseenter)="colEnter($event, 'name')" (mouseleave)="colLeave()">Name
+                <ng-container *ngTemplateOutlet="rsHandle; context: { id: 'name', label: 'Name' }"></ng-container></span>
+              <span class="h h--rs" *ngFor="let c of shownCols" [class.th-hover]="hoverCol?.id === c.id" [class.th-active]="resizingCol === c.id"
+                    (mouseenter)="colEnter($event, c.id)" (mouseleave)="colLeave()">{{ c.label }}
+                <ng-container *ngTemplateOutlet="rsHandle; context: { id: c.id, label: c.label }"></ng-container></span>
               <span class="h h--end" (click)="$event.stopPropagation()">
                 <button type="button" class="ico" fvdrTooltip="Column settings" (click)="colsOpen = !colsOpen"><fvdr-icon name="column-settings"></fvdr-icon></button>
                 <div class="cols" *ngIf="colsOpen">
@@ -207,6 +220,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             </ng-container>
             <ng-container *ngFor="let r of v.rest; trackBy: trackRow"><ng-container *ngTemplateOutlet="docRow; context: { r: r }"></ng-container></ng-container>
             <p class="none" *ngIf="!v.fresh.length && !v.rest.length">Nothing matches this filter.</p>
+
+            <ng-container *ngIf="hoverCol as hc">
+              <div class="colline" [class.colline--on]="resizingCol === hc.id" [style.left.px]="hc.left" [style.height.px]="hc.height"></div>
+              <div class="colline" [class.colline--on]="resizingCol === hc.id" [style.left.px]="hc.left + hc.width" [style.height.px]="hc.height"></div>
+            </ng-container>
+           </div>
           </div>
 
           <!-- ───────── Marks tab ───────── -->
@@ -406,6 +425,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                 </div>
               </ng-container>
     </ng-template>
+    <!-- drag handle on the right edge of a header cell: drag = resize, double-click = reset, arrows = nudge -->
+    <ng-template #rsHandle let-id="id" let-label="label">
+      <span class="rs" [class.rs--on]="resizingCol === id" role="separator" aria-orientation="vertical" tabindex="0"
+            [attr.aria-label]="'Resize column ' + label" (mousedown)="startColResize($event, id)" (keydown)="onColKey($event, id)"
+            (dblclick)="resetCol(id)" (click)="$event.stopPropagation()"></span>
+    </ng-template>
     <ng-template #dash><span class="dash">—</span></ng-template>
     <ng-template #mchips let-d="d" let-a="a" let-f="f">
       <fvdr-status-chip *ngIf="d" status="draft" [label]="'Draft ' + d"></fvdr-status-chip><em class="mfresh" *ngIf="d && f">+{{ f }}</em>
@@ -538,6 +563,14 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .tabs { display: block; padding: var(--space-4) var(--space-6) 0; flex-shrink: 0; }
     .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-12); }
+    /* Documents: the table itself scrolls (both ways) under a sticky header; the toolbar and chips stay put */
+    .body--fit { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+    .body--fit > * { flex: 0 0 auto; }
+    .body--fit > .tbl--docs { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: var(--space-12); }
+    .tbl__in { position: relative; min-width: max-content; }
+    .tbl--docs .grid--head { position: sticky; top: 0; z-index: 5; }
+    /* the column-settings button stays reachable while the table is scrolled sideways */
+    .tbl--docs .grid--head > .h--end { position: sticky; right: 0; align-self: stretch; background: var(--color-stone-200); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; z-index: 6; }
     .tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
     .search { width: 320px; flex: 0 0 auto; }
     .sel { font-size: var(--font-size-base); color: var(--color-text-secondary); white-space: nowrap; }
@@ -559,6 +592,17 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid--head { position: relative; min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
     .h { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .h--end { justify-content: flex-end; position: relative; }
+    .h--rs { position: relative; align-self: stretch; padding-left: var(--space-3); margin-left: calc(-1 * var(--space-3)); border-radius: var(--radius-sm); white-space: nowrap; }
+    .th-hover { background: var(--color-hover-bg); }
+    .th-active { background: var(--chip-bg-green); }
+    .rs { position: absolute; top: 0; bottom: 0; right: -7px; width: 6px; cursor: col-resize; z-index: 2; outline: none; }
+    .rs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); background: transparent; transition: background .12s ease, width .12s ease; }
+    .rs:hover::after, .rs:focus-visible::after { background: var(--color-primary-500); }
+    .rs--on::after { width: 3px; background: var(--color-primary-500); }
+    .colline { position: absolute; top: 0; width: 1px; background: var(--color-divider); pointer-events: none; z-index: 4; }
+    .colline--on { background: var(--color-primary-500); }
+    .is-col-resizing { cursor: col-resize; user-select: none; }
+    @media (max-width: 767px) { .rs { display: none; } }
     .exp { display: inline-flex; border: none; background: transparent; cursor: pointer; padding: var(--space-1); border-radius: var(--radius-sm); color: var(--color-text-secondary); }
     .exp:hover { background: var(--color-hover-bg); }
     .grid--row { cursor: pointer; border-radius: var(--radius-sm); min-height: 48px; }
@@ -741,7 +785,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     this.crumbs();
   }
   ngAfterViewInit(): void { this.ro = new ResizeObserver(() => this.measure()); if (this.observed) this.ro.observe(this.observed); }
-  ngOnDestroy(): void { this.ro?.disconnect(); }
+  ngOnDestroy(): void { this.ro?.disconnect(); document.removeEventListener('mousemove', this.onColMove); document.removeEventListener('mouseup', this.onColUp); }
 
   private observe(el?: HTMLElement): void {
     if (el === this.observed) return;
@@ -1010,8 +1054,60 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   doRemoveRule(): void { if (this.removeRuleFor) this.store.removeRule(this.removeRuleFor.id); this.removeRuleFor = null; this.toast.show({ variant: 'success', message: 'Auto-detect rule removed', duration: 4000 }); }
 
   // columns
-  get shownCols() { return COLS.filter(c => this.colsOn[c.id] && !(this.drawer && c.id === 'last')); }
-  get gridCols(): string { return `40px minmax(220px, 1fr) ${this.shownCols.map(c => c.width).join(' ')} 48px`; }
+  get shownCols() { return COLS.filter(c => this.colsOn[c.id] && (!this.drawer || COMPACT_COLS.includes(c.id))); }
+  get gridCols(): string { return `40px ${this.colWidths['name']}px ${this.shownCols.map(c => this.colWidths[c.id] + 'px').join(' ')} 48px`; }
+
+  // ── Column resize ────────────────────────────────────────────────────────
+  colWidths: Record<string, number> = this.loadColWidths();
+  resizingCol: string | null = null;
+  hoverCol: { id: string; left: number; width: number; height: number } | null = null;
+  private colX = 0;
+  private colW0 = 0;
+  private loadColWidths(): Record<string, number> {
+    const out: Record<string, number> = {};
+    let saved: Record<string, number> = {};
+    try { saved = JSON.parse(localStorage.getItem(COLS_KEY) || '{}'); } catch { /* ignore */ }
+    for (const [id, r] of Object.entries(COL_W)) out[id] = typeof saved[id] === 'number' ? Math.min(r.max, Math.max(r.min, saved[id])) : r.def;
+    return out;
+  }
+  private saveColWidths(): void { try { localStorage.setItem(COLS_KEY, JSON.stringify(this.colWidths)); } catch { /* ignore */ } }
+  private clampCol(id: string, v: number): number { const r = COL_W[id]; return Math.min(r.max, Math.max(r.min, Math.round(v))); }
+  colEnter(e: MouseEvent, id: string): void {
+    if (this.resizingCol) return;
+    const cell = e.currentTarget as HTMLElement;
+    const tbl = cell.closest('.tbl--docs') as HTMLElement | null;
+    if (!tbl) return;
+    this.hoverCol = { id, left: cell.offsetLeft - 0, width: cell.offsetWidth, height: tbl.scrollHeight };
+  }
+  colLeave(): void { if (!this.resizingCol) this.hoverCol = null; }
+  startColResize(e: MouseEvent, id: string): void {
+    e.preventDefault(); e.stopPropagation();
+    this.resizingCol = id; this.colX = e.clientX; this.colW0 = this.colWidths[id];
+    document.body.style.cursor = 'col-resize';
+    document.addEventListener('mousemove', this.onColMove);
+    document.addEventListener('mouseup', this.onColUp);
+  }
+  private onColMove = (e: MouseEvent): void => {
+    const id = this.resizingCol; if (!id) return;
+    this.colWidths = { ...this.colWidths, [id]: this.clampCol(id, this.colW0 + e.clientX - this.colX) };
+    if (this.hoverCol && this.hoverCol.id === id) this.hoverCol = { ...this.hoverCol, width: this.colWidths[id] };
+  };
+  private onColUp = (): void => {
+    this.saveColWidths();
+    this.resizingCol = null; this.hoverCol = null;
+    document.body.style.cursor = '';
+    document.removeEventListener('mousemove', this.onColMove);
+    document.removeEventListener('mouseup', this.onColUp);
+  };
+  onColKey(e: KeyboardEvent, id: string): void {
+    const step = e.shiftKey ? 32 : 8;
+    const d = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+    if (!d) return;
+    e.preventDefault();
+    this.colWidths = { ...this.colWidths, [id]: this.clampCol(id, this.colWidths[id] + d) };
+    this.saveColWidths();
+  }
+  resetCol(id: string): void { this.colWidths = { ...this.colWidths, [id]: COL_W[id].def }; this.saveColWidths(); this.hoverCol = null; }
   pagesWithMarks(n: DocNode): string {
     const p = new Set<string>();
     this.tracked(n).forEach(i => this.store.marks(i).forEach(m => p.add(i + m.page)));
