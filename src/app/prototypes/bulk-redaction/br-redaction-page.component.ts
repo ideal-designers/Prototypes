@@ -16,9 +16,9 @@ type View = 'empty' | 'files' | 'rules' | 'main';
 type Tab = 'documents' | 'marks' | 'sync';
 type DocFilter = 'draft' | 'ready' | 'reviewed' | 'applied' | 'none';
 type ColKey = 'status' | 'marks' | 'templates' | 'last' | 'added' | 'pages' | 'exceptions';
-type ActId = 'apply' | 'unredact' | 'review' | 'redact' | 'status';
+type ActId = 'apply' | 'unredact' | 'review' | 'redact' | 'status' | 'history';
 interface Row { node: DocNode; level: number; hasKids: boolean }
-interface Act { id: ActId; label: string; icon: 'check' | 'undo' | 'eye' | 'redact' | 'edit' }
+interface Act { id: ActId; label: string; icon: 'check' | 'undo' | 'eye' | 'redact' | 'edit' | 'clock' }
 type Drawer =
   | { kind: 'marks'; title: string; markKind: MarkKind; text: string | null }
   | { kind: 'history'; title: string; nodeId: string };
@@ -570,7 +570,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid--row:hover > span:first-child, .grid--head:hover > span:first-child, .grid--sel > span:first-child, .page--sel .grid > span:first-child { visibility: visible; }
     /* the name cell hugs its content so the toggle sits next to the name; the right padding separates it from Status */
     .name { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; padding-right: var(--space-6); }
-    .name--word { padding-left: 72px; }
+    .name--word { padding-left: 54px; }
     .nm { min-width: 0; }
     .mico { color: var(--color-text-secondary); flex: 0 0 auto; }
     .auto { display: inline-flex; flex: 0 0 auto; padding-left: var(--space-1); cursor: pointer; }
@@ -1044,13 +1044,14 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     if (!drafting && reviewable.length) out.push({ id: 'apply', label: 'Apply', icon: 'check' });
     if (files.some(i => this.store.count(i, 'applied') > 0)) out.push({ id: 'unredact', label: 'Unredact', icon: 'undo' });
     if (!drafting && !withMarks.length && files.length) out.push({ id: 'redact', label: 'Redact', icon: 'redact' });
-    if (!drafting && reviewable.length) out.push({ id: 'status', label: 'Change status', icon: 'edit' });
+    // history belongs to one object: shown only while a single row is selected
+    if (this.activeIds().length === 1) out.push({ id: 'history', label: 'View version history', icon: 'clock' });
     this.actMode = this.fitMode(out.length);
     return out;
   }
   private fitMode(n: number): 'full' | 'icon' | 'more' {
     const free = this.toolsW - 170 - 330 - 120 - 48;       // New redaction + search + "Selected: N" + gaps
-    if (n * 138 <= free) return 'full';
+    if (n * 138 + (this.activeIds().length === 1 ? 60 : 0) <= free) return 'full';
     return n === 1 ? 'icon' : 'more';
   }
   moreItems(acts: Act[]): DroplistItem[] {
@@ -1071,6 +1072,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
         this.toast.show({ variant: 'success', message: `Redaction removed from ${n} file${n === 1 ? '' : 's'}`, duration: 3000 }); break; }
       case 'review': this.openViewer(files.filter(i => this.store.hasMarks(i) && this.store.status(i) !== 'detecting'), 0); break;
       case 'redact': this.checked = new Set(this.activeIds()); this.menuRow = null; this.startWizard(); return;
+      case 'history': { const id = this.activeIds()[0]; this.menuRow = null; if (id) this.openHistory(nodeById(id)); return; }
       default: return;
     }
     this.checked.clear(); this.menuRow = null;
