@@ -472,11 +472,13 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     /* small screens: statuses are icon-only (labels move to tooltips) */
     /* groups setting keeps its own column; the button/link goes under the "Enable with view permissions:" text */
     /* title and "Enable with view permissions:" share one baseline row */
-    .page--compact .tool-row--groups { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; height: auto; min-height: 64px; }
-    .page--compact .tool-row--groups .seg { align-self: center; }
-    .page--compact .tool-row--groups .tool-name { align-self: flex-start; }
+    /* when it no longer fits, the groups setting moves under the tool title/description */
+    .page--compact .tool-row--groups { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: start; padding-top: 10px; padding-bottom: 10px; height: auto; min-height: 64px; }
+    .page--compact .tool-row--groups .tool-name { grid-column: 1; grid-row: 1; }
+    .page--compact .tool-row--groups .tool-groups { grid-column: 1; grid-row: 2; }
+    .page--compact .tool-row--groups .seg { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-left: 0; }
     .tool-title { line-height: 20px; }
-    .page--compact .tool-row--groups .tool-groups { flex-direction: column; align-items: flex-start; gap: 0; white-space: normal; }
+    .page--compact .tool-row--groups .tool-groups { flex-wrap: wrap; align-items: center; gap: 0 8px; white-space: normal; }
     .page--compact .tool-row--groups .groups-label { line-height: 20px; }
     .page--compact .tool-row--groups .link-btn { height: 24px; }
     .page--compact .tool-row--groups .icon-btn { width: 24px; height: 24px; }
