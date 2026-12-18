@@ -336,6 +336,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./prototypes/header-messages/header-messages.component').then(m => m.HeaderMessagesComponent),
   },
+  {
+    path: 'qna-thread-history',
+    loadComponent: () =>
+      import('./prototypes/qna-thread-history/qna-thread-history.component').then(m => m.QnaThreadHistoryComponent),
+  },
+  {
+    path: 'qna-access-onboarding',
+    loadComponent: () =>
+      import('./prototypes/qna-access-onboarding/qna-access-onboarding.component').then(m => m.QnaAccessOnboardingComponent),
+  },
   // PROTO_ROUTES_PLACEHOLDER
   {
     path: '**',
