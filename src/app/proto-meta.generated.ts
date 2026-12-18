@@ -250,5 +250,13 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
   "header-messages": {
     "updated": "2026-12-08T14:54:21+01:00",
     "author": "Nikita Tonkonozhenko"
+  },
+  "qna-thread-history": {
+    "updated": "2026-10-28T12:44:08+02:00",
+    "author": "Yuliia Porokhivnyk"
+  },
+  "qna-access-onboarding": {
+    "updated": "2026-12-16T12:55:06+02:00",
+    "author": "Yuliia Porokhivnyk"
   }
 };
