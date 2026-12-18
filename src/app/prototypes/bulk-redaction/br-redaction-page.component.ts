@@ -404,7 +404,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       </div>
     </ng-template>
     <ng-template #catRow let-c="c" let-force="force">
-              <div class="grid grid--row grid--marks" [class.grid--sel]="markSel.has(catKey(c))" (click)="toggleCat(c.kind)">
+              <div class="grid grid--row grid--marks" [class.grid--sel]="markSel.has(catKey(c))" [class.grid--on]="isDrawerMark(c.kind, null)" (click)="toggleCat(c.kind)">
                 <span (click)="$event.stopPropagation()"><fvdr-checkbox [checked]="markSel.has(catKey(c))" [indeterminate]="catPartial(c)" (checkedChange)="catToggle(c, $event)"></fvdr-checkbox></span>
                 <span class="name">
                   <fvdr-icon [name]="force || openCats.has(c.kind) ? 'chevron-down' : 'chevron-right'" class="tchev"></fvdr-icon>
@@ -412,7 +412,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                   <span class="nm">{{ c.label }}</span>
                 </span>
                 <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: c.draft, a: c.applied, f: c.fresh }"></ng-container></span>
-                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, null)" (click)="openMarkDrawer(c.label, c.kind, null)"><span class="mk">{{ c.docs.length }}</span></button></span>
+                <span (click)="$event.stopPropagation()"><button type="button" class="cnt" (click)="openMarkDrawer(c.label, c.kind, null)"><span class="mk">{{ c.docs.length }}</span></button></span>
                 <span class="upd">{{ c.added }}</span><span></span>
               </div>
               <ng-container *ngIf="force || openCats.has(c.kind)">
@@ -420,7 +420,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                   <span><fvdr-checkbox [checked]="wordSel(c, w)" (checkedChange)="wordToggle(c, w, $event)"></fvdr-checkbox></span>
                   <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
                   <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
-                  <span><button type="button" class="cnt" [class.cnt--on]="isDrawerMark(c.kind, w.text)" (click)="openMarkDrawer(w.text, c.kind, w.text)"><span class="mk">{{ w.docs.length }}</span></button></span>
+                  <span><button type="button" class="cnt" (click)="openMarkDrawer(w.text, c.kind, w.text)"><span class="mk">{{ w.docs.length }}</span></button></span>
                   <span class="upd">{{ w.added }}</span><span></span>
                 </div>
               </ng-container>
@@ -588,7 +588,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid { display: grid; grid-template-columns: 40px minmax(240px, 1fr) 250px 110px 230px 130px 48px; align-items: center; column-gap: var(--space-2); padding: 0 var(--space-3); min-height: 40px; }
     .grid--marks { grid-template-columns: 40px minmax(160px, 1fr) minmax(190px, 260px) 110px 130px 48px; }
     /* with the drawer open the table keeps its core columns: Added on goes away */
-    .page--drawer .grid--marks { grid-template-columns: 40px minmax(150px, 1fr) minmax(170px, 200px) 90px 100px 32px; }
+    .page--drawer .grid--marks { grid-template-columns: 40px minmax(110px, 1fr) 240px 80px 32px; }
+    .page--drawer .grid--marks > :nth-child(5) { display: none; }
+    .page--drawer .grid--marks .mchips { flex-wrap: nowrap; }
     .grid--head { position: relative; min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
     .h { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .h--end { justify-content: flex-end; position: relative; }
@@ -631,8 +633,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tplpop__none { color: var(--color-text-secondary); }
     .tpl { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
     .tpl:hover { filter: brightness(0.96); }
-    .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); }
-    .cnt--on { outline: 2px solid var(--color-primary-500); }
+    .cnt { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-sm); font: inherit; color: inherit; }
     .mchips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     /* status chips and mark counts share one size: 28px high, base font */
     .mk { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--font-size-base); line-height: 20px; white-space: nowrap; }
