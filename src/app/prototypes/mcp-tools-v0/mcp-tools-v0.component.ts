@@ -12,7 +12,8 @@ type BulkState = 'allowed' | 'blocked' | 'mixed';
 interface Tool {
   id: string;
   name: string;
-  code?: string;
+  /** Technical MCP tool names (one UI tool can cover several) */
+  codes?: string[];
   hint?: string;
   status: ToolStatus;
   /** Tool is switched off at corporate-account level */
@@ -45,6 +46,141 @@ const WRITE_TOOLS = [
   'Ask question', 'Answer question', 'Assign experts', 'Create project', 'Close project',
   'Cancel project closure',
 ];
+
+const TOOL_CODES: Record<string, string[]> = {
+  'Search documents': [
+    'search_documents'
+  ],
+  'Get list of documents': [
+    'get_folder_documents'
+  ],
+  'Summarize document': [
+    'get_document_summary'
+  ],
+  'Download documents': [
+    'download_file'
+  ],
+  'Export document index': [
+    'export_document_index'
+  ],
+  'Get labels and attributes': [
+    'get_label_groups',
+    'get_attributes'
+  ],
+  'View recycle bin': [
+    'get_recycle_bin_documents'
+  ],
+  'Get participants': [
+    'get_users',
+    'get_user_details'
+  ],
+  'Get groups': [
+    'get_groups',
+    'get_group_details'
+  ],
+  'Get current user': [
+    'get_current_user'
+  ],
+  'Get document permissions': [
+    'get_permissions_by_document'
+  ],
+  'Get group permissions': [
+    'get_permissions_by_folder_and_group'
+  ],
+  'Get Q&A threads': [
+    'get_qna_threads',
+    'get_qna_thread_details'
+  ],
+  'Search Q&A threads': [
+    'search_qna_threads'
+  ],
+  'Get Q&A settings': [
+    'get_qna_configuration'
+  ],
+  'Get activity logs': [
+    'get_activity_logs',
+    'get_report_actions'
+  ],
+  'Export activity logs': [
+    'export_activity_logs'
+  ],
+  'Get permissions report': [
+    'get_permissions_report'
+  ],
+  'Get projects': [
+    'get_projects'
+  ],
+  'Get project details': [
+    'get_project_details_by_id'
+  ],
+  'Get terms of use': [
+    'get_terms_of_use'
+  ],
+  'Get link templates': [
+    'get_link_templates'
+  ],
+  'Upload documents': [
+    'upload_file'
+  ],
+  'Create folders': [
+    'create_folders'
+  ],
+  'Copy documents': [
+    'copy_documents'
+  ],
+  'Rename or move documents': [
+    'rename_documents',
+    'rename_file',
+    'rename_folder',
+    'move_documents'
+  ],
+  'Delete documents': [
+    'delete_documents'
+  ],
+  'Restore documents': [
+    'restore_documents_from_recycle_bin'
+  ],
+  'Delete permanently': [
+    'delete_documents_from_recycle_bin'
+  ],
+  'Add participants': [
+    'add_users_to_project'
+  ],
+  'Update participant': [
+    'update_user'
+  ],
+  'Remove participants': [
+    'delete_users'
+  ],
+  'Create group': [
+    'create_group'
+  ],
+  'Edit groups': [
+    'update_group',
+    'patch_group'
+  ],
+  'Delete groups': [
+    'delete_groups'
+  ],
+  'Ask question': [
+    'ask_question'
+  ],
+  'Answer question': [
+    'answer_question'
+  ],
+  'Assign experts': [
+    'assign_experts'
+  ],
+  'Create project': [
+    'create_project'
+  ],
+  'Close project': [
+    'close_project'
+  ],
+  'Cancel project closure': [
+    'cancel_closure_schedule'
+  ]
+};
 
 const GROUP_ICON = '#6D81DC';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -141,7 +277,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                 <div class="tool-row" [class.tool-row--alt]="odd" [class.tool-row--groups]="showGroups(t)" *ngFor="let t of visible(m); let odd = odd">
                   <div class="tool-name">
                     <span class="tool-title">{{ t.name }}</span>
-                    <code class="tool-code" *ngIf="t.code">{{ t.code }}</code>
+                    <code class="tool-code" *ngFor="let c of t.codes">{{ c }}</code>
                     <span class="tool-hint" *ngIf="t.hint">{{ t.hint }}</span>
                   </div>
 
@@ -435,18 +571,18 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
 
 
   docTool: Tool = {
-    id: 'get-document-content', name: 'Get document content', code: 'read_file_content',
+    id: 'get-document-content', name: 'Get document content', codes: ['read_file_content'],
     hint: 'Available for the download permissions', status: 'allow', groups: [],
   };
 
   modules: Module[] = [
     {
       id: 'read', title: 'Read-only', open: true, menuOpen: false,
-      tools: [this.docTool, ...READ_TOOLS.map(n => ({ id: slug(n), name: n, status: 'allow' as ToolStatus }))],
+      tools: [this.docTool, ...READ_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n], status: 'allow' as ToolStatus }))],
     },
     {
       id: 'write', title: 'Write', open: false, menuOpen: false,
-      tools: WRITE_TOOLS.map(n => ({ id: slug(n), name: n, status: 'allow' as ToolStatus })),
+      tools: WRITE_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n], status: 'allow' as ToolStatus })),
     },
   ];
 
