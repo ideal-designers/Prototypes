@@ -245,7 +245,6 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                   <fvdr-icon [name]="m.open ? 'chevron-down' : 'chevron-right'" />
                 </button>
                 <span class="group-name">{{ m.title }}</span>
-                <span class="count">{{ m.tools.length }}</span>
 
                 <div class="bulk" (click)="$event.stopPropagation()">
                   <button class="bulk-btn" [class.bulk-btn--open]="m.menuOpen"
@@ -417,8 +416,6 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     fvdr-sidebar-nav ::ng-deep .account-logo { background: #009688 !important; }
     /* other tabs are not part of this prototype: not clickable, but keep the normal look */
     fvdr-tabs ::ng-deep .tab-item:disabled { opacity: 1; cursor: default; }
-    .count { height: 24px; padding: 0 7.5px; border-radius: 16px; background: var(--color-stone-300, #ECEEF9);
-             display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
 
     .bulk { position: relative; margin-left: auto; width: var(--status-w); }
     .bulk-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
