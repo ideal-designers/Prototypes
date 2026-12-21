@@ -208,7 +208,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         <header class="top-bar">
           <nav class="crumbs">
             <span>Settings</span><fvdr-icon name="chevron-right" />
-            <span>Connections</span><fvdr-icon name="chevron-right" />
+            <span>Integrations &amp; AI</span><fvdr-icon name="chevron-right" />
             <strong>MCP tools</strong>
           </nav>
           <div class="hdr-actions">
@@ -222,6 +222,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
           <!-- Search (v0: sits where "How it works" used to be) -->
           <div class="search-row">
+            <a class="learn-link" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
             <fvdr-search placeholder="Search" [(ngModel)]="query" data-track="search" />
           </div>
 
@@ -262,10 +263,10 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </button>
                     <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'blocked'"
                             (click)="applyBulk(m, 'blocked')" data-track="bulk-blocked">
-                      <fvdr-icon name="forbid" /> Blocked
+                      <fvdr-icon name="forbid" /> All blocked
                     </button>
                     <button class="bulk-opt bulk-opt--mixed bulk-opt--sel" *ngIf="bulkState(m) === 'mixed'" disabled>
-                      <fvdr-icon name="more" /> Mixed
+                      <fvdr-icon name="more" /> {{ bulkLabel(m) }}
                     </button>
                   </div>
                 </div>
@@ -283,17 +284,17 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                   <!-- Get document content: groups enabled via View permissions -->
                   <div class="tool-groups" *ngIf="!t.disabledInCA && t.groups !== undefined" (click)="$event.stopPropagation()">
                     <ng-container *ngIf="t.groups.length === 0">
-                      <span class="groups-label">Enable with view permissions:</span>
+                      <span class="groups-label">Enabled for groups with view permission</span>
                       <button class="link-btn" (click)="openGroups(t)" data-track="add-group">
-                        <fvdr-icon name="plus" /> Add group
+                        <fvdr-icon name="plus" /> Add groups
                       </button>
                     </ng-container>
                     <ng-container *ngIf="t.groups.length > 0">
-                      <span class="groups-label">Enable with view permissions:</span>
+                      <span class="groups-label">Enabled for groups with view permission</span>
                       <span class="groups-actions">
                       <span class="pop-host" (mouseenter)="showPopover(t)" (mouseleave)="hidePopover()">
                         <button class="link-btn link-btn--plain" (click)="openGroups(t)" (focus)="showPopover(t)" (blur)="hidePopover()" data-track="groups-count">
-                          {{ t.groups.length }} /{{ groupOptions.length }} groups
+                          {{ t.groups.length }} of {{ groupOptions.length }} groups
                         </button>
                         <div class="popover" *ngIf="popoverFor === t" role="tooltip">
                           <div class="pop-title">Groups</div>
@@ -316,9 +317,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                        [fvdrTooltip]="t.disabledInCA ? 'Tool disabled in CA' : ''" tooltipPosition="top">
                     <button class="seg-btn seg-btn--allow" [class.on]="t.status === 'allow'"
                             [disabled]="t.disabledInCA" (click)="setStatus(t, 'allow')"
-                            [attr.data-track]="'allow-' + t.id" aria-label="Allow"
-                            fvdrTooltip="Allow" [tooltipDisabled]="!compact" tooltipPosition="top">
-                      <fvdr-icon name="finished" /> <span class="btn-text">Allow</span>
+                            [attr.data-track]="'allow-' + t.id" aria-label="Allowed"
+                            fvdrTooltip="Allowed" [tooltipDisabled]="!compact" tooltipPosition="top">
+                      <fvdr-icon name="finished" /> <span class="btn-text">Allowed</span>
                     </button>
                     <button class="seg-btn seg-btn--block" [class.on]="t.status === 'blocked'"
                             [disabled]="t.disabledInCA" (click)="setStatus(t, 'blocked')"
@@ -352,17 +353,13 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           <button class="ic-btn" (click)="closeGroups()" aria-label="Close" data-track="modal-close"><fvdr-icon name="close" /></button>
         </div>
         <p class="modal-text">
-          <strong>{{ groupsTool.name }}</strong> will be allowed to be used by selected user groups only.
+          Users in selected groups with view permission can read document content through connected MCP integrations.
         </p>
         <fvdr-multiselect label="Groups" placeholder="Select" searchPlaceholder="Search"
                           [options]="groupOptions" [(values)]="draftGroups" [maxChips]="3" />
-        <div class="modal-note">
-          <fvdr-icon name="info" />
-          <span>Project administrators can later manage integrations in the project settings. <a href="#" (click)="$event.preventDefault()">Learn more</a></span>
-        </div>
         <div class="modal-foot">
           <fvdr-btn label="Cancel" variant="secondary" size="m" (clicked)="closeGroups()" />
-          <fvdr-btn label="Confirm" variant="primary" size="m" [disabled]="draftGroups.length === 0"
+          <fvdr-btn label="Save" variant="primary" size="m"
                     dataTrack="confirm-groups" (clicked)="confirmGroups()" />
         </div>
       </div>
@@ -389,7 +386,10 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
               display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
 
     .content { flex: 1; overflow-y: auto; padding: 24px; }
-    .search-row { display: flex; justify-content: flex-end; margin: 24px 0 16px; }
+    .search-row { display: flex; justify-content: flex-end; align-items: center; gap: 24px; margin: 24px 0 16px; }
+    .learn-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-primary-500); text-decoration: none; white-space: nowrap; }
+    .learn-link:hover { color: var(--color-primary-600); }
+    .learn-link fvdr-icon { font-size: 14px; }
     .search-row fvdr-search { width: 304px; }
 
     .table { width: 100%; }
@@ -498,8 +498,6 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
              display: flex; flex-direction: column; gap: 16px; }
     .modal-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 600; }
     .modal-text { margin: 0; font-size: 16px; line-height: 1.5; }
-    .modal-note { display: flex; gap: 12px; padding: 12px; background: var(--color-stone-200, #F7F7F7); border-radius: 4px; font-size: 14px; line-height: 1.5; }
-    .modal-note a { color: var(--color-primary-500); text-decoration: none; }
     .modal-foot { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; }
   `],
 })
@@ -519,7 +517,7 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
   tabs: TabItem[] = [
     { id: 'integrations', label: 'Integrations', disabled: true },
     { id: 'mcp', label: 'MCP tools' },
-    { id: 'ai', label: 'Ideals AI', disabled: true },
+    { id: 'ai', label: 'AI features', disabled: true },
   ];
   activeTab = 'mcp';
 
@@ -533,7 +531,7 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
     { id: 'reports', label: 'Reports', icon: 'nav-reports', iconActive: 'nav-reports-active',
       children: [{ id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity log' }] },
     { id: 'settings', label: 'Settings', icon: 'nav-settings', iconActive: 'nav-settings-active', open: true,
-      children: [{ id: 'project', label: 'Project' }, { id: 'connections', label: 'Connections', active: true }, { id: 'personal', label: 'Personal' }] },
+      children: [{ id: 'project', label: 'Project' }, { id: 'connections', label: 'Integrations & AI', active: true }, { id: 'personal', label: 'Personal' }] },
     { id: 'archiving', label: 'Project archiving', icon: 'nav-archiving', iconActive: 'nav-archiving-active' },
     { id: 'recycle', label: 'Recycle bin', icon: 'recycle-bin', iconActive: 'recycle-bin-active' },
   ];
@@ -547,6 +545,10 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
     { value: 'yellow', label: 'Yellow team' },
     { value: 'bidder1', label: 'Bidder 1' },
     { value: 'bidder2', label: 'Bidder 2' },
+    { value: 'advisors', label: 'Advisors' },
+    { value: 'legal', label: 'Legal team' },
+    { value: 'finance', label: 'Finance team' },
+    { value: 'auditors', label: 'Auditors' },
   ];
   readonly groupOptions: MultiselectOption[] = this.groupDefs.map(g => ({
     value: g.value, label: g.label, icon: 'participants', iconColor: GROUP_ICON,
@@ -571,17 +573,17 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
 
   docTool: Tool = {
     id: 'get-document-content', name: 'Get document content', codes: ['read_file_content'],
-    hint: 'Available for the download permissions', status: 'allow', groups: [],
+    hint: 'Available to users with download permission by default', status: 'allow', groups: [],
   };
 
   modules: Module[] = [
     {
       id: 'read', title: 'Read-only', open: true, menuOpen: false,
-      tools: [this.docTool, ...READ_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n], status: 'allow' as ToolStatus }))],
+      tools: [this.docTool, ...READ_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n]?.slice(0, 1), status: 'allow' as ToolStatus }))],
     },
     {
-      id: 'write', title: 'Write', open: false, menuOpen: false,
-      tools: WRITE_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n], status: 'allow' as ToolStatus })),
+      id: 'write', title: 'Write and delete', open: false, menuOpen: false,
+      tools: WRITE_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n]?.slice(0, 1), status: 'allow' as ToolStatus })),
     },
   ];
 
@@ -613,7 +615,9 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
   }
   bulkLabel(m: Module): string {
     const s = this.bulkState(m);
-    return s === 'allowed' ? 'All allowed' : s === 'blocked' ? 'Blocked' : 'Mixed';
+    if (s === 'allowed') return 'All allowed';
+    if (s === 'blocked') return 'All blocked';
+    return `${m.tools.filter(t => t.status === 'allow').length} of ${m.tools.length} allowed`;
   }
   bulkIcon(m: Module): 'finished' | 'forbid' | 'more' {
     const s = this.bulkState(m);
