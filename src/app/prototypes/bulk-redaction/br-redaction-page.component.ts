@@ -1,4 +1,5 @@
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { BrPdfService } from './br-pdf.service';
 import { BrColsDirective, BrCol } from './br-cols.directive';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -743,6 +744,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestroy {
   store = inject(BrStore);
   private toast = inject(ToastService);
+  private pdf = inject(BrPdfService);
+  /** Page count of the mock document every file shows (loaded once). */
+  private pdfPages = 0;
   private cdr = inject(ChangeDetectorRef);
 
   @Output() crumbsChange = new EventEmitter<BreadcrumbItem[]>();
@@ -1173,10 +1177,13 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     this.colWidths = { ...this.colWidths, [id]: Math.min(1000, Math.max(64, Math.ceil(w))) };
     this.saveColWidths(); this.hoverCol = null;
   }
+  /** "17 of 120": pages that carry marks out of all pages of the tracked files that have marks. */
   pagesWithMarks(n: DocNode): string {
-    const p = new Set<string>();
-    this.tracked(n).forEach(i => this.store.marks(i).forEach(m => p.add(i + m.page)));
-    return p.size ? String(p.size) : '—';
+    const p = new Set<string>(); let files = 0;
+    this.tracked(n).forEach(i => { const ms = this.store.marks(i); if (ms.length) files++; ms.forEach(m => p.add(i + m.page)); });
+    if (!p.size) return '—';
+    if (!this.pdfPages) { this.pdf.pageSizes().then(s => { this.pdfPages = s.length; this.cdr.detectChanges(); }); return String(p.size); }
+    return `${p.size} of ${files * this.pdfPages}`;
   }
   exceptionsOf(n: DocNode): string {
     const r = this.store.runsFor(n.id)[0];
