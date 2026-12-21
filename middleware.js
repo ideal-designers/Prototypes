@@ -5,7 +5,8 @@
  *  1. Team: a sign-in screen asks for a work email and sends a code (Supabase Auth
  *     OTP). A correct code gives a 30-day signed session cookie. Only addresses on
  *     ALLOWED_EMAIL_DOMAINS (default idealscorp.com) or in ALLOWED_EMAILS get in.
- *     Fallback: /auth/password — HTTP Basic Auth with SITE_PASSWORD (any username).
+ *     Fallback, not linked anywhere in the UI: /auth/password — HTTP Basic Auth with
+ *     SITE_PASSWORD (any username).
  *  2. Test participants: a share link /s/<token> created on the dashboard
  *     (api/share-links.js, table share_links). Opening it sets a signed cookie that
  *     lets the visitor load ONE prototype route (and the static files it needs) until
@@ -133,7 +134,7 @@ async function sendCode(request) {
   if (!allowedEmail(e)) return json({ error: 'Use your work email.' }, 403);
   const res = await supabaseAuth('otp', { email: e, create_user: true });
   if (res.status === 429) return json({ error: 'Too many codes requested. Wait a minute and try again.' }, 429);
-  if (!res.ok) return json({ error: 'Could not send the code. Try again or use the team password.' }, 502);
+  if (!res.ok) return json({ error: 'Could not send the code. Try again in a minute.' }, 502);
   return json({ ok: true });
 }
 
@@ -219,7 +220,6 @@ const LOGIN_HTML = `<!DOCTYPE html>
   .link{border:0;background:none;color:#1C8269;padding:0;height:auto;font-weight:400}
   .row{display:flex;justify-content:space-between;margin-top:16px}
   .error{color:#E54430;margin:8px 0 0;min-height:20px}
-  .alt{margin-top:32px;color:#5F616A}
   [hidden]{display:none!important}
 </style></head>
 <body><main>
@@ -243,12 +243,10 @@ const LOGIN_HTML = `<!DOCTYPE html>
       <button class="link" type="button" id="resend">Send a new code</button>
     </div>
   </form>
-  <div class="alt">Email not working? <a class="link" id="pw" href="/auth/password">Use the team password</a></div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
   const next = location.pathname + location.search;
-  $('pw').href = '/auth/password?next=' + encodeURIComponent(next);
   let email = '';
   async function post(path, body) {
     const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

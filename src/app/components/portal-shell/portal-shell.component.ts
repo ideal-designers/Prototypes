@@ -31,7 +31,7 @@ const SECTION_ROUTES: Record<PortalSection, string> = {
                    (navClick)="go($any($event))" (logoClick)="go('prototypes')">
         @if (account(); as acc) {
           <div header-actions class="account">
-            <span class="account__name">{{ acc.email ?? 'Team password' }}</span>
+            @if (acc.email) { <span class="account__name">{{ acc.email }}</span> }
             <fvdr-btn variant="secondary" size="s" label="Log out" (clicked)="logout()" />
           </div>
         }
