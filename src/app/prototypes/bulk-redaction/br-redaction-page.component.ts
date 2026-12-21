@@ -567,7 +567,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .sname__pop > span { display: flex; align-items: center; gap: var(--space-2); height: 32px; }
     .sname:hover .sname__pop { display: flex; }
     .sname fvdr-icon { color: var(--color-icon); flex-shrink: 0; }
-    .sname__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-semi); }
+    .sname__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .since { color: var(--color-text-secondary); font-size: var(--text-caption1-size); }
     .since { font-size: var(--font-size-base); }
     .sst { display: inline-flex; align-items: center; gap: var(--space-2); }
