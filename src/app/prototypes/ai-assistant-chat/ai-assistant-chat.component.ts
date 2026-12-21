@@ -228,6 +228,13 @@ interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; inde
     /* the mockup's header title is plain text — no dropdown chevron after the last breadcrumb */
     fvdr-header ::ng-deep .bc-trail { display: none; }
     .app { display: flex; height: 100%; background: var(--color-stone-0); }
+    /* below 1024px the sidebar becomes a burger: float it over the header corner instead of pushing the content aside */
+    @media (max-width: 1023px) {
+      .app { position: relative; }
+      .app fvdr-sidebar-nav ::ng-deep .burger-btn { position: absolute; top: 12px; left: 8px; z-index: 150; }
+      .col fvdr-header ::ng-deep .header { padding-left: 56px; }
+      fvdr-vdr-proto-switcher { left: 50%; top: auto; bottom: var(--space-2); }
+    }
     .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .body { flex: 1; min-height: 0; display: flex; }
     button { font-family: var(--font-family); }
@@ -416,6 +423,13 @@ interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; inde
       background: transparent; cursor: pointer; text-align: left; font-size: var(--font-size-base, 14px); color: var(--color-text-primary); }
     .drw__row:nth-child(even) { background: var(--color-stone-100); }
     .drw__row:hover { background: var(--color-hover-bg); }
+
+    /* phone width: the Chats panel and the right panels lie over the chat instead of squeezing it */
+    @media (max-width: 767px) {
+      .body { position: relative; }
+      .fly { position: absolute; top: 0; bottom: 0; left: 0; z-index: 110; }
+      .prev, .drw { position: fixed; inset: 0; width: auto; z-index: 160; }
+    }
   `],
 })
 export class AiAssistantChatComponent implements OnInit, OnDestroy {
@@ -601,7 +615,7 @@ export class AiAssistantChatComponent implements OnInit, OnDestroy {
     if (!this.turns.length) {
       this.chatTitle = prompt === REVENUE_QUESTION ? 'What was our revenue growth in FY2025?' : (prompt.length > 38 ? prompt.slice(0, 38) + '…' : prompt);
       // as in the mockup, the first message lands in the chat layout (menu collapsed, Chats panel open) — after that each toggles on its own
-      this.flyoutOpen = true;
+      this.flyoutOpen = window.innerWidth >= 768;
       this.sidebarCollapsed = true;
     }
     this.lastPrompt = prompt;
