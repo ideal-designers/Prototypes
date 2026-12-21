@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, ToastService } from '../../shared/ds';
 import { BrStore } from './br-store.service';
+import { BrFitChipsComponent } from './br-fit-chips.component';
 import { BrColsDirective, BrCol } from './br-cols.directive';
 import { BrRulesComponent } from './br-rules.component';
 import { CATEGORY_LABEL, PII_CATEGORIES, RuleSet, RuleTemplate, cloneRules, emptyRules } from './bulk-redaction.data';
@@ -15,7 +16,7 @@ type View = 'list' | 'form';
 @Component({
   selector: 'fvdr-br-templates-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrColsDirective],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrColsDirective, BrFitChipsComponent],
   template: `
     <!-- ═══ Empty state (Templates: None) ═══ -->
     <div class="empty" *ngIf="view === 'list' && !store.templates.length">
@@ -38,10 +39,7 @@ type View = 'list' | 'form';
       </div>
       <div class="grid grid--row" *ngFor="let t of rows" [class.grid--on]="menuFor === t.id" (click)="openEdit(t)">
         <span class="nm">{{ t.name }}</span>
-        <span class="chips">
-          <fvdr-chip *ngFor="let c of catChips(t)" [label]="c" variant="indigo" size="m"></fvdr-chip>
-          <fvdr-chip *ngIf="t.doNotRedact.length" [label]="t.doNotRedact.length + (t.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
-        </span>
+        <span class="chipcell"><fvdr-br-fit-chips [labels]="allCats(t)" [exceptions]="t.doNotRedact.length"></fvdr-br-fit-chips></span>
         <span><fvdr-chip *ngIf="t.keywords.length; else dash" [label]="t.keywords.length + (t.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip></span>
         <span class="upd">{{ t.updatedOn }}</span>
         <span></span>
@@ -95,7 +93,7 @@ type View = 'list' | 'form';
     .h { display: inline-flex; align-items: center; }
     .h--end { justify-content: flex-end; }
     .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+    .chipcell { min-width: 0; }
     .upd, .dash { color: var(--color-text-secondary); }
     .acts { position: relative; display: inline-flex; justify-content: flex-end; opacity: 0; }
     .grid--row:hover .acts, .acts--open { opacity: 1; }
@@ -156,6 +154,9 @@ export class BrTemplatesPageComponent implements OnInit {
   get rows(): RuleTemplate[] {
     const q = this.query.trim().toLowerCase();
     return this.store.templates.filter(t => !q || t.name.toLowerCase().includes(q));
+  }
+  allCats(t: RuleTemplate): string[] {
+    return t.categories.length === PII_CATEGORIES.length ? ['All categories'] : t.categories.map(c => CATEGORY_LABEL[c]);
   }
   catChips(t: RuleTemplate): string[] {
     if (t.categories.length === PII_CATEGORIES.length) return ['All categories'];

@@ -43,7 +43,7 @@ type Page = 'documents' | 'redactions' | 'templates';
       </div>
 
       <!-- Full-screen viewer -->
-      <fvdr-br-viewer *ngIf="viewer" [ids]="viewer.ids" [index]="viewer.index" concept="c2"
+      <fvdr-br-viewer *ngIf="viewer" [ids]="viewer.ids" [index]="viewer.index" [reviewFlow]="!!viewer.review" concept="c2"
                       (indexChange)="viewer.index = $event" (closed)="viewer = null"
                       (openFolder)="onOpenFolder($event)" (manageTemplates)="viewer = null; go('templates')"></fvdr-br-viewer>
 

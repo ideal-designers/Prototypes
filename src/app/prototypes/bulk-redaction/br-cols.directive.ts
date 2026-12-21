@@ -197,6 +197,12 @@ export class BrColsDirective implements AfterViewInit, OnChanges, OnDestroy {
     let w = 0;
     this.host.querySelectorAll<HTMLElement>('.grid').forEach(row => {
       const cell = row.children[idx] as HTMLElement | undefined; if (!cell) return;
+      const hugEl = cell.querySelector<HTMLElement & { brHugWidth?: () => number }>('[data-brc-hug]');
+      if (hugEl?.brHugWidth) {            // adaptive content (chips that collapse): hug the fully expanded version
+        const cs = getComputedStyle(cell);
+        w = Math.max(w, hugEl.brHugWidth() + parseFloat(cs.paddingLeft || '0') + parseFloat(cs.paddingRight || '0'));
+        return;
+      }
       const range = document.createRange();
       const nodes = Array.from(cell.childNodes).filter(n => !(n instanceof HTMLElement && n.classList.contains('brc-rs')));
       if (!nodes.length) return;

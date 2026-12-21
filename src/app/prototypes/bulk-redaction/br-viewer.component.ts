@@ -66,7 +66,8 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
                                 [type]="n.ext === 'pdf' ? 'pdf' : 'doc'" [thumbSrc]="thumb" [fields]="nextFields(n)"></fvdr-doc-info-card>
           </div>
           <fvdr-toggle label="Preview" [(checked)]="preview"></fvdr-toggle>
-          <fvdr-btn *ngIf="concept === 'c2'" label="Apply & Open next" variant="primary" (clicked)="applyAndNext()"></fvdr-btn>
+          <fvdr-btn *ngIf="concept === 'c2' && reviewFlow && ids.length > 1" label="Apply & Open next" variant="primary" (clicked)="applyAndNext()"></fvdr-btn>
+          <fvdr-btn *ngIf="concept === 'c2' && !(reviewFlow && ids.length > 1)" label="Apply" variant="primary" [disabled]="!marks.length" (clicked)="applyOne()"></fvdr-btn>
           <fvdr-btn *ngIf="concept === 'c1'" label="Apply" variant="primary" [disabled]="!marks.length" (clicked)="applyOne()"></fvdr-btn>
         </div>
       </header>
@@ -252,6 +253,8 @@ export class BrViewerComponent implements OnInit, OnChanges {
   @Input() ids: string[] = [];
   @Input() index = 0;
   @Input() concept: 'c1' | 'c2' = 'c2';
+  /** Review Files flow: Apply & Open next. Any other way to open the viewer shows a plain Apply. */
+  @Input() reviewFlow = false;
   @Output() closed = new EventEmitter<void>();
   @Output() indexChange = new EventEmitter<number>();
   /** Folder breadcrumb clicked: the host closes the viewer and shows that folder ('' = project root). */

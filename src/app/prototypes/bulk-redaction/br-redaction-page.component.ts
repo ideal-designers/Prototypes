@@ -68,7 +68,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     </div>
 
     <!-- Batch tray -->
-    <fvdr-br-tray *ngIf="trayOpen && store.batch && view === 'main'" (dismissed)="trayOpen = false" (review)="openViewer($event, 0)"></fvdr-br-tray>
+    <fvdr-br-tray *ngIf="trayOpen && store.batch && view === 'main'" (dismissed)="trayOpen = false" (review)="openViewer($event, 0, true)"></fvdr-br-tray>
 
     <!-- ═══ New redaction wizard ═══ -->
     <div class="wiz" *ngIf="view === 'files' || view === 'rules'">
@@ -1230,7 +1230,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
         this.toast.show({ variant: 'success', message: 'Redaction marks are being applied. It can take a few moments.', duration: 4000 }); void n; break; }
       case 'unredact': { const n = this.store.unredact(files);
         this.toast.show({ variant: 'success', message: `Redaction removed from ${n} file${n === 1 ? '' : 's'}`, duration: 3000 }); break; }
-      case 'review': this.openViewer(files.filter(i => this.store.hasMarks(i) && this.store.status(i) !== 'detecting'), 0); break;
+      case 'review': this.openViewer(files.filter(i => this.store.hasMarks(i) && this.store.status(i) !== 'detecting'), 0, files.length > 1); break;
       case 'redact': this.checked = new Set(this.activeIds()); this.menuRow = null; this.startWizard(); return;
       case 'history': { const id = this.activeIds()[0]; this.menuRow = null; if (id) this.openHistory(nodeById(id)); return; }
       default: return;
@@ -1300,7 +1300,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     for (let n = id ? nodeById(id) : null; n; n = n.parent ? nodeById(n.parent) : null) this.open.add(n.id);
     this.crumbs();
   }
-  openViewer(ids: string[], index: number): void { if (ids.length) this.viewRequest.emit({ ids, index }); }
+  openViewer(ids: string[], index: number, review = false): void { if (ids.length) this.viewRequest.emit({ ids, index, review }); }
 
   // ── Marks tab ────────────────────────────────────────────────────────────
   catKey(c: MarkCat): string { return 'c:' + c.kind; }

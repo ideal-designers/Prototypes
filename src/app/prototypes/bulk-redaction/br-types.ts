@@ -11,7 +11,8 @@ export interface StartRequest {
   done: () => void;
 }
 /** A page asks the host to open the full-screen viewer on a batch of files. */
-export interface ViewRequest { ids: string[]; index: number }
+/** `review` = the Review Files flow (several files selected + Review, or Review results in the tray). */
+export interface ViewRequest { ids: string[]; index: number; review?: boolean }
 
 /**
  * Menus rebuilt on every change-detection pass hand the DS droplist brand-new item objects, which
