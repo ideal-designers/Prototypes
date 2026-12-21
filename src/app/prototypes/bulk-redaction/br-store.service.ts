@@ -539,6 +539,22 @@ export class BrStore {
     });
     return res;
   }
+  /** Apply from the Marks tab: the draft marks of this mark (or whole category) are applied in every document. */
+  applyMarks(kind: MarkKind, text: string | null): { marks: number; docs: number } {
+    const epoch = this.epoch; let marks = 0, docs = 0;
+    this.docs.forEach((d, id) => {
+      if (d.status === 'detecting') return;
+      const hit = d.marks.filter(m => m.kind === kind && m.state === 'draft' && (text === null || m.text.toLowerCase() === text.toLowerCase()));
+      if (!hit.length) return;
+      this.log(id, 'applied', { count: hit.length });
+      hit.forEach(m => (m.state = 'applied'));
+      if (!d.marks.some(m => m.state === 'draft')) d.status = 'applied';
+      this.applying.add(id);
+      this.timers.push(setTimeout(() => { if (epoch === this.epoch) this.applying.delete(id); }, 1800));
+      marks += hit.length; docs++;
+    });
+    return { marks, docs };
+  }
   /** "Add to exceptions": the term(s) become exceptions of the chosen templates. */
   addExceptions(templateIds: string[], terms: string[]): void {
     this.templates = this.templates.map(t => {

@@ -170,6 +170,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
             <!-- Marks: the same two actions for a selected mark or category -->
             <ng-container *ngIf="tab === 'marks' && markSel.size">
+              <fvdr-btn label="Apply" variant="secondary" iconName="check" (clicked)="applySelectedMarks()"></fvdr-btn>
               <fvdr-btn label="Delete from all files" variant="secondary" iconName="delete" (clicked)="askDelete()"></fvdr-btn>
               <fvdr-btn label="Add to exceptions" variant="secondary" iconName="eye-slash" (clicked)="askExceptions()"></fvdr-btn>
             </ng-container>
@@ -1339,6 +1340,13 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const docs = new Set<string>(); let marks = 0;
     t.forEach(x => this.store.docsOfMark(x.kind, x.text).forEach(d => { docs.add(d.docId); marks += d.n; }));
     return { marks, docs: docs.size };
+  }
+  /** Marks tab › Apply: applies the draft marks of the selected marks / categories in all files. */
+  applySelectedMarks(): void {
+    let marks = 0, docs = 0;
+    this.targets().forEach(x => { const r = this.store.applyMarks(x.kind, x.text); marks += r.marks; docs += r.docs; });
+    if (!marks) { this.toast.show({ variant: 'info', message: 'No draft marks to apply', duration: 3000 }); return; }
+    this.toast.show({ variant: 'success', duration: 4000, message: `${marks} marks applied in ${docs} document${docs === 1 ? '' : 's'}. It can take a few moments.` });
   }
   delExc = false;
   deleteText = '';
