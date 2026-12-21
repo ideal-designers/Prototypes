@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, ToastService } from '../../shared/ds';
 import { BrStore } from './br-store.service';
+import { BrColsDirective, BrCol } from './br-cols.directive';
 import { BrRulesComponent } from './br-rules.component';
 import { CATEGORY_LABEL, PII_CATEGORIES, RuleSet, RuleTemplate, cloneRules, emptyRules } from './bulk-redaction.data';
 
@@ -14,7 +15,7 @@ type View = 'list' | 'form';
 @Component({
   selector: 'fvdr-br-templates-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrColsDirective],
   template: `
     <!-- ═══ Empty state (Templates: None) ═══ -->
     <div class="empty" *ngIf="view === 'list' && !store.templates.length">
@@ -30,9 +31,10 @@ type View = 'list' | 'form';
         <span class="grow"></span>
         <fvdr-input class="search" placeholder="Search" iconLeft="search" size="m" [(ngModel)]="query"></fvdr-input>
       </div>
+     <div [brCols]="cols" brColsKey="templates-v1" [brColsLead]="0" [brColsTailPx]="48">
       <div class="grid grid--head">
         <span class="h">Template name</span><span class="h">PII categories</span><span class="h">Custom terms</span><span class="h">Updated on</span>
-        <span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="column-settings"></fvdr-icon></button></span>
+        <span></span><span class="h h--end"><button type="button" class="ico" fvdrTooltip="Column settings"><fvdr-icon name="column-settings"></fvdr-icon></button></span>
       </div>
       <div class="grid grid--row" *ngFor="let t of rows" [class.grid--on]="menuFor === t.id" (click)="openEdit(t)">
         <span class="nm">{{ t.name }}</span>
@@ -42,12 +44,14 @@ type View = 'list' | 'form';
         </span>
         <span><fvdr-chip *ngIf="t.keywords.length; else dash" [label]="t.keywords.length + (t.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip></span>
         <span class="upd">{{ t.updatedOn }}</span>
+        <span></span>
         <span class="acts" [class.acts--open]="menuFor === t.id" (click)="$event.stopPropagation()">
           <button type="button" class="ico" aria-label="Row actions" (click)="menuFor = menuFor === t.id ? null : t.id"><fvdr-icon name="more"></fvdr-icon></button>
           <fvdr-droplist *ngIf="menuFor === t.id" class="rowmenu" [items]="rowItems" [minWidth]="180" (itemClick)="onRow(t, $event)"></fvdr-droplist>
         </span>
       </div>
       <p class="none" *ngIf="!rows.length">Nothing matches your search.</p>
+     </div>
       <ng-template #dash><span class="dash">—</span></ng-template>
     </div>
 
@@ -83,10 +87,11 @@ type View = 'list' | 'form';
     .list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-12); }
     .tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
     .search { width: 320px; }
-    .grid { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(280px, 1.6fr) 140px 140px 48px; align-items: center; column-gap: var(--space-4); padding: 0 var(--space-4); min-height: 48px; }
+    .grid { display: grid; align-items: center; min-height: 48px; }
     .grid--head { background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
     .grid--row { min-height: 48px; cursor: pointer; border-radius: var(--radius-sm); }
-    .grid--row:hover, .grid--on { background: var(--color-hover-bg); }
+    .grid--row:hover { background: var(--color-hover-bg); }
+    .grid--on { background: var(--color-selected-row); }
     .h { display: inline-flex; align-items: center; }
     .h--end { justify-content: flex-end; }
     .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -113,6 +118,11 @@ type View = 'list' | 'form';
 export class BrTemplatesPageComponent implements OnInit {
   store = inject(BrStore);
   private toast = inject(ToastService);
+
+  readonly cols: BrCol[] = [
+    { id: 'name', def: 304, min: 192, max: 560 }, { id: 'cats', def: 480, min: 272, max: 800 },
+    { id: 'terms', def: 176, min: 136, max: 320 }, { id: 'updated', def: 176, min: 136, max: 320 },
+  ];
 
   @Output() crumbsChange = new EventEmitter<BreadcrumbItem[]>();
 

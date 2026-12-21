@@ -1,4 +1,5 @@
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { BrColsDirective, BrCol } from './br-cols.directive';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, TabItem, ToastService } from '../../shared/ds';
@@ -31,12 +32,12 @@ const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
 ];
 /** Column widths (px) — the rules of the column-resize pattern: every column has a default, a minimum and a maximum. */
 const COL_W: Record<string, { def: number; min: number; max: number }> = {
-  name: { def: 280, min: 160, max: 720 }, status: { def: 180, min: 140, max: 320 }, marks: { def: 80, min: 70, max: 200 },
-  templates: { def: 260, min: 160, max: 520 }, last: { def: 130, min: 100, max: 240 }, pages: { def: 140, min: 110, max: 260 },
+  name: { def: 320, min: 192, max: 752 }, status: { def: 212, min: 172, max: 352 }, marks: { def: 112, min: 102, max: 232 },
+  templates: { def: 292, min: 192, max: 552 }, last: { def: 162, min: 132, max: 272 }, pages: { def: 172, min: 142, max: 292 },
 };
 /** With the side drawer open the table keeps only its core columns. */
 const COMPACT_COLS = ['status', 'marks'];
-const COLS_KEY = 'fvdr-bulk-redaction:col-widths';
+const COLS_KEY = 'fvdr-bulk-redaction:col-widths-v2';
 const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', label: 'Status', locked: true }, { id: 'docs', label: 'Documents' }, { id: 'added', label: 'Added on' }];
 
 /**
@@ -47,7 +48,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 @Component({
   selector: 'fvdr-br-redaction-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrTrayComponent, BrStatusComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrTrayComponent, BrStatusComponent, BrColsDirective],
   template: `
     <!-- ═══ Empty state ═══ -->
     <div class="empty" *ngIf="view === 'empty'">
@@ -230,12 +231,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </div>
 
           <!-- ───────── Marks tab ───────── -->
-          <div class="tbl" *ngIf="tab === 'marks'">
+          <div class="tbl" *ngIf="tab === 'marks'" [brCols]="markCols" brColsKey="marks-v1" [brColsLead]="1" [brColsLeadPx]="32" [brColsTailPx]="48" [brColsVisible]="drawer ? ['mark', 'status', 'docs'] : null">
             <div class="grid grid--head grid--marks">
               <span><fvdr-checkbox [checked]="v.cats.length > 0 && markSel.size === v.cats.length" [indeterminate]="markSel.size > 0 && markSel.size < v.cats.length" (checkedChange)="markCheckAll($event, v.cats)"></fvdr-checkbox></span>
               <span class="h"><button type="button" class="exp" [fvdrTooltip]="v.cats.length && openCats.size === v.cats.length ? 'Collapse all' : 'Expand all'" (click)="toggleCatsAll(v.cats)"><fvdr-icon name="expand"></fvdr-icon></button>Mark</span>
               <span class="h">Status</span><span class="h">Documents</span><span class="h">Added on</span>
-              <span></span>
+              <span></span><span></span>
             </div>
             <ng-container *ngIf="v.freshCats as fc">
               <ng-container *ngIf="fc.length">
@@ -252,21 +253,36 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
 
           <!-- ───────── Auto-detect tab ───────── -->
           <div class="tbl" *ngIf="tab === 'sync'">
+           <div class="rules__tbl" [brCols]="ruleCols" brColsKey="rules-v1" [brColsLead]="0" [brColsTailPx]="104">
             <fvdr-inline-message class="sync__lead" variant="info" size="m"
               text="A rule checks new files in its folders with the template it was created with. To add one, tick “Automatically detect marks in new files” when you start a redaction."></fvdr-inline-message>
             <div class="grid grid--head grid--sync">
-              <span class="h">Folders</span><span class="h">Template</span><span class="h">Status</span><span class="h">Since</span><span class="h h--end"></span>
+              <span class="h">Folders</span><span class="h">Template</span><span class="h">Status</span><span class="h">Since</span><span></span><span class="h h--end"></span>
             </div>
             <div class="grid grid--row grid--sync" *ngFor="let ru of store.syncRules; trackBy: trackRule">
               <span class="sname"><fvdr-icon name="folder"></fvdr-icon><span class="sname__t">{{ scopeLabel(ru) }}</span>
                 <span class="sname__pop" *ngIf="!ru.project && ru.scope.length > 2"><span *ngFor="let f of scopeNames(ru)"><fvdr-icon name="folder"></fvdr-icon>{{ f }}</span></span>
               </span>
-              <span><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></span>
+              <span class="tpls" (click)="$event.stopPropagation()">
+                <button type="button" class="tpl" (click)="menuRow = null; tplPop = tplPop === ru.id ? null : ru.id"><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></button>
+                <div class="tplpop" *ngIf="tplPop === ru.id" role="dialog">
+                  <div class="tplpop__blk">
+                    <div class="run__chips">
+                      <fvdr-chip *ngFor="let c of runCats(ru.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
+                      <fvdr-chip *ngIf="ru.rules.doNotRedact.length" [label]="ru.rules.doNotRedact.length + (ru.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
+                      <fvdr-chip *ngIf="ru.rules.keywords.length" [label]="ru.rules.keywords.length + (ru.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
+                      <small class="tplpop__none" *ngIf="!ru.rules.categories.length && !ru.rules.keywords.length">No rules</small>
+                    </div>
+                    <button type="button" class="tplpop__link" *ngIf="ru.templateId" (click)="tplPop = null; manageTemplates.emit()">Manage this template<fvdr-icon name="arrow-right"></fvdr-icon></button>
+                  </div>
+                </div>
+              </span>
               <span class="sst">
                 <fvdr-chip *ngIf="ru.enabled" label="Active" variant="green" size="m"></fvdr-chip>
                 <fvdr-chip *ngIf="!ru.enabled" label="Paused" variant="grey" size="m"></fvdr-chip>
               </span>
               <span class="since">{{ ru.enabled ? ru.since : 'Paused ' + ru.pausedAt }}</span>
+              <span></span>
               <span class="sact">
                 <!-- re-created after a cancelled confirmation so it falls back to the real state of the rule -->
                 <fvdr-toggle *ngFor="let k of [toggleRev]" size="s" [checked]="ru.enabled" (checkedChange)="onRuleToggle(ru, $event)" [fvdrTooltip]="ru.enabled ? 'Pause auto-detect' : 'Turn auto-detect on'" tooltipPosition="top"></fvdr-toggle>
@@ -276,6 +292,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <div class="none" *ngIf="!store.syncRules.length">
               No auto-detect rules yet. Start a redaction and tick “Detect marks in new files added to selected folders”.
             </div>
+           </div>
           </div>
         </div>
       </div>
@@ -417,7 +434,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                 </span>
                 <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: c.draft, a: c.applied, f: c.fresh }"></ng-container></span>
                 <span (click)="$event.stopPropagation()"><button type="button" class="cnt" (click)="openMarkDrawer(c.label, c.kind, null)"><span class="mk">{{ c.docs.length }}</span></button></span>
-                <span class="upd">{{ c.added }}</span><span></span>
+                <span class="upd">{{ c.added }}</span><span></span><span></span>
               </div>
               <ng-container *ngIf="force || openCats.has(c.kind)">
                 <div class="grid grid--row grid--marks grid--word" *ngFor="let w of c.words; trackBy: trackWord" [class.grid--sel]="wordSel(c, w)" [class.grid--on]="isDrawerMark(c.kind, w.text)">
@@ -425,7 +442,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
                   <span class="name name--word"><span class="nm">{{ w.text }}</span></span>
                   <span class="mchips"><ng-container *ngTemplateOutlet="mchips; context: { d: w.draft, a: w.applied, f: w.fresh }"></ng-container></span>
                   <span><button type="button" class="cnt" (click)="openMarkDrawer(w.text, c.kind, w.text)"><span class="mk">{{ w.docs.length }}</span></button></span>
-                  <span class="upd">{{ w.added }}</span><span></span>
+                  <span class="upd">{{ w.added }}</span><span></span><span></span>
                 </div>
               </ng-container>
     </ng-template>
@@ -538,7 +555,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tname, .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .foot fvdr-checkbox { margin-left: var(--space-3); }
     .foot__hint { color: var(--color-text-secondary); font-size: var(--font-size-base); }
-    .grid.grid--sync { grid-template-columns: minmax(200px, 1.4fr) 200px 160px 190px 100px; }
     .grid.grid--sync > span:first-child { visibility: visible; }
     .grid--row.grid--sync { cursor: default; min-height: 48px; }
     /* the remove icon shows only while the row is hovered or focused */
@@ -574,7 +590,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tbl__in { position: relative; min-width: max-content; }
     .tbl--docs .grid--head { position: sticky; top: 0; z-index: 5; }
     /* the column-settings button stays reachable while the table is scrolled sideways */
-    .tbl--docs .grid { padding-right: 0; }
+    .tbl--docs .grid { column-gap: 0; padding: 0; }
+    .tbl--docs .grid > :not(:first-child):not(:last-child) { padding-left: var(--space-4); padding-right: var(--space-4); }
+    .tbl--docs .grid > :first-child { padding-left: var(--space-4); }
     .tbl--docs .grid--head > .h--end { position: sticky; right: 0; align-self: stretch; justify-content: center; width: 48px; padding: 0; background: var(--color-stone-200); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; z-index: 6; }
     /* last column: 48px (16px icon + 16px each side), pinned to the right edge of the table */
     .lastc { position: sticky; right: 0; z-index: 1; display: flex; align-items: center; justify-content: center; align-self: stretch; width: 48px; background: var(--color-stone-0); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
@@ -597,18 +615,16 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .dash { color: var(--color-text-secondary); }
 
     .grid { display: grid; grid-template-columns: 40px minmax(240px, 1fr) 250px 110px 230px 130px 48px; align-items: center; column-gap: var(--space-2); padding: 0 var(--space-3); min-height: 40px; }
-    .grid--marks { grid-template-columns: 40px minmax(160px, 1fr) minmax(190px, 260px) 110px 130px 48px; }
     /* with the drawer open the table keeps its core columns: Added on goes away */
-    .page--drawer .grid--marks { grid-template-columns: 40px minmax(110px, 1fr) 240px 80px 32px; }
-    .page--drawer .grid--marks > :nth-child(5) { display: none; }
+    .page--drawer .grid--marks > :nth-child(5), .page--drawer .grid--marks > :nth-child(6) { display: none; }
     .page--drawer .grid--marks .mchips { flex-wrap: nowrap; }
     .grid--head { position: relative; min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
     .h { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .h--end { justify-content: flex-end; position: relative; }
-    .h--rs { position: relative; align-self: stretch; padding-left: var(--space-3); margin-left: calc(-1 * var(--space-3)); border-radius: var(--radius-sm); white-space: nowrap; }
+    .h--rs { position: relative; align-self: stretch; padding: 0 var(--space-4); border-radius: var(--radius-sm); white-space: nowrap; }
     .th-hover { background: var(--color-hover-bg); }
     .th-active { background: var(--chip-bg-green); }
-    .rs { position: absolute; top: 0; bottom: 0; right: -7px; width: 6px; cursor: col-resize; z-index: 2; outline: none; }
+    .rs { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 2; outline: none; }
     .rs::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); background: transparent; transition: background .12s ease, width .12s ease; }
     .rs:hover::after, .rs:focus-visible::after { background: var(--color-primary-500); }
     .rs--on::after { width: 3px; background: var(--color-primary-500); }
@@ -627,13 +643,14 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .grid--row:hover > span:first-child, .grid--head:hover > span:first-child, .grid--sel > span:first-child, .page--sel .grid > span:first-child { visibility: visible; }
     /* the name cell hugs its content so the toggle sits next to the name; the right padding separates it from Status */
     .name { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; padding-right: var(--space-6); }
-    .name--word { padding-left: 54px; }
+    .name--word { margin-left: 38px; }
     .nm { min-width: 0; }
     .mico { color: var(--color-text-secondary); flex: 0 0 auto; }
     .auto { display: inline-flex; flex: 0 0 auto; padding-left: var(--space-1); cursor: pointer; }
     .marks { display: inline-flex; align-items: center; gap: var(--space-2); }
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
+    .rules__tbl { min-height: 320px; }
     .tpls { min-width: 0; position: relative; display: flex; align-items: center; gap: var(--space-1); flex-wrap: nowrap; }
     .manual { display: inline-flex; }
     .tplpop { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; width: 300px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
@@ -1067,11 +1084,19 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
 
   // columns
   get shownCols() { return COLS.filter(c => this.colsOn[c.id] && (!this.drawer || COMPACT_COLS.includes(c.id))); }
-  get gridCols(): string { return `40px ${this.colWidths['name']}px ${this.shownCols.map(c => this.colWidths[c.id] + 'px').join(' ')} minmax(0, 1fr) 48px`; }
+  get gridCols(): string { return `32px ${this.colWidths['name']}px ${this.shownCols.map(c => this.colWidths[c.id] + 'px').join(' ')} minmax(0, 1fr) 48px`; }
 
   // ── Column resize ────────────────────────────────────────────────────────
   colWidths: Record<string, number> = this.loadColWidths();
   resizingCol: string | null = null;
+  readonly markCols: BrCol[] = [
+    { id: 'mark', def: 320, min: 176, max: 640, compact: 200 }, { id: 'status', def: 340, min: 232, max: 560, compact: 272 },
+    { id: 'docs', def: 144, min: 120, max: 240, compact: 112 }, { id: 'added', def: 168, min: 128, max: 280 },
+  ];
+  readonly ruleCols: BrCol[] = [
+    { id: 'folders', def: 360, min: 208, max: 720 }, { id: 'template', def: 272, min: 176, max: 480 },
+    { id: 'status', def: 168, min: 128, max: 300 }, { id: 'since', def: 208, min: 144, max: 320 },
+  ];
   hoverCol: { id: string; left: number; width: number; height: number } | null = null;
   private colX = 0;
   private colW0 = 0;
@@ -1079,7 +1104,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const out: Record<string, number> = {};
     let saved: Record<string, number> = {};
     try { saved = JSON.parse(localStorage.getItem(COLS_KEY) || '{}'); } catch { /* ignore */ }
-    for (const [id, r] of Object.entries(COL_W)) out[id] = typeof saved[id] === 'number' ? Math.min(r.max, Math.max(r.min, saved[id])) : r.def;
+    for (const [id, r] of Object.entries(COL_W)) out[id] = typeof saved[id] === 'number' ? Math.min(1000, Math.max(64, saved[id])) : r.def;
     return out;
   }
   private saveColWidths(): void { try { localStorage.setItem(COLS_KEY, JSON.stringify(this.colWidths)); } catch { /* ignore */ } }
@@ -1089,8 +1114,8 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const cell = e.currentTarget as HTMLElement;
     const tbl = cell.closest('.tbl--docs') as HTMLElement | null;
     if (!tbl) return;
-    // the header cell is pulled 12px left of its grid track; the lines sit in the middle of the 8px gaps, where the drag handle is
-    this.hoverCol = { id, left: cell.offsetLeft + 12 - 4, width: this.colWidths[id] + 8, height: tbl.scrollHeight };
+    // the header cell spans its track plus half of each 8px gap, so its edges, the hover lines and the drag handle coincide
+    this.hoverCol = { id, left: cell.offsetLeft, width: cell.offsetWidth, height: tbl.scrollHeight };
   }
   colLeave(): void { if (!this.resizingCol) this.hoverCol = null; }
   startColResize(e: MouseEvent, id: string): void {
@@ -1103,7 +1128,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   private onColMove = (e: MouseEvent): void => {
     const id = this.resizingCol; if (!id) return;
     this.colWidths = { ...this.colWidths, [id]: this.clampCol(id, this.colW0 + e.clientX - this.colX) };
-    if (this.hoverCol && this.hoverCol.id === id) this.hoverCol = { ...this.hoverCol, width: this.colWidths[id] + 8 };
+    if (this.hoverCol && this.hoverCol.id === id) this.hoverCol = { ...this.hoverCol, width: this.colWidths[id] };
   };
   private onColUp = (): void => {
     this.saveColWidths();
@@ -1120,7 +1145,32 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     this.colWidths = { ...this.colWidths, [id]: this.clampCol(id, this.colWidths[id] + d) };
     this.saveColWidths();
   }
-  resetCol(id: string): void { this.colWidths = { ...this.colWidths, [id]: COL_W[id].def }; this.saveColWidths(); this.hoverCol = null; }
+  /** Double click: hug the content of the column (widest cell, header label included). */
+  resetCol(id: string): void {
+    const tbl = document.querySelector('.tbl--docs') as HTMLElement | null;
+    const idx = id === 'name' ? 1 : this.shownCols.findIndex(c => c.id === id) + 2;
+    if (!tbl || idx < 1) return;
+    let w = 0;
+    const rows = Array.from(tbl.querySelectorAll<HTMLElement>('.grid'));
+    // widen the track temporarily so truncated cells show their natural width, then measure and restore
+    const saved = rows.map(r => r.style.gridTemplateColumns);
+    rows.forEach(r => {
+      const tracks = getComputedStyle(r).gridTemplateColumns.split(' ');
+      if (tracks[idx] !== undefined) { tracks[idx] = '2000px'; r.style.gridTemplateColumns = tracks.join(' '); }
+    });
+    rows.forEach(row => {
+      const cell = row.children[idx] as HTMLElement | undefined; if (!cell) return;
+      const isHead = row.classList.contains('grid--head');
+      const range = document.createRange();
+      if (isHead) { const txt = Array.from(cell.childNodes).find(n => n.nodeType === Node.TEXT_NODE && !!n.textContent?.trim()); if (!txt) return; range.selectNodeContents(txt); } else range.selectNodeContents(cell);
+      const rr = range.getBoundingClientRect(); if (!rr.width) return;
+      w = Math.max(w, rr.right - cell.getBoundingClientRect().left + parseFloat(getComputedStyle(cell).paddingRight || '0'));
+    });
+    rows.forEach((r, i) => { r.style.gridTemplateColumns = saved[i]; });
+    if (!w) return;
+    this.colWidths = { ...this.colWidths, [id]: Math.min(1000, Math.max(64, Math.ceil(w))) };
+    this.saveColWidths(); this.hoverCol = null;
+  }
   pagesWithMarks(n: DocNode): string {
     const p = new Set<string>();
     this.tracked(n).forEach(i => this.store.marks(i).forEach(m => p.add(i + m.page)));

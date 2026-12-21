@@ -162,7 +162,7 @@ import { PII_CATEGORIES, PiiCategory, RuleSet, RuleTemplate, cloneRules, emptyRu
     .tpl__opt:hover { background: var(--color-stone-200); }
     .tpl__opt--on { background: var(--color-selected-row); }
     .tpl__oname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tpl__manage { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: 40px; padding: 0 var(--space-4); border: 0; border-top: 1px solid var(--color-divider);
+    .tpl__manage { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: 40px; padding: 0 var(--space-3); border: 0; border-top: 1px solid var(--color-divider);
       background: transparent; color: var(--color-primary-600); font: inherit; cursor: pointer; text-align: left; }
     .tpl__manage:hover { background: var(--color-stone-200); color: var(--color-primary-700); }
 
