@@ -40,13 +40,13 @@ export class SnowComponent implements AfterViewInit, OnDestroy {
   private raf = 0; private last = 0;
   private ro?: ResizeObserver;
   private mouse = { x: -999, y: -999, vx: 0, vy: 0, t: 0, inside: false };
-  private white = 'white';
+  /** always white: the snow only ever falls on the green holiday surfaces, in light and dark mode alike */
+  private readonly white = 'white';
   private offPointer: () => void = () => {};
 
   ngAfterViewInit(): void {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.ctx = this.cv.nativeElement.getContext('2d')!;
-    this.white = getComputedStyle(this.host.nativeElement).getPropertyValue('--color-stone-0').trim() || this.white;
     this.zone.runOutsideAngular(() => {
       this.ro = new ResizeObserver(() => this.resize());
       this.ro.observe(this.host.nativeElement);

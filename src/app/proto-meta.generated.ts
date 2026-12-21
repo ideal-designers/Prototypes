@@ -19,6 +19,14 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin",
     "preview": true
   },
+  "group-feature-permissions-v2": {
+    "updated": "2026-12-17T22:41:02+01:00",
+    "author": "Olena Zhyvodorova"
+  },
+  "mcp-tools-v0": {
+    "updated": "2026-12-21T12:48:26+01:00",
+    "author": "Olena Zhyvodorova"
+  },
   "ca-settings-integrations": {
     "updated": "2026-09-28T12:12:04+03:00",
     "author": "Dmitriy Siniehin",
@@ -232,7 +240,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin"
   },
   "advisory-banners": {
-    "updated": "2026-12-10T10:35:22+02:00",
+    "updated": "2026-12-11T14:04:35+02:00",
     "author": "Dmitriy Siniehin"
   },
   "ai-doc-scope": {
@@ -242,5 +250,13 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
   "header-messages": {
     "updated": "2026-12-08T14:54:21+01:00",
     "author": "Nikita Tonkonozhenko"
+  },
+  "qna-thread-history": {
+    "updated": "2026-10-28T12:44:08+02:00",
+    "author": "Yuliia Porokhivnyk"
+  },
+  "qna-access-onboarding": {
+    "updated": "2026-12-21T12:20:17+02:00",
+    "author": "Yuliia Porokhivnyk"
   }
 };

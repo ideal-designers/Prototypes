@@ -44,6 +44,22 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     description: 'Project archive creation and flow testing',
   },
   {
+    slug: 'group-feature-permissions-v2',
+    title: 'Group — Feature permissions (v2.0)',
+    module: 'Participants',
+    figma: 'https://www.figma.com/design/PITzEfwRA26GWSG2MvzmDy/Corporate-account?node-id=48966-18219',
+    status: 'wip',
+    description: 'Group settings: feature permissions with an Integrations multiselect (search, select all, chips with logos)',
+  },
+  {
+    slug: 'mcp-tools-v0',
+    title: 'MCP tools V0',
+    module: 'Settings',
+    figma: 'https://www.figma.com/design/s9SLIYPtDS3ypeKk6eyrnf/Settings?node-id=904-10815',
+    status: 'wip',
+    description: 'Project settings → Connections → MCP tools: per-tool Allow/Blocked, bulk actions, Get document content groups',
+  },
+  {
     slug: 'ca-settings-integrations',
     title: 'CA Settings — Integrations',
     module: 'Corporate Account',
@@ -428,6 +444,22 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     figma: 'https://www.figma.com/design/jCqXtPsLgRI4g7hqBGfxS6/Staging-Hub---FVDR---NT?node-id=40131-41382',
     status: 'wip',
     description: 'Warning + Promo messages in the header and breadcrumbs next to the document preview drawer (compact mode)',
+  },
+  {
+    slug: 'qna-thread-history',
+    title: 'Q&A thread — workflow & history variants',
+    module: 'Q&A',
+    figma: 'https://www.figma.com/design/Ozvxv10oZM9KwGlCcjmOFO/Q-A-set-up?node-id=8402-345029',
+    status: 'wip',
+    description: 'Q&A question thread from Figma "Coordinator" screen with the workflow stage and merged History instead of the centred Activity toggle — four variants (Activity drawer, History row, Thread/History tabs, stage-grouped stream) and a role switcher',
+  },
+  {
+    slug: 'qna-access-onboarding',
+    title: 'Q&A — Access onboarding & activation',
+    module: 'Q&A',
+    figma: 'https://www.figma.com/design/Ozvxv10oZM9KwGlCcjmOFO/Q-A-set-up?node-id=9282-338892',
+    status: 'wip',
+    description: 'Admin not in Q&A: empty state → question/answer side → role with role-specific fields → notifications → Q&A tab (Threads + Set up). Admin activation: workflow → notifications → activate',
   },
   // REGISTRY_PLACEHOLDER
 ];

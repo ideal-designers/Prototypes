@@ -1,0 +1,21 @@
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<use xlink:href="#s0" fill="#1D8269"/>
+<use xlink:href="#s0" fill="url(#p0)" fill-opacity="0.9"/>
+<use xlink:href="#s1" fill="url(#p1)"/>
+<use xlink:href="#s1" fill="url(#p2)" fill-opacity="0.9"/>
+<use xlink:href="#s2" fill="url(#p3)"/>
+<use xlink:href="#s2" fill="url(#p4)"/>
+<path d="M2 12C3.10457 12 4 10.2091 4 8C4 5.79086 3.10457 4 2 4C0.895431 4 0 5.79086 0 8C0 10.2091 0.895431 12 2 12Z" fill="#57D188"/>
+<path d="M2 12C3.10457 12 4 10.2091 4 8C4 5.79086 3.10457 4 2 4C0.895431 4 0 5.79086 0 8C0 10.2091 0.895431 12 2 12Z" fill="url(#p5)" fill-opacity="0.85"/>
+<defs>
+<radialGradient id="p0" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(6 9.875) rotate(-90) scale(8.875 7.54461)"><stop offset="0.585" stop-color="#022E34"/><stop offset="1" stop-color="#022E34" stop-opacity="0"/></radialGradient>
+<linearGradient id="p1" x1="6" y1="-5.08333" x2="6" y2="15" gradientUnits="userSpaceOnUse"><stop stop-color="#2C9C74"/><stop offset="1" stop-color="#3FB67D"/></linearGradient>
+<radialGradient id="p2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(4 9.91667) rotate(-90) scale(7.83974 5.19561)"><stop offset="0.485" stop-color="#022E34"/><stop offset="1" stop-color="#022E34" stop-opacity="0"/></radialGradient>
+<linearGradient id="p3" x1="4" y1="-2.75" x2="4" y2="14" gradientUnits="userSpaceOnUse"><stop stop-color="#2C9C74"/><stop offset="1" stop-color="#57D188"/></linearGradient>
+<radialGradient id="p4" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1.83333 9.33333) rotate(-86.1575) scale(5.59591 2.93062)"><stop offset="0.350058" stop-color="#022E34"/><stop offset="0.95" stop-color="#022E34" stop-opacity="0"/></radialGradient>
+<linearGradient id="p5" x1="2" y1="-3.33333" x2="2" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#2C9C74"/><stop offset="1" stop-color="#70EB94"/></linearGradient>
+<path id="s0" d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16Z"/>
+<path id="s1" d="M6 15C9.31371 15 12 11.866 12 8C12 4.13401 9.31371 1 6 1C2.68629 1 0 4.13401 0 8C0 11.866 2.68629 15 6 15Z"/>
+<path id="s2" d="M4 14C6.20914 14 8 11.3137 8 8C8 4.68629 6.20914 2 4 2C1.79086 2 0 4.68629 0 8C0 11.3137 1.79086 14 4 14Z"/>
+</defs>
+</svg>

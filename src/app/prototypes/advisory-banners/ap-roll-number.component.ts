@@ -67,7 +67,8 @@ export class RollNumberComponent implements AfterViewInit, OnChanges {
       const el = ref.nativeElement;
       const d = Number(el.dataset['digit']);
       const target = d === 0 ? 10 : d;                 // 0 spins a full lap and lands on the bottom 0
-      const h = el.firstElementChild!.getBoundingClientRect().height;
+      // layout height, not getBoundingClientRect: the number may sit inside something that is still scaling in (the gift medallion)
+      const h = (el.firstElementChild as HTMLElement).offsetHeight;
       last = el.animate(
         [{ transform: 'translateY(0)' }, { transform: `translateY(${-target * h}px)` }],
         { duration: duration + i * this.stagger, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'both' },

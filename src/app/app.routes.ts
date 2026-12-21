@@ -51,6 +51,18 @@ export const routes: Routes = [
       import('./prototypes/deal-room/deal-room.component').then(m => m.DealRoomComponent),
   },
   {
+    path: 'group-feature-permissions-v2',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./prototypes/group-feature-permissions-v2/group-feature-permissions-v2.component').then(m => m.GroupFeaturePermissionsV2Component),
+  },
+  {
+    path: 'mcp-tools-v0',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./prototypes/mcp-tools-v0/mcp-tools-v0.component').then(m => m.McpToolsV0Component),
+  },
+  {
     path: 'ca-settings-integrations',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -323,6 +335,16 @@ export const routes: Routes = [
     path: 'header-messages',
     loadComponent: () =>
       import('./prototypes/header-messages/header-messages.component').then(m => m.HeaderMessagesComponent),
+  },
+  {
+    path: 'qna-thread-history',
+    loadComponent: () =>
+      import('./prototypes/qna-thread-history/qna-thread-history.component').then(m => m.QnaThreadHistoryComponent),
+  },
+  {
+    path: 'qna-access-onboarding',
+    loadComponent: () =>
+      import('./prototypes/qna-access-onboarding/qna-access-onboarding.component').then(m => m.QnaAccessOnboardingComponent),
   },
   // PROTO_ROUTES_PLACEHOLDER
   {

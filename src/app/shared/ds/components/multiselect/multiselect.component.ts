@@ -5,11 +5,16 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule, ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { FvdrIconComponent } from '../../icons/icon.component';
+import type { FvdrIconName } from '../../icons/icons';
 
 export interface MultiselectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** Optional leading icon shown in the list and in selected chips */
+  icon?: FvdrIconName;
+  /** Colour of the leading icon (any CSS colour) */
+  iconColor?: string;
 }
 
 /**
@@ -61,6 +66,7 @@ export interface MultiselectOption {
       <!-- selected chips strip — left-aligned, fills remaining space -->
       <span *ngIf="selected.length > 0 && showChips" class="ms-trigger__chips">
         <span *ngFor="let v of selected.slice(0, maxChips)" class="ms-chip">
+          <fvdr-icon *ngIf="optOf(v)?.icon" class="ms-opt-icon" [name]="optOf(v)!.icon!" [style.color]="optOf(v)?.iconColor || null" />
           {{ labelOf(v) }}
           <button class="ms-chip__remove" type="button" (click)="removeChip($event, v)" aria-label="Remove">
             <fvdr-icon name="close" style="font-size:var(--font-size-base, 14px)" />
@@ -136,6 +142,7 @@ export interface MultiselectOption {
               [class.ms-item__cb--checked]="isSelected(opt.value)"
               [class.ms-item__cb--disabled]="opt.disabled"
             ></span>
+            <fvdr-icon *ngIf="opt.icon" class="ms-opt-icon" [name]="opt.icon" [style.color]="opt.iconColor || null" />
             <span class="ms-item__label">{{ opt.label }}</span>
           </div>
         </ng-container>
@@ -425,6 +432,8 @@ export interface MultiselectOption {
     }
     .ms-item__cb--disabled { opacity: 0.45; }
 
+    .ms-opt-icon { font-size: 16px; flex-shrink: 0; display: inline-flex; }
+
     .ms-item__label {
       flex: 1;
       font-size: var(--font-size-md, 15px);
@@ -491,6 +500,10 @@ export class MultiselectComponent implements ControlValueAccessor, OnInit {
   }
   get someChecked(): boolean {
     return this.filtered.some(o => this.selected.includes(o.value));
+  }
+
+  optOf(value: string): MultiselectOption | undefined {
+    return this.options.find(o => o.value === value);
   }
 
   labelOf(value: string): string {
