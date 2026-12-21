@@ -133,10 +133,14 @@ export class BrColsDirective implements AfterViewInit, OnChanges, OnDestroy {
     this.lines.forEach(l => l.remove());
     const hostRect = this.host.getBoundingClientRect(); const r = cell.getBoundingClientRect();
     const left = r.left - hostRect.left + this.host.scrollLeft;
+    // the lines only run through the table: from the top of the header to the bottom of the last row
+    const grids = Array.from(this.host.querySelectorAll<HTMLElement>('.grid'));
+    const top = grids[0].getBoundingClientRect().top - hostRect.top + this.host.scrollTop;
+    const height = grids[grids.length - 1].getBoundingClientRect().bottom - grids[0].getBoundingClientRect().top;
     this.lines = [left, left + r.width].map(x => {
       const d = document.createElement('div');
       d.className = 'brc-line' + (on ? ' brc-line--on' : '');
-      d.style.left = x + 'px'; d.style.height = this.host.scrollHeight + 'px';
+      d.style.left = x + 'px'; d.style.top = top + 'px'; d.style.height = height + 'px';
       this.host.appendChild(d); return d;
     });
   }

@@ -692,7 +692,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .drawer__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-4) var(--space-6); }
     .drawer__sub { margin: 0 0 var(--space-3); font-weight: var(--font-weight-semi); }
     .dr__chips { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
-    .dr { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-2); border: 0; border-bottom: 1px solid var(--color-divider); background: transparent; text-align: left; font: inherit; cursor: pointer; }
+    .dr { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-2); border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+    .dr__ico { margin-top: 0; }
     .dr:hover { background: var(--color-hover-bg); }
     .dr__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .dr__name, .dr__path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
