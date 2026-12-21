@@ -467,8 +467,12 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .seg-btn.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); position: relative; z-index: 1; }
     .seg-btn.on fvdr-icon { color: var(--color-primary-500); }
     .seg-btn:last-child.on { border-left: 1px solid var(--color-primary-500); margin-left: -1px; }
+    .seg-btn--block.on { background: var(--chip-bg-danger, #fff0ee); border-color: var(--color-danger); }
+    .seg-btn--block.on fvdr-icon { color: var(--color-danger); }
+    .seg-btn--block:last-child.on { border-left: 1px solid var(--color-danger); }
     .seg-btn:disabled { color: var(--color-text-disabled); cursor: not-allowed; background: #fff; border-color: var(--color-stone-400); }
     .seg-btn:disabled.on { background: var(--color-primary-50, #EBF8EF); border-color: var(--color-primary-500); opacity: .6; }
+    .seg-btn--block:disabled.on { background: var(--chip-bg-danger, #fff0ee); border-color: var(--color-danger); }
     /* small screens: statuses are icon-only (labels move to tooltips) */
     /* groups setting keeps its own column; the button/link goes under the "Enable with view permissions:" text */
     /* title and "Enable with view permissions:" share one baseline row */
