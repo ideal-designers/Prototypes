@@ -560,6 +560,12 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .table--hidden { display: none; }
     .flip { display: inline-flex; transform: rotate(180deg); }
     /* the sidebar burger floats over the top-left corner instead of pushing the content aside */
+    /* below 1024px the sidebar becomes a burger: float it over the header corner instead of pushing the content aside */
+    @media (max-width: 1023px) {
+      .page { position: relative; }
+      .page fvdr-sidebar-nav ::ng-deep .burger-btn { position: absolute; top: 12px; left: 8px; z-index: 50; }
+      .top-bar { padding-left: 56px; }
+    }
     .page--mobile { position: relative; }
     .page--mobile fvdr-sidebar-nav ::ng-deep .burger-btn { position: absolute; top: 12px; left: 8px; z-index: 50; }
     .page--mobile.page--cat fvdr-sidebar-nav ::ng-deep .burger-btn { display: none; }
