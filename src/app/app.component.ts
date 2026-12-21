@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { HeatmapComponent } from './components/heatmap/heatmap.component';
@@ -39,7 +39,33 @@ export class AppComponent {
 
   constructor() {
     this.tools.load();
+    this.keepShareVisitorsInScope();
   }
+
+  /**
+   * A visitor who came through a test link (/s/<token>, see middleware.js) may open
+   * only that prototype. The server enforces it on page loads; this covers in-app
+   * links, which never reach the server.
+   */
+  private keepShareVisitorsInScope(): void {
+    const scope = shareScope();
+    if (!scope) return;
+    this.router.events
+      .pipe(filter((e): e is NavigationStart => e instanceof NavigationStart))
+      .subscribe(e => {
+        const path = e.url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+        if (path !== scope && !path.startsWith(scope + '/')) {
+          this.router.navigateByUrl(scope, { replaceUrl: true });
+        }
+      });
+  }
+}
+
+/** Route a test link was opened for, from the cookie middleware.js sets */
+function shareScope(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(/(?:^|;\s*)proto_scope=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 function slugOf(url: string): string {
