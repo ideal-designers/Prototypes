@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
@@ -28,7 +28,14 @@ const SECTION_ROUTES: Record<PortalSection, string> = {
     <div class="portal">
       <fvdr-header class="portal__header" appName="FVDR Prototypes"
                    [navItems]="navItems" [activeNavId]="active()"
-                   (navClick)="go($any($event))" (logoClick)="go('prototypes')" />
+                   (navClick)="go($any($event))" (logoClick)="go('prototypes')">
+        @if (account(); as acc) {
+          <div header-actions class="account">
+            <span class="account__name">{{ acc.email ?? 'Team password' }}</span>
+            <fvdr-btn variant="secondary" size="s" label="Log out" (clicked)="logout()" />
+          </div>
+        }
+      </fvdr-header>
       <main class="portal__content">
         <router-outlet />
       </main>
@@ -42,6 +49,12 @@ const SECTION_ROUTES: Record<PortalSection, string> = {
       background: var(--color-stone-0);
       font-family: var(--font-family);
     }
+    .account { display: flex; align-items: center; gap: var(--space-3); }
+    .account__name {
+      font-size: var(--text-body2-size); color: var(--color-text-secondary);
+      max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    @media (max-width: 767px) { .account__name { display: none; } }
     .portal__header {
       display: block;
       position: sticky; top: 0;
@@ -66,6 +79,21 @@ export class PortalShellComponent {
     ),
     { initialValue: sectionOf(this.router.url) },
   );
+
+  /** Signed-in account from middleware.js; stays null on ng serve (no middleware there) */
+  readonly account = signal<{ email: string | null } | null>(null);
+
+  constructor() {
+    fetch('/auth/me', { credentials: 'same-origin' })
+      .then(r => (r.ok && (r.headers.get('content-type') || '').includes('application/json') ? r.json() : null))
+      .then(data => data && this.account.set({ email: data.email ?? null }))
+      .catch(() => {});
+  }
+
+  /** Clears the session cookie on the server, which then shows the sign-in screen */
+  logout(): void {
+    location.href = '/auth/logout';
+  }
 
   go(section: PortalSection): void {
     this.router.navigateByUrl(SECTION_ROUTES[section]);
