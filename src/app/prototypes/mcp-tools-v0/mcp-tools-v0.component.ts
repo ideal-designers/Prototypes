@@ -190,7 +190,34 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   standalone: true,
   imports: [CommonModule, FormsModule, ...DS_COMPONENTS],
   template: `
-    <div class="page" [class.page--compact]="compact" (click)="closeMenus()">
+    <!-- Bulk status control (module header on desktop, page toolbar on mobile) -->
+    <ng-template #bulkTpl let-m>
+      <div class="bulk" (click)="$event.stopPropagation()">
+        <button class="bulk-btn" [class.bulk-btn--open]="m.menuOpen"
+                (click)="toggleMenu(m)" [attr.data-track]="'bulk-' + m.id"
+                [fvdrTooltip]="bulkLabel(m)" [tooltipDisabled]="!compact || mobile || m.menuOpen" tooltipPosition="top"
+                [attr.aria-label]="bulkLabel(m)">
+          <fvdr-icon [name]="bulkIcon(m)" />
+          <span class="btn-text">{{ bulkLabel(m) }}</span>
+          <fvdr-icon [name]="m.menuOpen ? 'chevron-up' : 'chevron-down'" />
+        </button>
+        <div class="bulk-menu" *ngIf="m.menuOpen">
+          <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'allowed'"
+                  (click)="applyBulk(m, 'allow')" data-track="bulk-all-allowed">
+            <fvdr-icon name="finished" /> All allowed
+          </button>
+          <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'blocked'"
+                  (click)="applyBulk(m, 'blocked')" data-track="bulk-blocked">
+            <fvdr-icon name="forbid" /> All blocked
+          </button>
+          <button class="bulk-opt bulk-opt--mixed bulk-opt--sel" *ngIf="bulkState(m) === 'mixed'" disabled>
+            <fvdr-icon name="more" /> {{ bulkLabel(m) }}
+          </button>
+        </div>
+      </div>
+    </ng-template>
+
+    <div class="page" [class.page--compact]="compact" [class.page--mobile]="mobile" [class.page--cat]="mobile && !!activeMod" (click)="closeMenus()">
 
       <!-- ── Sidebar ── -->
       <fvdr-sidebar-nav
@@ -205,31 +232,60 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       <div class="main">
 
         <!-- ── Header ── -->
-        <header class="top-bar">
-          <nav class="crumbs">
+        <header class="top-bar" *ngIf="!(mobile && activeMod)">
+          <strong class="m-top-title" *ngIf="mobile">Integrations &amp; AI</strong>
+          <nav class="crumbs" *ngIf="!mobile">
             <span>Settings</span><fvdr-icon name="chevron-right" />
             <span>Integrations &amp; AI</span><fvdr-icon name="chevron-right" />
             <strong>MCP tools</strong>
           </nav>
-          <div class="hdr-actions">
+          <div class="hdr-actions" *ngIf="!mobile">
             <button class="ic-btn" fvdrTooltip="Help" tooltipPosition="bottom" aria-label="Help"><fvdr-icon name="help" /></button>
             <span class="avatar">TN</span>
           </div>
         </header>
 
         <div class="content">
-          <fvdr-tabs [tabs]="tabs" [(activeId)]="activeTab" />
+          <fvdr-tabs *ngIf="!mobile" [tabs]="tabs" [(activeId)]="activeTab" />
+          <fvdr-dropdown *ngIf="mobile && !activeMod" class="m-section" size="l" [options]="sectionOptions" value="mcp" />
 
           <!-- Search (v0: sits where "How it works" used to be) -->
-          <div class="search-row">
+          <div class="search-row" *ngIf="!mobile">
             <fvdr-search placeholder="Search" [(ngModel)]="query" data-track="search" />
             <a class="learn-link" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
           </div>
 
+          <!-- ── Mobile: main page = one card per tool category + help link ── -->
+          <div class="m-main" *ngIf="mobile && !activeMod">
+            <button class="m-card" *ngFor="let m of modules" (click)="openModule(m); $event.stopPropagation()" [attr.data-track]="'open-' + m.id">
+              <span class="m-card-text">
+                <span class="m-card-title">{{ m.title }}</span>
+                <span class="m-card-sub">{{ bulkLabel(m) }}</span>
+              </span>
+              <fvdr-icon name="chevron-right" />
+            </button>
+            <a class="learn-link m-learn" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
+          </div>
+
+          <!-- ── Mobile: category page header (back + title + search) ── -->
+          <div class="m-cat-head" *ngIf="mobile && activeMod">
+            <div class="m-cat-top">
+              <button class="m-back" (click)="closeModule(); $event.stopPropagation()" fvdrTooltip="Back" tooltipPosition="bottom"
+                      aria-label="Back to MCP tools" data-track="back">
+                <fvdr-icon name="arrow-right" class="flip" />
+              </button>
+              <strong>{{ activeMod.title }}</strong>
+            </div>
+            <fvdr-search size="l" placeholder="Search" [(ngModel)]="query" data-track="search" />
+          </div>
+          <div class="m-bulk" *ngIf="mobile && activeMod">
+            <ng-container *ngTemplateOutlet="bulkTpl; context: { $implicit: activeMod }" />
+          </div>
+
           <!-- ── Table ── -->
-          <div class="table" #tableEl>
+          <div class="table" #tableEl [class.table--hidden]="mobile && !activeMod">
             <div class="thead">
-              <button class="exp-btn" (click)="toggleAll(); $event.stopPropagation()"
+              <button class="exp-btn" *ngIf="!mobile" (click)="toggleAll(); $event.stopPropagation()"
                       [fvdrTooltip]="anyOpen ? 'Collapse all' : 'Expand all'" tooltipPosition="right"
                       data-track="toggle-all">
                 <fvdr-icon name="angles" [class.rot]="anyOpen" />
@@ -238,47 +294,25 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
               <span class="th-status">Status</span>
             </div>
 
-            <ng-container *ngFor="let m of modules">
-              <!-- Module header row -->
-              <div class="group-row">
+            <ng-container *ngFor="let m of shownModules">
+              <!-- Module header row (desktop) -->
+              <div class="group-row" *ngIf="!mobile">
                 <button class="exp-btn" (click)="m.open = !m.open; $event.stopPropagation()"
                         [attr.data-track]="'toggle-' + m.id">
                   <fvdr-icon [name]="m.open ? 'chevron-down' : 'chevron-right'" />
                 </button>
                 <span class="group-name">{{ m.title }}</span>
-
-                <div class="bulk" (click)="$event.stopPropagation()">
-                  <button class="bulk-btn" [class.bulk-btn--open]="m.menuOpen"
-                          (click)="toggleMenu(m)" [attr.data-track]="'bulk-' + m.id"
-                          [fvdrTooltip]="bulkLabel(m)" [tooltipDisabled]="!compact || m.menuOpen" tooltipPosition="top"
-                          [attr.aria-label]="bulkLabel(m)">
-                    <fvdr-icon [name]="bulkIcon(m)" />
-                    <span class="btn-text">{{ bulkLabel(m) }}</span>
-                    <fvdr-icon [name]="m.menuOpen ? 'chevron-up' : 'chevron-down'" />
-                  </button>
-                  <div class="bulk-menu" *ngIf="m.menuOpen">
-                    <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'allowed'"
-                            (click)="applyBulk(m, 'allow')" data-track="bulk-all-allowed">
-                      <fvdr-icon name="finished" /> All allowed
-                    </button>
-                    <button class="bulk-opt" [class.bulk-opt--sel]="bulkState(m) === 'blocked'"
-                            (click)="applyBulk(m, 'blocked')" data-track="bulk-blocked">
-                      <fvdr-icon name="forbid" /> All blocked
-                    </button>
-                    <button class="bulk-opt bulk-opt--mixed bulk-opt--sel" *ngIf="bulkState(m) === 'mixed'" disabled>
-                      <fvdr-icon name="more" /> {{ bulkLabel(m) }}
-                    </button>
-                  </div>
-                </div>
+                <ng-container *ngTemplateOutlet="bulkTpl; context: { $implicit: m }" />
               </div>
 
               <!-- Tool rows -->
-              <ng-container *ngIf="m.open">
+              <ng-container *ngIf="mobile || m.open">
                 <div class="tool-row" [class.tool-row--alt]="odd" [class.tool-row--groups]="showGroups(t)" *ngFor="let t of visible(m); let odd = odd">
                   <div class="tool-name">
                     <span class="tool-title">{{ t.name }}</span>
                     <code class="tool-code" *ngFor="let c of t.codes">{{ c }}</code>
                     <span class="tool-hint" *ngIf="t.hint">{{ t.hint }}</span>
+                    <span class="tool-hint" *ngIf="mobile && t.disabledInCA">Disabled at the corporate account level</span>
                   </div>
 
                   <!-- Get document content: groups enabled via View permissions -->
@@ -313,7 +347,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                     </ng-container>
                   </div>
 
-                  <div class="seg" (click)="$event.stopPropagation()"
+                  <div class="seg" [class.seg--ca]="t.disabledInCA" (click)="$event.stopPropagation()"
                        [fvdrTooltip]="t.disabledInCA ? 'Tool disabled in CA' : ''" tooltipPosition="top">
                     <button class="seg-btn seg-btn--allow" [class.on]="t.status === 'allow'"
                             [disabled]="t.disabledInCA" (click)="setStatus(t, 'allow')"
@@ -346,7 +380,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     </div>
 
     <!-- ── Modal: Add / Edit groups ── -->
-    <div class="overlay" *ngIf="groupsTool" (click)="onOverlayClick($event)">
+    <div class="overlay" *ngIf="groupsTool && !mobile" (click)="onOverlayClick($event)">
       <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-head">
           <span>{{ groupsTool.groups?.length ? 'Edit groups' : 'Add groups' }}</span>
@@ -362,6 +396,35 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           <fvdr-btn label="Save" variant="primary" size="m"
                     dataTrack="confirm-groups" (clicked)="confirmGroups()" />
         </div>
+      </div>
+    </div>
+
+    <!-- ── Mobile: full-screen group picker ── -->
+    <div class="picker" *ngIf="groupsTool && mobile" role="dialog" aria-modal="true">
+      <div class="picker-head">
+        <fvdr-checkbox [checked]="draftGroups.length === groupDefs.length"
+                       [indeterminate]="draftGroups.length > 0 && draftGroups.length < groupDefs.length"
+                       (checkedChange)="toggleAllGroups()" />
+        <strong class="picker-title">Selected: {{ draftGroups.length }}</strong>
+        <button class="ic-btn" (click)="closeGroups()" fvdrTooltip="Close" tooltipPosition="bottom" aria-label="Close" data-track="modal-close">
+          <fvdr-icon name="close" />
+        </button>
+      </div>
+      <div class="picker-search"><fvdr-search size="l" placeholder="Search" [(ngModel)]="groupQuery" /></div>
+      <p class="picker-text">Users in selected groups with view permission can read document content through connected MCP integrations.</p>
+      <div class="picker-list">
+        <div class="picker-row" *ngFor="let g of filteredGroups" [class.picker-row--on]="isPicked(g.value)"
+             (click)="togglePick(g.value)" [attr.data-track]="'pick-' + g.value">
+          <fvdr-checkbox [checked]="isPicked(g.value)" />
+          <fvdr-icon name="participants" [style.color]="GROUP_ICON" />
+          <span>{{ g.label }}</span>
+        </div>
+        <div class="empty" *ngIf="!filteredGroups.length">No groups match "{{ groupQuery }}"</div>
+      </div>
+      <div class="picker-foot">
+        <fvdr-btn class="picker-btn" label="Save" variant="primary" size="l" [disabled]="!canSaveGroups"
+                  dataTrack="confirm-groups" (clicked)="confirmGroups()" />
+        <fvdr-btn class="picker-btn" label="Cancel" variant="secondary" size="l" (clicked)="closeGroups()" />
       </div>
     </div>
 
@@ -492,6 +555,66 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .page--compact .seg-btn { flex: 1; justify-content: center; padding: 0; gap: 0; }
     .page--compact .bulk-btn { padding: 0 8px; gap: 4px; justify-content: center; }
     .page--compact .bulk-menu { left: auto; right: 0; }
+
+    /* ── Mobile (< 768px): main page + one page per category (mockup "MCP tools V0 – Mobile") ── */
+    .table--hidden { display: none; }
+    .flip { display: inline-flex; transform: rotate(180deg); }
+    /* the sidebar burger floats over the top-left corner instead of pushing the content aside */
+    .page--mobile { position: relative; }
+    .page--mobile fvdr-sidebar-nav ::ng-deep .burger-btn { position: absolute; top: 12px; left: 8px; z-index: 50; }
+    .page--mobile.page--cat fvdr-sidebar-nav ::ng-deep .burger-btn { display: none; }
+    .page--mobile .main { width: 100%; }
+    .page--mobile .top-bar { height: 64px; padding: 0 16px 0 56px; border-bottom: 0; }
+    .m-top-title { font-size: 16px; font-weight: 600; }
+    .page--mobile .content { padding: 0 16px 16px; }
+    .m-section { display: block; margin: 0 0 16px; }
+    .m-main { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--color-divider); margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+    .m-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px; text-align: left; font: inherit;
+              background: var(--color-stone-0, #fff); border: 1px solid var(--color-stone-400); border-radius: var(--radius-md, 8px); cursor: pointer; color: inherit; }
+    .m-card:hover { background: var(--color-hover-bg); }
+    .m-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .m-card-title { font-size: 14px; font-weight: 600; line-height: 20px; }
+    .m-card-sub { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+    .m-card > fvdr-icon { font-size: 16px; color: var(--color-stone-900); }
+    .m-learn { align-self: flex-start; margin-top: 8px; }
+    .m-cat-head { display: flex; flex-direction: column; gap: 16px; margin: 0 -16px 16px; padding: 12px 16px 16px; border-bottom: 1px solid var(--color-divider); }
+    .m-cat-top { display: flex; align-items: center; gap: 8px; margin-left: -4px; font-size: 16px; }
+    .m-back { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px;
+              background: transparent; color: var(--color-stone-900); font-size: 16px; cursor: pointer; }
+    .m-back:hover { background: var(--color-hover-bg); }
+    .m-bulk { margin-bottom: 16px; }
+    .m-bulk .bulk { margin-left: 0; width: 100%; }
+    .m-bulk .bulk-btn { height: 48px; padding: 0 16px; gap: 8px; font-size: 16px; justify-content: flex-start; }
+    .m-bulk .bulk-btn fvdr-icon { font-size: 16px; }
+    .m-bulk .bulk-btn .btn-text { display: block; }
+    .m-bulk .bulk-menu { left: 0; right: 0; width: auto; top: 52px; }
+    .m-bulk .bulk-opt { height: 48px; padding: 0 16px; font-size: 16px; }
+    .page--mobile { --status-w: 80px; }
+    .page--mobile .thead { padding: 0 16px; }
+    .page--mobile .tool-row { min-height: 72px; height: auto; padding: 16px; align-items: flex-start; }
+    .page--mobile .tool-row--groups { align-items: start; row-gap: 12px; }
+    .page--mobile .tool-row--groups .seg { grid-row: 1; align-self: start; }
+    .page--mobile .tool-row--groups .tool-groups { grid-column: 1 / -1; grid-row: 2; flex-direction: column; align-items: flex-start; gap: 4px; }
+    .page--mobile .seg-btn { height: 40px; }
+    .page--mobile .tool-name { flex-direction: column; align-items: flex-start; gap: 4px; flex: 1; min-width: 0; }
+    .page--mobile .tool-hint { flex-basis: auto; }
+    .page--mobile .tool-code { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+    .page--mobile .seg--ca { opacity: .5; }
+
+    /* full-screen group picker */
+    .picker { position: fixed; inset: 0; z-index: 100; background: #fff; display: flex; flex-direction: column; }
+    .picker-head { display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
+    .picker-title { flex: 1; font-size: 16px; font-weight: 600; }
+    .picker-search { padding: 0 16px 16px; border-bottom: 1px solid var(--color-divider); }
+    .picker-text { margin: 0; padding: 12px 16px 8px; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+    .picker-list { flex: 1; overflow-y: auto; }
+    .picker-row { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--color-divider); font-size: 14px; cursor: pointer; }
+    .picker-row fvdr-checkbox { pointer-events: none; }
+    .picker-row fvdr-icon { font-size: 16px; }
+    .picker-row--on { background: var(--color-primary-50, #EBF8EF); }
+    .picker-foot { display: flex; flex-direction: column; gap: 16px; padding: 24px 16px; border-top: 1px solid var(--color-divider); }
+    .picker-btn { display: block; width: 100%; }
+    .picker-btn ::ng-deep button { width: 100%; }
     .empty { padding: 48px; text-align: center; color: var(--color-text-secondary); }
 
     .proto-panel { position: fixed; right: 16px; bottom: 16px; z-index: 30; padding: 10px 12px; background: #fff; border-radius: 8px;
@@ -595,10 +718,47 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
 
   groupsTool: Tool | null = null;
   draftGroups: string[] = [];
+  groupQuery = '';
+
+  /** Mobile: replaces the tabs, same items */
+  get sectionOptions() { return this.tabs.map(t => ({ value: t.id, label: t.label, disabled: !!t.disabled })); }
+
+  get filteredGroups() {
+    const q = this.groupQuery.trim().toLowerCase();
+    return q ? this.groupDefs.filter(g => g.label.toLowerCase().includes(q)) : this.groupDefs;
+  }
+  isPicked(v: string): boolean { return this.draftGroups.includes(v); }
+  togglePick(v: string): void {
+    this.draftGroups = this.isPicked(v) ? this.draftGroups.filter(x => x !== v) : [...this.draftGroups, v];
+  }
+  toggleAllGroups(): void {
+    this.draftGroups = this.draftGroups.length === this.groupDefs.length ? [] : this.groupDefs.map(g => g.value);
+  }
+  /** Mobile Save is disabled while nothing is selected, unless there is something to clear (Edit groups) */
+  get canSaveGroups(): boolean { return this.draftGroups.length > 0 || (this.groupsTool?.groups?.length ?? 0) > 0; }
 
   /** As in the mockup: arrows point inward as soon as something is expanded, outward when everything is collapsed */
   get anyOpen(): boolean { return this.modules.some(m => m.open); }
-  get noResults(): boolean { return this.modules.every(m => this.visible(m).length === 0); }
+  get noResults(): boolean { return this.shownModules.every(m => this.visible(m).length === 0); }
+
+  /** Mobile (< 768px): the page is split into a main page and one page per tool category */
+  mobile = false;
+  activeMod: Module | null = null;
+  private mql?: MediaQueryList;
+  private onMql = (e: MediaQueryListEvent) => this.zone.run(() => this.setMobile(e.matches));
+
+  get shownModules(): Module[] { return this.mobile ? (this.activeMod ? [this.activeMod] : []) : this.modules; }
+  allowedCount(m: Module): number { return m.tools.filter(t => t.status === 'allow').length; }
+  blockedCount(m: Module): number { return m.tools.length - this.allowedCount(m); }
+
+  openModule(m: Module): void { this.closeMenus(); this.query = ''; this.activeMod = m; this.scrollTop(); }
+  closeModule(): void { this.closeMenus(); this.query = ''; this.activeMod = null; this.scrollTop(); }
+  private scrollTop(): void { document.querySelector('.content')?.scrollTo({ top: 0 }); }
+  private setMobile(v: boolean): void {
+    this.mobile = v;
+    if (!v) this.activeMod = null;
+    if (v) this.compact = true;
+  }
 
   visible(m: Module): Tool[] {
     const q = this.query.trim().toLowerCase();
@@ -656,6 +816,7 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
 
   openGroups(t: Tool): void {
     this.groupsTool = t;
+    this.groupQuery = '';
     this.draftGroups = [...(t.groups ?? [])];
   }
   closeGroups(): void { this.groupsTool = null; }
@@ -670,15 +831,22 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
     this.tracker.trackTask('mcp-tools-v0', 'task_complete');
   }
 
-  ngOnInit(): void { this.tracker.trackPageView('mcp-tools-v0'); }
+  ngOnInit(): void {
+    this.tracker.trackPageView('mcp-tools-v0');
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      this.mql = window.matchMedia('(max-width: 767px)');
+      this.setMobile(this.mql.matches);
+      this.mql.addEventListener('change', this.onMql);
+    }
+  }
   ngAfterViewInit(): void {
     if (!this.tableEl || typeof ResizeObserver === 'undefined') return;
     this.ro = new ResizeObserver(entries => {
-      const compact = entries[0].contentRect.width < McpToolsV0Component.COMPACT_BELOW;
+      const compact = this.mobile || entries[0].contentRect.width < McpToolsV0Component.COMPACT_BELOW;
       if (compact !== this.compact) this.zone.run(() => (this.compact = compact));
     });
     this.ro.observe(this.tableEl.nativeElement);
   }
 
-  ngOnDestroy(): void { this.ro?.disconnect(); this.tracker.destroyListeners(); }
+  ngOnDestroy(): void { this.ro?.disconnect(); this.mql?.removeEventListener('change', this.onMql); this.tracker.destroyListeners(); }
 }

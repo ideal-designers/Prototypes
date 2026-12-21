@@ -74,6 +74,7 @@ export interface ToastData {
       align-items: stretch;
       gap: var(--space-5);
       width: 400px;
+      max-width: calc(100vw - 2 * var(--space-4)); /* mobile: never wider than the screen */
       padding-right: var(--space-4);
       border-radius: var(--radius-sm);
       background: var(--color-stone-50);
