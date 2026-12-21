@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Q&A — Admin self-onboarding (prototype)</title>
+<style>
+  :root {
+    --green: #1E7B5C;
+    --green-soft: #E8F3EE;
+    --ink: #111827;
+    --ink-2: #374151;
+    --muted: #6B7280;
+    --line: #E5E7EB;
+    --bg: #F9FAFB;
+    --white: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    height: 64px;
+    background: var(--white);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding: 0 32px;
+    gap: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .logo { width: 28px; height: 28px; border-radius: 6px; background: var(--green); }
+  .crumb { color: var(--muted); font-weight: 400; }
+  main {
+    flex: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 56px 24px;
+  }
+  .card {
+    width: 640px;
+    max-width: 100%;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 40px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  }
+  .step {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--green);
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0 0 8px;
+    line-height: 1.3;
+  }
+  .lead {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0 0 28px;
+  }
+  .label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-2);
+    margin: 0 0 10px;
+  }
+  .roles { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  .role {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .role:hover { border-color: #C7CDD6; }
+  .role input { margin-top: 3px; accent-color: var(--green); }
+  .role.selected { border-color: var(--green); background: var(--green-soft); }
+  .role-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .role-desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .field { margin-bottom: 28px; display: none; }
+  .field.show { display: block; }
+  select {
+    width: 100%;
+    height: 48px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 15px;
+    background: var(--white);
+    color: var(--ink);
+  }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  .note { font-size: 13px; color: var(--muted); max-width: 260px; line-height: 1.4; }
+  button {
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 8px;
+    padding: 0 20px;
+    height: 44px;
+    cursor: pointer;
+  }
+  .primary { background: var(--green); color: var(--white); border: 1px solid var(--green); }
+  .primary:disabled { background: #A7C9BC; border-color: #A7C9BC; cursor: not-allowed; }
+  .ghost { background: var(--white); color: var(--ink-2); border: 1px solid #D1D5DB; }
+  .link {
+    background: none; border: none; color: var(--muted);
+    padding: 0; height: auto; font-size: 14px; text-decoration: underline; cursor: pointer;
+  }
+  .success { text-align: center; padding: 16px 0 8px; }
+  .check {
+    width: 56px; height: 56px; border-radius: 28px;
+    background: var(--green-soft); color: var(--green);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 26px; margin-bottom: 20px;
+  }
+  .summary {
+    text-align: left;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin: 24px 0 28px;
+    font-size: 14px;
+    color: var(--ink-2);
+    line-height: 1.8;
+  }
+  .summary b { color: var(--ink); font-weight: 600; }
+  .hidden { display: none !important; }
+  .banner {
+    background: var(--green-soft);
+    color: var(--green);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: -8px 0 24px;
+  }
+  .dismissed {
+    text-align: center;
+    padding: 24px 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"></div>
+  <span>Experts testghghjj</span>
+  <span class="crumb">/ Q&amp;A</span>
+</header>
+
+<main>
+  <section class="card" id="onboarding">
+    <div id="step-form">
+      <h1>Join Q&amp;A to see questions</h1>
+      <p class="lead">
+        Q&amp;A is already set up for this project, but you aren't part of it yet.
+        Pick the role you'll play. You can change it later from the project settings.
+      </p>
+
+      <div class="label">Choose your role</div>
+      <div class="roles" id="roles">
+        <label class="role" data-role="submitter">
+          <input type="radio" name="role" value="submitter" />
+          <div>
+            <div class="role-title">Question submitter</div>
+            <div class="role-desc">Submits questions to the question team and follows the answers.</div>
+          </div>
+        </label>
+        <label class="role" data-role="answerer">
+          <input type="radio" name="role" value="answerer" />
+          <div>
+            <div class="role-title">Answerer</div>
+            <div class="role-desc">Answers questions assigned to them. Requires a team.</div>
+          </div>
+        </label>
+        <label class="role" data-role="coordinator">
+          <input type="radio" name="role" value="coordinator" />
+          <div>
+            <div class="role-title">Coordinator</div>
+            <div class="role-desc">Manages questions across teams.</div>
+          </div>
+        </label>
+        <label class="role" data-role="approver">
+          <input type="radio" name="role" value="approver" />
+          <div>
+            <div class="role-title">Answer approver</div>
+            <div class="role-desc">Reviews answers from the answerers.</div>
+          </div>
+        </label>
+      </div>
+      <div class="banner hidden" id="no-fields-banner">No extra fields. You will approve answers before they are published.</div>
+
+      <div class="field" id="team-field">
+        <div class="label">Question team</div>
+        <select id="team">
+          <option value="">Select a team</option>
+          <option>Bidder Green — Drafters</option>
+          <option>Bidder Green — Submitters (3)</option>
+        </select>
+        <div class="hint">Your questions will go to this team.</div>
+      </div>
+
+      <div class="footer">
+        <button class="link" id="later">Not now</button>
+        <button class="primary" id="join" disabled>Join Q&amp;A</button>
+      </div>
+    </div>
+
+    <div id="step-done" class="hidden">
+      <div class="success">
+        <div class="check">✓</div>
+        <h1>You're in</h1>
+        <p class="lead">Q&amp;A is now available to you for this project.</p>
+        <div class="summary">
+          <div><b>Role:</b> <span id="sum-role"></span></div>
+          <div id="sum-team-row"><b>Team:</b> <span id="sum-team"></span></div>
+        </div>
+        <button class="primary" id="open">Open Q&amp;A</button>
+        <div style="margin-top:16px">
+          <button class="link" id="reset">Back to the start (prototype only)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="step-later" class="hidden">
+      <div class="dismissed">
+        You can join Q&amp;A later from the Q&amp;A tab.<br/><br/>
+        <button class="link" id="reset2">Show again</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const roles = document.querySelectorAll('.role');
+  const radios = document.querySelectorAll('input[name="role"]');
+  const teamField = document.getElementById('team-field');
+  const team = document.getElementById('team');
+  const join = document.getElementById('join');
+  const roleNames = { submitter: 'Question submitter', answerer: 'Answerer', approver: 'Answer approver', coordinator: 'Coordinator' };
+
+  function selectedRole() {
+    const r = document.querySelector('input[name="role"]:checked');
+    return r ? r.value : null;
+  }
+
+  function refresh() {
+    const role = selectedRole();
+    roles.forEach(el => el.classList.toggle('selected', el.dataset.role === role));
+    // Coordinator has no extra fields; submitter and answerer need a team
+    const needsTeam = role === 'submitter' || role === 'answerer';
+    const noFields = role === 'approver' || role === 'coordinator';
+    document.getElementById('no-fields-banner').classList.toggle('hidden', !noFields);
+    teamField.classList.toggle('show', needsTeam);
+    join.disabled = !role || (needsTeam && !team.value);
+  }
+
+  radios.forEach(r => r.addEventListener('change', refresh));
+  team.addEventListener('change', refresh);
+
+  join.addEventListener('click', () => {
+    document.getElementById('sum-role').textContent = roleNames[selectedRole()];
+    document.getElementById('sum-team').textContent = team.options[team.selectedIndex].text;
+    show('step-done');
+  });
+
+  document.getElementById('later').addEventListener('click', () => show('step-later'));
+  document.getElementById('reset').addEventListener('click', reset);
+  document.getElementById('reset2').addEventListener('click', reset);
+  document.getElementById('open').addEventListener('click', () => alert('Opens the full Q&A tab (prototype).'));
+
+  function show(id) {
+    ['step-form', 'step-done', 'step-later'].forEach(s =>
+      document.getElementById(s).classList.toggle('hidden', s !== id));
+  }
+
+  function reset() {
+    radios.forEach(r => r.checked = false);
+    team.value = '';
+    refresh();
+    show('step-form');
+  }
+
+  refresh();
+</script>
+</body>
+</html>
