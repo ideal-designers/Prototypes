@@ -6,6 +6,7 @@ import { PrototypeService, PrototypeDef } from '../../services/prototype.service
 import { ProtoToolsService } from '../../services/proto-tools.service';
 import { PROTO_MODULES, ProtoModule } from '../../proto-registry';
 import { DS_COMPONENTS, ToastService } from '../../shared/ds';
+import { ShareLinkModalComponent } from '../share-link-modal/share-link-modal.component';
 import type { DropdownOption, DroplistItem, SegmentItem } from '../../shared/ds';
 
 type ViewMode = 'list' | 'cards';
@@ -20,7 +21,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
 @Component({
   selector: 'fvdr-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...DS_COMPONENTS],
+  imports: [CommonModule, FormsModule, RouterLink, ShareLinkModalComponent, ...DS_COMPONENTS],
   template: `
     <div class="home">
       <div class="home__inner">
@@ -249,6 +250,10 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
         </div>
         <p class="modal-hint">Then commit the files and open a PR.</p>
       </fvdr-modal>
+
+      <!-- ── Share for testing (time-limited link to one prototype) ── -->
+      <fvdr-share-link-modal [slug]="shareTarget?.slug ?? null" [title]="shareTarget?.title ?? ''"
+                             (closed)="shareTarget = null" />
 
       <fvdr-toast-host />
     </div>
@@ -565,6 +570,7 @@ export class HomeComponent implements OnInit {
   // Row "more" menu — one open at a time
   menuFor: string | null = null;
   menuItems: DroplistItem[] = [];
+  shareTarget: PrototypeDef | null = null;
 
   async ngOnInit(): Promise<void> {
     this.viewMode = this.readViewMode();
@@ -782,6 +788,7 @@ export class HomeComponent implements OnInit {
     if (this.menuFor === proto.slug) { this.menuFor = null; return; }
     const items: DroplistItem[] = [];
     if (proto.hasComponent) items.push({ id: 'copy', label: 'Copy link', icon: 'copy' });
+    if (proto.hasComponent) items.push({ id: 'share', label: 'Share for testing…', icon: 'share' });
     if (proto.figma) items.push({ id: 'figma', label: 'Open in Figma', icon: 'link' });
     if (this.canMove) items.push({ id: 'move', label: 'Move to module…', icon: 'move' });
     if (!proto.hasComponent) items.push({ id: 'scaffold', label: 'Scaffold command', icon: 'copy' });
@@ -796,6 +803,9 @@ export class HomeComponent implements OnInit {
     switch (item.id) {
       case 'copy':
         this.copyText(`${location.origin}/${proto.slug}`, 'Link copied');
+        break;
+      case 'share':
+        this.shareTarget = proto;
         break;
       case 'figma':
         window.open(proto.figma, '_blank', 'noopener');

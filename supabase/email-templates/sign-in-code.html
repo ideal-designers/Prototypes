@@ -1,0 +1,83 @@
+<!--
+  Sign-in code email for FVDR Prototypes (middleware.js → Supabase Auth OTP).
+
+  Paste into Supabase → Authentication → Email Templates, in BOTH:
+    • Magic Link       (people who signed in before)
+    • Confirm signup   (first sign-in of a new address)
+  Subject for both:  Your FVDR Prototypes sign-in code: {{ .Token }}
+
+  Email clients ignore CSS variables and <style> blocks, so styles are inline,
+  with the FVDR token values written out.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Your sign-in code</title>
+</head>
+<body style="margin:0; padding:0; background:#F7F7F7;">
+  <!-- Preheader: the line inbox lists show after the subject -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0;">
+    Your code is {{ .Token }}. It works for a few minutes.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F7F7;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+               style="max-width:480px; background:#FFFFFF; border-radius:8px;">
+          <tr>
+            <td style="padding:32px 32px 0; font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;">
+              <div style="font-size:20px; line-height:24px; font-weight:700; color:#1F2129; letter-spacing:-0.3px;">
+                ideals<span style="color:#2C9C74;">.</span>
+                <span style="font-size:14px; font-weight:400; color:#5F616A; letter-spacing:0;">&nbsp;Prototypes</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 32px 0; font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;">
+              <h1 style="margin:0 0 8px; font-size:24px; line-height:32px; font-weight:600; color:#1F2129;">
+                Your sign-in code
+              </h1>
+              <p style="margin:0; font-size:14px; line-height:20px; color:#5F616A;">
+                Enter this code on the sign-in page to open FVDR Prototypes.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center"
+                      style="padding:20px 16px; background:#EBF8EF; border-radius:8px;
+                             font-family:'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+                             font-size:32px; line-height:40px; font-weight:600; letter-spacing:8px; color:#12695C;">
+                    {{ .Token }}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 32px 32px; font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;">
+              <p style="margin:0 0 16px; font-size:14px; line-height:20px; color:#5F616A;">
+                The code works for a few minutes and only once. If it has expired, request a new one on the sign-in page.
+              </p>
+              <p style="margin:0; font-size:12px; line-height:16px; color:#9C9EA8;">
+                You got this email because someone entered {{ .Email }} on the sign-in page.
+                If it wasn't you, ignore it: nobody can sign in without the code.
+              </p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:16px 0 0; font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+                  font-size:12px; line-height:16px; color:#9C9EA8;">
+          iDeals design team · internal prototypes
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

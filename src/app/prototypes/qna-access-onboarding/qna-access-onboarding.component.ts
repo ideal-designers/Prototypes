@@ -168,9 +168,7 @@ const NOTIF_OPTIONS = [
                                     [errorText]="categories.length ? '' : 'Select at least one category'"
                                     helperText="Experts answer only questions in their categories."></fvdr-multiselect>
                 </ng-container>
-                <ng-container *ngSwitchDefault>
-                  <fvdr-info-banner variant="info" [message]="noFieldsText(rd.id)"></fvdr-info-banner>
-                </ng-container>
+                <ng-container *ngSwitchDefault></ng-container>
               </ng-container>
             </div>
 
@@ -476,11 +474,6 @@ export class QnaAccessOnboardingComponent implements OnInit, OnDestroy {
     return [{ id: 'qna', label: 'Q&A' }, { id: 'tab', label: this.stage === 'tabs' ? (this.activeTab === 'threads' ? 'Threads' : 'Set up') : (this.scenario === 'admin' ? 'Set up' : 'Threads') }];
   }
   asString(v: string | string[]): string { return Array.isArray(v) ? v[0] : v; }
-  noFieldsText(id: RoleId): string {
-    return id === 'coordinator'
-      ? 'No extra fields. You will route questions to experts and review answers before publishing.'
-      : 'No extra fields. You will approve answers before they are published.';
-  }
 
   // ── Actions ──
   setScenario(s: Scenario): void { this.scenario = s; this.reset(); }
