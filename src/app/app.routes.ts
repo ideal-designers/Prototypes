@@ -346,6 +346,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./prototypes/qna-access-onboarding/qna-access-onboarding.component').then(m => m.QnaAccessOnboardingComponent),
   },
+    {
+    path: 'ai-assistant-chat',
+    loadComponent: () =>
+      import('./prototypes/ai-assistant-chat/ai-assistant-chat.component').then(m => m.AiAssistantChatComponent),
+  },
   // PROTO_ROUTES_PLACEHOLDER
   {
     path: '**',

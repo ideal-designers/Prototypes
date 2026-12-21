@@ -461,5 +461,13 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     status: 'wip',
     description: 'Admin not in Q&A: empty state → question/answer side → role with role-specific fields → notifications → Q&A tab (Threads + Set up). Admin activation: workflow → notifications → activate',
   },
+    {
+    slug: 'ai-assistant-chat',
+    title: 'AI Assistant — Chat',
+    module: 'Documents',
+    figma: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-assistant?node-id=1620-151965',
+    status: 'wip',
+    description: 'AI assistant chat base: document scope, files attached to the question, file preview and the Scope drawer',
+  },
   // REGISTRY_PLACEHOLDER
 ];
