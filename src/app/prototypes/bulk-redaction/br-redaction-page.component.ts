@@ -597,6 +597,20 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tbl--docs .grid > :first-child { padding-left: var(--space-4); }
     .tbl--docs .grid--head > .h--end { position: sticky; right: 0; align-self: stretch; justify-content: center; width: 48px; padding: 0; background: var(--color-stone-200); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; z-index: 6; }
     /* last column: 48px (16px icon + 16px each side), pinned to the right edge of the table */
+    /* checkbox + Name stay pinned to the left edge while the table scrolls horizontally */
+    .tbl--docs .grid > :nth-child(-n+2) { position: sticky; z-index: 1; align-self: stretch; }
+    .tbl--docs .grid > :first-child { left: 0; }
+    .tbl--docs .grid > :nth-child(2) { left: 32px; }
+    .tbl--docs .grid--head > :nth-child(-n+2) { background: var(--color-stone-200); z-index: 3; }
+    .tbl--docs .grid--head > .th-hover:nth-child(2) { background: var(--color-hover-bg); }
+    .tbl--docs .grid--head > .th-active:nth-child(2) { background: var(--chip-bg-green); }
+    .tbl--docs .grid--head > :first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .tbl--docs .grid--row > :nth-child(-n+2) { background: var(--color-stone-0); }
+    .tbl--docs .grid--row > :first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .tbl--docs .newsec .grid--row > :nth-child(-n+2) { background: var(--color-stone-100); }
+    .tbl--docs .grid--row:hover > :nth-child(-n+2), .tbl--docs .newsec .grid--row:hover > :nth-child(-n+2) { background: var(--color-hover-bg); }
+    .tbl--docs .grid--sel > :nth-child(-n+2), .tbl--docs .grid--on > :nth-child(-n+2), .tbl--docs .grid--sel:hover > :nth-child(-n+2), .tbl--docs .grid--on:hover > :nth-child(-n+2),
+    .tbl--docs .newsec .grid--sel > :nth-child(-n+2), .tbl--docs .newsec .grid--on > :nth-child(-n+2) { background: var(--color-selected-row); }
     .lastc { position: sticky; right: 0; z-index: 1; display: flex; align-items: center; justify-content: center; align-self: stretch; width: 48px; background: var(--color-stone-0); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
     .lastc--open { z-index: 20; }
     .newsec .lastc { background: var(--color-stone-100); }
