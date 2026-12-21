@@ -599,7 +599,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     /* last column: 48px (16px icon + 16px each side), pinned to the right edge of the table */
     /* checkbox + Name stay pinned to the left edge while the table scrolls horizontally */
     .tbl--docs .grid > :nth-child(-n+2) { position: sticky; z-index: 1; align-self: stretch; }
-    .tbl--docs .grid > :first-child { left: 0; }
+    .tbl--docs .grid > :first-child { left: 0; display: flex; align-items: center; }
     .tbl--docs .grid > :nth-child(2) { left: 32px; }
     .tbl--docs .grid--head > :nth-child(-n+2) { background: var(--color-stone-200); z-index: 3; }
     .tbl--docs .grid--head > .th-hover:nth-child(2) { background: var(--color-hover-bg); }
