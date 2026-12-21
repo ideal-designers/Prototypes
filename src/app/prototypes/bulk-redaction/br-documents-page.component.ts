@@ -1,27 +1,23 @@
-import { Component, EventEmitter, HostListener, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, QuickAccessItem, ToastService } from '../../shared/ds';
 import type { StatusChipPick } from '../../shared/ds';
 import { BrStore } from './br-store.service';
-import { BrRulesComponent } from './br-rules.component';
-import { BrTrayComponent } from './br-tray.component';
-import { Memo, StartRequest, ViewRequest } from './br-types';
-import {
-  DocNode, DocStatus, NODES, RuleSet, STATUS_LABEL, childrenOf, emptyRules, fileIconOf, filesUnder, nodeById, pathOf,
-} from './bulk-redaction.data';
+import { BrStatusComponent } from './br-status.component';
+import { Memo } from './br-types';
+import { DocNode, STATUS_LABEL, childrenOf, fileIconOf, filesUnder, pathOf } from './bulk-redaction.data';
 
 interface TreeRow { node: DocNode; level: number; hasKids: boolean }
 
 /**
- * Concept 2 — everything happens on the standard Documents page: select files/folders →
- * ⋯ → Redact → "Redact N items" modal → draft marks are created in the background → the
- * Redaction column shows the status and "Review results" opens the viewer.
+ * Documents › All — the second way into a redaction: select files and/or folders → ⋯ → Redact opens
+ * Redaction › Redactions › New redaction straight on step 2. The Redaction column shows the same status as the Redactions table.
  */
 @Component({
   selector: 'fvdr-br-documents-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrTrayComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrStatusComponent],
   template: `
     <div class="toolbar">
       <fvdr-btn label="Add" variant="primary" iconName="plus"></fvdr-btn>
@@ -72,35 +68,13 @@ interface TreeRow { node: DocNode; level: number; hasKids: boolean }
           </span>
           <span class="pub"><fvdr-icon name="cross-circle"></fvdr-icon></span>
           <span class="st">
-            <fvdr-status-chip *ngIf="tracked(n) && statusOf(n) !== 'none'; else dash" [status]="statusOf(n)" [menu]="canMenu(n)" (picked)="rowStatus(n, $event)"></fvdr-status-chip>
-            <ng-template #dash><span class="dash">—</span></ng-template>
+            <fvdr-br-status [v]="store.nodeView(n.id)" (picked)="rowStatus(n, $event)"></fvdr-br-status>
           </span>
         </div>
         <p class="none" *ngIf="!rows.length">This folder is empty.</p>
       </section>
     </div>
 
-    <!-- Redact N items — same rule editor as concept 1's "Add redaction rules" step -->
-    <fvdr-modal [visible]="redactOpen" [title]="'Redact ' + selected.size + (selected.size === 1 ? ' item' : ' items')" size="m"
-                (closed)="redactOpen = false">
-      <fvdr-br-rules #rulesCmp picker="dropdown" chipSize="S" [(rules)]="rules" [(templateId)]="templateId"></fvdr-br-rules>
-      <!-- Footer: name field replaces it while saving a template (no second modal) -->
-      <div class="mfoot" *ngIf="!rulesCmp.naming">
-        <span class="mfoot__l">
-          <button type="button" class="link" *ngIf="!rulesCmp.templateId" [disabled]="!hasRules" (click)="rulesCmp.openSave()">Save as template</button>
-          <button type="button" class="link" *ngIf="rulesCmp.modified" (click)="rulesCmp.updateTemplate()">Update template</button>
-        </span>
-        <fvdr-btn label="Cancel" variant="secondary" (clicked)="redactOpen = false"></fvdr-btn>
-        <fvdr-btn label="Create drafts" variant="primary" [disabled]="!hasRules" (clicked)="createDrafts()"></fvdr-btn>
-      </div>
-      <div class="mfoot" *ngIf="rulesCmp.naming">
-        <fvdr-input class="mfoot__in" placeholder="Enter template name" [(ngModel)]="rulesCmp.saveName" (keydown.enter)="rulesCmp.doSave()"></fvdr-input>
-        <fvdr-btn variant="primary" iconName="check" [iconOnly]="true" ariaLabel="Save template" [disabled]="!rulesCmp.saveName.trim()" (clicked)="rulesCmp.doSave()"></fvdr-btn>
-        <fvdr-btn variant="secondary" iconName="close" [iconOnly]="true" ariaLabel="Cancel" (clicked)="rulesCmp.setNaming(false)"></fvdr-btn>
-      </div>
-    </fvdr-modal>
-
-    <fvdr-br-tray *ngIf="progressOpen && batch" (dismissed)="progressOpen = false" (review)="openViewer($event, 0, true)"></fvdr-br-tray>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; font-family: var(--font-family); color: var(--color-text-primary); }
@@ -164,9 +138,8 @@ export class BrDocumentsPageComponent implements OnInit {
   private toast = inject(ToastService);
 
   @Output() crumbsChange = new EventEmitter<BreadcrumbItem[]>();
-  @Output() startRequest = new EventEmitter<StartRequest>();
-  @Output() viewRequest = new EventEmitter<ViewRequest>();
-  @ViewChild('rulesCmp') rulesCmp?: BrRulesComponent;
+  /** "Redact" in More actions: files and/or folders picked in the table. */
+  @Output() redactRequest = new EventEmitter<string[]>();
 
   folder: string | null = null;
   open = new Set<string>();
@@ -174,10 +147,6 @@ export class BrDocumentsPageComponent implements OnInit {
   query = '';
   moreOpen = false;
   menuFor: string | null = null;
-  redactOpen = false;
-  rules: RuleSet = emptyRules();
-  templateId: string | null = null;
-  progressOpen = false;
 
   readonly shortcuts: QuickAccessItem[] = [
     { id: 'recent', label: 'Recently viewed', icon: 'history' },
@@ -189,11 +158,7 @@ export class BrDocumentsPageComponent implements OnInit {
   readonly trackRow = (_: number, r: TreeRow) => r.node.id;
   readonly trackNode = (_: number, n: DocNode) => n.id;
 
-  ngOnInit(): void {
-    this.crumbs();
-    // returning to the page with a batch already running/finished → show the panel again
-    if (this.store.batch) this.progressOpen = true;
-  }
+  ngOnInit(): void { this.crumbs(); }
   @HostListener('document:click') closeMenus(): void { this.moreOpen = false; this.menuFor = null; }
 
   // ── Navigation ───────────────────────────────────────────────────────────
@@ -221,17 +186,8 @@ export class BrDocumentsPageComponent implements OnInit {
   get allChecked(): boolean { return this.rows.length > 0 && this.rows.every(n => this.selected.has(n.id)); }
   checkAll(on: boolean): void { this.selected = new Set(on ? this.rows.map(n => n.id) : []); }
   toggle(id: string, on: boolean): void { on ? this.selected.add(id) : this.selected.delete(id); }
-  private selFiles(): string[] { return this.store.files([...this.selected]); }
 
   // ── Redaction column ─────────────────────────────────────────────────────
-  tracked(n: DocNode): boolean {
-    return n.kind === 'file' ? this.store.inRedaction(n.id) : filesUnder(n.id).some(f => this.store.inRedaction(f.id));
-  }
-  statusOf(n: DocNode): DocStatus { return n.kind === 'file' ? this.store.status(n.id) : this.store.aggregate(n.id).status; }
-  /** The status chip gets its dropdown when the row (or any file under a folder) can be changed by hand. */
-  canMenu(n: DocNode): boolean {
-    return n.kind === 'file' ? this.store.canSetStatus(n.id) : filesUnder(n.id).some(f => this.store.canSetStatus(f.id));
-  }
   rowStatus(n: DocNode, s: StatusChipPick): void {
     const ids = n.kind === 'file' ? [n.id] : filesUnder(n.id).map(f => f.id);
     const c = this.store.setStatus(ids, s);
@@ -241,115 +197,27 @@ export class BrDocumentsPageComponent implements OnInit {
 
   // ── ⋯ menu ───────────────────────────────────────────────────────────────
   private menus = new Memo<DroplistItem[]>();
-  /**
-   * ⋯ menu — Figma "Context menu" (20668:121257) and the version with marks (20907:119631).
-   * What the Redaction entry offers depends on the redaction status of everything selected
-   * (folders count as the files inside them):
-   *  • nothing redacted yet            → a plain "Redact" (disabled until something is selected)
-   *  • anything redacted / drafting    → "Redaction ▸" with Apply, Unredact, status changes and Review marks
-   *  • selection also has files that are untracked or came out with no marks → "Redact" is added at the top of that submenu
-   */
+  /** Figma 2.2: with something selected the menu offers Redact; nothing is disabled. */
   get moreItems(): DroplistItem[] {
-    const files = this.selFiles();
-    const tracked = files.filter(f => this.store.inRedaction(f));
-    const drafting = tracked.some(f => this.store.status(f) === 'detecting');
-    const reviewable = tracked.filter(f => this.store.canSetStatus(f));          // Draft / Ready for review / Reviewed with marks
-    const applied = tracked.filter(f => this.store.status(f) === 'applied');
-    const withMarks = tracked.filter(f => this.store.hasMarks(f) && this.store.status(f) !== 'detecting');
-    const needsRedact = files.length > files.filter(f => this.store.hasMarks(f)).length;
-    const state = `${this.selected.size > 0}|${tracked.length > 0}|${drafting}|${reviewable.length}|${reviewable.filter(f => this.store.status(f) !== 'ready').length}|${reviewable.filter(f => this.store.status(f) !== 'reviewed').length}|${applied.length}|${withMarks.length}|${needsRedact}`;
-    return this.menus.get(`more|${state}`, () => {
-      // Nothing selected: only the two page-level actions
-      if (this.selected.size === 0) {
-        return [
+    return this.menus.get(`more|${this.selected.size > 0}`, () => this.selected.size === 0
+      ? [
           { id: 'open-tab', label: 'Open in new browser tab', icon: 'link', dividerAfter: true },
           { id: 'copy-link', label: 'Copy link', icon: 'copy-link' },
-        ] as DroplistItem[];
-      }
-      // Something selected: a plain "Redact" until something has been redacted, then Redaction ▸
-      // Only actions that can actually be done are shown — nothing is disabled
-      const sub: DroplistItem[] = tracked.length === 0
-        ? [{ id: 'redact', label: 'Redact' }]
-        : [
-            ...(needsRedact && !drafting ? [{ id: 'redact', label: 'Redact' }] : []),
-            ...(!drafting && reviewable.length ? [{ id: 'apply', label: 'Apply' }] : []),
-            ...(applied.length ? [{ id: 'unredact', label: 'Unredact', dividerAfter: true }] : []),
-            ...(!drafting && reviewable.some(f => this.store.status(f) !== 'ready') ? [{ id: 'ready', label: 'Mark as ready for review' }] : []),
-            ...(withMarks.length && !this.store.batch?.ids.some(f => this.store.status(f) === 'detecting') ? [{ id: 'review', label: 'Review marks' }] : []),
-            ...(!drafting && reviewable.some(f => this.store.status(f) !== 'reviewed') ? [{ id: 'reviewed', label: 'Mark as reviewed' }] : []),
-          ];
-      // a trailing divider means nothing follows it, so drop it
-      if (sub.length && sub[sub.length - 1].dividerAfter) sub[sub.length - 1] = { ...sub[sub.length - 1], dividerAfter: false };
-      const redaction: DroplistItem | null = !sub.length ? null
-        : tracked.length === 0 ? { id: 'redact', label: 'Redact', icon: 'redact' }
-        : { id: 'redaction', label: 'Redaction', icon: 'redact', children: sub };
-      return [
-        { id: 'print', label: 'Print', icon: 'print', dividerAfter: !redaction },
-        ...(redaction ? [{ ...redaction, dividerAfter: true }] : []),
-        { id: 'notify', label: 'Send notifications', icon: 'mail-outline', dividerAfter: true },
-        { id: 'labels', label: 'Add labels', icon: 'tag' },
-        { id: 'copy', label: 'Copy to...', icon: 'copy-outline', children: [
-          { id: 'copy-folder', label: 'Another folder' }, { id: 'copy-project', label: 'Another project' } ] },
-        { id: 'move', label: 'Move', icon: 'move-arrows' },
-        { id: 'delete', label: 'Delete', icon: 'trash', variant: 'danger' },
-      ] as DroplistItem[];
-    });
+        ] as DroplistItem[]
+      : [
+          { id: 'print', label: 'Print', icon: 'print', dividerAfter: true },
+          { id: 'redact', label: 'Redact', icon: 'redact', dividerAfter: true },
+          { id: 'notify', label: 'Send notifications', icon: 'mail-outline', dividerAfter: true },
+          { id: 'labels', label: 'Add labels', icon: 'tag' },
+          { id: 'copy', label: 'Copy to...', icon: 'copy-outline', children: [
+            { id: 'copy-folder', label: 'Another folder' }, { id: 'copy-project', label: 'Another project' } ] },
+          { id: 'move', label: 'Move', icon: 'move-arrows' },
+          { id: 'delete', label: 'Delete', icon: 'trash', variant: 'danger' },
+        ] as DroplistItem[]);
   }
   onMore(item: DroplistItem): void {
     this.moreOpen = false;
-    if (item.disabled) return;
-    const files = this.selFiles();
-    const withMarks = files.filter(f => this.store.hasMarks(f) && this.store.status(f) !== 'detecting');
-    switch (item.id) {
-      case 'copy-link': this.toast.show({ variant: 'success', message: 'Link copied', duration: 3000 }); break;
-      case 'redact': this.openRedact(); break;
-      case 'ready':
-      case 'reviewed': {
-        const n = this.store.setStatus(files, item.id);
-        this.toast.show({ variant: n ? 'success' : 'info', duration: 3000,
-          message: n ? `${n} file${n === 1 ? '' : 's'} marked as ${STATUS_LABEL[item.id].toLowerCase()}` : 'Nothing to update' });
-        this.selected = new Set();
-        break;
-      }
-      case 'review': this.openViewer(withMarks, 0, true); this.selected = new Set(); break;
-      case 'apply': {
-        const n = this.store.apply(files.filter(f => this.store.canSetStatus(f)));
-        this.toast.show({ variant: 'success', message: `Redaction applied in ${n} file${n === 1 ? '' : 's'}`, duration: 3000 });
-        this.selected = new Set();
-        break;
-      }
-      case 'unredact': {
-        const n = this.store.unredact(files);
-        this.toast.show({ variant: 'success', message: `Redaction removed from ${n} file${n === 1 ? '' : 's'}`, duration: 3000 });
-        this.selected = new Set();
-        break;
-      }
-      default: break;
-    }
-  }
-
-  // ── Redact modal ─────────────────────────────────────────────────────────
-  get hasRules(): boolean { return this.rules.categories.length > 0 || this.rules.keywords.length > 0; }
-  openRedact(): void {
-    if (!this.selected.size) return;
-    this.rules = emptyRules();
-    this.templateId = null;
-    this.redactOpen = true;
-  }
-  createDrafts(): void {
-    this.startRequest.emit({
-      nodes: [...this.selected], rules: this.rules, toast: false,
-      closeUi: () => (this.redactOpen = false),
-      reopen: () => (this.redactOpen = true),
-      // the action is done: selection goes back to the default
-      done: () => { this.redactOpen = false; this.selected = new Set(); this.progressOpen = true; },
-    });
-  }
-
-  get batch() { return this.store.batch; }
-
-  openViewer(ids: string[], index: number, _fromList: boolean): void {
-    if (!ids.length) return;
-    this.viewRequest.emit({ ids, index });
+    if (item.id === 'copy-link') this.toast.show({ variant: 'success', message: 'Link copied', duration: 3000 });
+    if (item.id === 'redact') this.redactRequest.emit([...this.selected]);
   }
 }

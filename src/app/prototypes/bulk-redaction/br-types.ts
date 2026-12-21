@@ -4,16 +4,15 @@ import type { RuleSet } from './bulk-redaction.data';
 export interface StartRequest {
   nodes: string[];
   rules: RuleSet;
-  /** Concept 1 confirms with a toast; concept 2 shows the progress panel instead. */
-  toast: boolean;
+  templateId: string | null;
+  autoDetect: boolean;
+  /** Another auto-detect rule already watches these folders: true = switch it off for them, false = keep both. */
+  replaceSync?: boolean;
   done: () => void;
-  /** Closes the page's own dialog (concept 2's Redact modal) before the host asks about existing marks. */
-  closeUi?: () => void;
-  /** Reopens it again if the person cancels that question. */
-  reopen?: () => void;
 }
 /** A page asks the host to open the full-screen viewer on a batch of files. */
-export interface ViewRequest { ids: string[]; index: number }
+/** `review` = the Review Files flow (several files selected + Review, or Review results in the tray). */
+export interface ViewRequest { ids: string[]; index: number; review?: boolean }
 
 /**
  * Menus rebuilt on every change-detection pass hand the DS droplist brand-new item objects, which

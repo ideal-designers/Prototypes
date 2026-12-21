@@ -33,28 +33,47 @@ export const CATEGORY_LABEL: Record<string, string> = {
 };
 
 // ── Rules ───────────────────────────────────────────────────────────────────
-export interface RuleSet { categories: PiiCategory[]; keywords: string[]; doNotRedact: string[] }
-export interface RuleTemplate extends RuleSet { id: string; name: string }
+/** matchCase / wholeWords are the two options under Custom terms (they exist everywhere custom terms exist). */
+export interface RuleSet { categories: PiiCategory[]; keywords: string[]; doNotRedact: string[]; matchCase?: boolean; wholeWords?: boolean }
+export interface RuleTemplate extends RuleSet {
+  id: string; name: string;
+  /** "Apr 29, 2026" — shown in the Templates list. */
+  updatedOn: string;
+  /** Order of the last edit; a run older than this was made with different rules (Templates history info). */
+  changedSeq: number;
+  changedOn?: string;
+}
 
-export const emptyRules = (): RuleSet => ({ categories: [], keywords: [], doNotRedact: [] });
+export const TODAY = 'Dec 9, 2026';
+export const emptyRules = (): RuleSet => ({ categories: [], keywords: [], doNotRedact: [], matchCase: false, wholeWords: false });
 export const cloneRules = (r: RuleSet): RuleSet => ({
   categories: [...r.categories], keywords: [...r.keywords], doNotRedact: [...r.doNotRedact],
+  matchCase: !!r.matchCase, wholeWords: !!r.wholeWords,
 });
 export const sameRules = (a: RuleSet, b: RuleSet): boolean =>
-  JSON.stringify([[...a.categories].sort(), a.keywords, a.doNotRedact]) ===
-  JSON.stringify([[...b.categories].sort(), b.keywords, b.doNotRedact]);
+  JSON.stringify([[...a.categories].sort(), a.keywords, a.doNotRedact, !!a.matchCase, !!a.wholeWords]) ===
+  JSON.stringify([[...b.categories].sort(), b.keywords, b.doNotRedact, !!b.matchCase, !!b.wholeWords]);
 
 export const SEED_TEMPLATES: RuleTemplate[] = [
-  { id: 'tpl-ma', name: 'M&A Due Diligence',
+  { id: 'tpl-ma', name: 'M&A Due Diligence', updatedOn: 'Apr 29, 2026', changedSeq: 0,
     categories: ['date-time', 'phone', 'passport'], keywords: ['Confidential', 'LLC', 'Keyword'], doNotRedact: ['Kyiv'] },
-  { id: 'tpl-nda', name: 'Standard NDA review',
-    categories: ['personal-name', 'address', 'date-time', 'iban', 'ssn'], keywords: [], doNotRedact: [] },
-  { id: 'tpl-pii', name: 'Full PII sweep',
-    categories: ['address', 'email', 'phone', 'signature'], keywords: ['Confidential', 'Internal', 'Draft', 'LLC', 'Keyword'], doNotRedact: [] },
+  { id: 'tpl-nda', name: 'Standard NDA review', updatedOn: 'Apr 25, 2026', changedSeq: 0,
+    categories: ['personal-name', 'address', 'date-time', 'iban', 'ssn'], keywords: ['Agreement', 'Party'], doNotRedact: [] },
+  { id: 'tpl-pii', name: 'Full PII sweep', updatedOn: 'Mar 8, 2026', changedSeq: 0,
+    categories: ['address', 'email', 'phone', 'signature'], keywords: ['Confidential', 'Internal', 'Draft', 'LLC', 'Keyword'], doNotRedact: ['Zurich', 'Toronto'] },
 ];
 
 // ── Statuses (PRD #8–#10) ───────────────────────────────────────────────────
 export type DocStatus = 'none' | 'detecting' | 'draft' | 'ready' | 'reviewed' | 'applied';
+
+/** What a status chip shows: the applied part, the not-yet-applied part, or the transient "Applying..." / "Mixed". */
+export interface StView {
+  kind: 'none' | 'detecting' | 'applying' | 'mixed' | 'draft' | 'ready' | 'reviewed' | 'applied' | 'combo';
+  /** Not-yet-applied part of a combo ("Applied + Draft"). */
+  rest?: 'draft' | 'ready' | 'reviewed';
+  /** Only the unapplied part can be changed by hand. */
+  menu: boolean;
+}
 
 export const STATUS_LABEL: Record<DocStatus, string> = {
   none: 'No marks', detecting: 'Drafting...', draft: 'Draft',
@@ -148,6 +167,8 @@ export interface Mark {
   page: number;
   x: number; y: number; w: number; h: number;
   state: MarkState;
+  /** Found by auto-detect since the last visit (shown under "New"). */
+  isNew?: boolean;
 }
 
 let markSeq = 0;
@@ -185,7 +206,8 @@ export function detectMarks(docId: string, content: DocContent, items: PdfItem[]
       for (const m of it.text.matchAll(r)) found.push({ start: m.index!, end: m.index! + m[0].length, kind: cat });
     }
     for (const kw of rules.keywords.filter(Boolean)) {
-      for (const m of it.text.matchAll(new RegExp(`\\b${escapeRe(kw)}\\b`, 'gi'))) {
+      const b = rules.wholeWords ? '\\b' : '';
+      for (const m of it.text.matchAll(new RegExp(`${b}${escapeRe(kw)}${b}`, rules.matchCase ? 'g' : 'gi'))) {
         found.push({ start: m.index!, end: m.index! + m[0].length, kind: 'keyword' });
       }
     }

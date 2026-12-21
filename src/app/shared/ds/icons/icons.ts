@@ -125,6 +125,7 @@ export type FvdrIconName =
   | 'branding-sm'
   | 'list-view'
   | 'table-view'
+  | 'column-settings'
   | 'grid-view'
   | 'user-add'
   | 'user-remove'
@@ -359,6 +360,7 @@ export const FVDR_ICONS: Record<FvdrIconName, string> = {
   'note-add': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M2 1H14V9H12V3H4V13H9V15H2V1ZM10 11V9H12V11H14V13H12V15H10V13H8V11H10Z" fill="currentColor"/></svg>`,
   'branding-sm': `<svg viewBox="0 0 16 16" fill="none"><path d="M8 1L10 6H15L11 9.5L12.5 14.5L8 12L3.5 14.5L5 9.5L1 6H6L8 1Z" fill="currentColor"/></svg>`,
   'list-view': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 3H3V5H1V3ZM5 3H15V5H5V3ZM1 7H3V9H1V7ZM5 7H15V9H5V7ZM1 11H3V13H1V11ZM5 11H15V13H5V11Z" fill="currentColor"/></svg>`,
+  'column-settings': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M16 1C16 0.447715 15.5523 -1.95703e-08 15 -4.37114e-08L1 -6.55671e-07C0.447715 -6.79812e-07 -1.95703e-08 0.447715 -4.37114e-08 0.999999L-6.55671e-07 15C-6.79812e-07 15.5523 0.447714 16 0.999999 16L15 16C15.5523 16 16 15.5523 16 15L16 1ZM1.5 4.73778L1.5 1.5L14.5 1.5L14.5 4.73778L1.5 4.73778ZM1.5 9.48444L1.5 6.52444L14.5 6.52444L14.5 9.48444L1.5 9.48444ZM1.5 14.5L1.5 11.2622L14.5 11.2622L14.5 14.5L1.5 14.5Z" fill="currentColor"/></svg>`,
   'table-view': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 2H15V14H1V2ZM3 4V6H6V4H3ZM8 4V6H13V4H8ZM3 8V10H6V8H3ZM8 8V10H13V8H8ZM3 12V13H6V12H3ZM8 12V13H13V12H8Z" fill="currentColor"/></svg>`,
   'grid-view': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 1H7V7H1V1ZM3 3V5H5V3H3ZM9 1H15V7H9V1ZM11 3V5H13V3H11ZM1 9H7V15H1V9ZM3 11V13H5V11H3ZM9 9H15V15H9V9ZM11 11V13H13V11H11Z" fill="currentColor"/></svg>`,
   'user-add': `<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M6 1C4.34315 1 3 2.34315 3 4C3 5.65685 4.34315 7 6 7C7.65685 7 9 5.65685 9 4C9 2.34315 7.65685 1 6 1ZM3 9C1.89543 9 1 9.89543 1 11V13H3V11H9V13H11V11C11 9.89543 10.1046 9 9 9H3ZM13 4V6H15V8H13V10H11V8H9V6H11V4H13Z" fill="currentColor"/></svg>`,

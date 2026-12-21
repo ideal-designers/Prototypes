@@ -8,6 +8,7 @@ import { BrStore } from './br-store.service';
 import { BrPdfComponent } from './br-pdf.component';
 import { BrPdfService } from './br-pdf.service';
 import { BrRulesComponent } from './br-rules.component';
+import { BrStatusComponent } from './br-status.component';
 import { BrTagInputComponent } from './br-tag-input.component';
 import { PII_ICON_SVG } from './br-icons';
 import {
@@ -31,7 +32,7 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
 @Component({
   selector: 'fvdr-br-viewer',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrPdfComponent, BrRulesComponent, BrTagInputComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrPdfComponent, BrRulesComponent, BrTagInputComponent, BrStatusComponent],
   template: `
     <div class="rv" role="dialog" aria-label="Redaction viewer">
       <!-- ══ Header ══ -->
@@ -47,8 +48,8 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
           </div>
           <span class="rv-mode"><fvdr-icon name="redact"></fvdr-icon>Redacting<fvdr-icon name="chevron-down"></fvdr-icon></span>
           <!-- Status (#9, #10): Draft → Ready for review → Reviewed are changed by hand from here -->
-          <fvdr-status-chip *ngIf="status !== 'none'" [status]="status" [label]="statusText" [counter]="marks.length || null" [menu]="store.canSetStatus(docId)"
-                          (picked)="setStatus($event)"></fvdr-status-chip>
+          <!-- only the document status, never the number of marks; just the unapplied part has the dropdown -->
+          <fvdr-br-status [v]="store.docView(docId)" (picked)="setStatus($event)"></fvdr-br-status>
         </div>
         <div class="rv-right">
           <!-- Switching between the batch's documents (#7) -->
@@ -57,7 +58,7 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
             <span class="rv-next" aria-label="Previous file" (mouseenter)="hoverSide = 'prev'" (mouseleave)="hoverSide = null">
               <fvdr-btn variant="ghost" size="s" iconName="chevron-left" [iconOnly]="true" [disabled]="index === 0" (clicked)="go(index - 1)"></fvdr-btn>
             </span>
-            <span class="rv-nav__txt">{{ index + 1 }} draft file of {{ ids.length }}</span>
+            <span class="rv-nav__txt">{{ index + 1 }} file of {{ ids.length }}</span>
             <span class="rv-next" aria-label="Next file" (mouseenter)="hoverSide = 'next'" (mouseleave)="hoverSide = null">
               <fvdr-btn variant="ghost" size="s" iconName="chevron-right" [iconOnly]="true" [disabled]="index >= ids.length - 1" (clicked)="go(index + 1)"></fvdr-btn>
             </span>
@@ -65,7 +66,8 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
                                 [type]="n.ext === 'pdf' ? 'pdf' : 'doc'" [thumbSrc]="thumb" [fields]="nextFields(n)"></fvdr-doc-info-card>
           </div>
           <fvdr-toggle label="Preview" [(checked)]="preview"></fvdr-toggle>
-          <fvdr-btn *ngIf="concept === 'c2'" label="Apply & Open next" variant="primary" (clicked)="applyAndNext()"></fvdr-btn>
+          <fvdr-btn *ngIf="concept === 'c2' && reviewFlow && ids.length > 1" label="Apply & Open next" variant="primary" (clicked)="applyAndNext()"></fvdr-btn>
+          <fvdr-btn *ngIf="concept === 'c2' && !(reviewFlow && ids.length > 1)" label="Apply" variant="primary" [disabled]="!marks.length" (clicked)="applyOne()"></fvdr-btn>
           <fvdr-btn *ngIf="concept === 'c1'" label="Apply" variant="primary" [disabled]="!marks.length" (clicked)="applyOne()"></fvdr-btn>
         </div>
       </header>
@@ -111,7 +113,7 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
         </div>
 
         <!-- Redaction templates: the same rule editor as the Redact modal in the Documents list -->
-        <fvdr-ghost-btn class="rv-tab" label="Redaction templates" size="small" [arrow]="false" [iconPath]="ICON_REDACT_AREA"
+        <fvdr-ghost-btn class="rv-tab" label="Templates" size="small" [arrow]="false" [iconPath]="ICON_REDACT_AREA"
                         (clicked)="openTemplates()"></fvdr-ghost-btn>
       </div>
 
@@ -127,6 +129,12 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
           <div class="rv-panel__head">
             <span class="rv-panel__title">Redaction marks</span>
             <button type="button" class="rv-x" fvdrTooltip="Close" (click)="panelOpen = false"><fvdr-icon name="close"></fvdr-icon></button>
+          </div>
+          <div class="rv-panel__filters">
+            <fvdr-filter-btn label="Applied" size="S" color="default" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + markCount('applied')"
+                             [selected]="markFilter === 'applied'" (clicked)="markFilter = markFilter === 'applied' ? null : 'applied'"></fvdr-filter-btn>
+            <fvdr-filter-btn label="Draft" size="S" color="stone" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + markCount('draft')"
+                             [selected]="markFilter === 'draft'" (clicked)="markFilter = markFilter === 'draft' ? null : 'draft'"></fvdr-filter-btn>
           </div>
           <div class="rv-panel__tabs">
             <fvdr-segment variant="table" size="mobile" [items]="groupTabs" [activeId]="groupBy" (activeIdChange)="groupBy = $any($event)"></fvdr-segment>
@@ -157,8 +165,8 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
       </div>
 
       <!-- Redaction templates tool -->
-      <fvdr-modal [visible]="tplOpen" title="Redaction templates" size="m" (closed)="tplOpen = false">
-        <fvdr-br-rules picker="dropdown" [(rules)]="rules" [(templateId)]="templateId"></fvdr-br-rules>
+      <fvdr-modal [visible]="tplOpen" title="Templates" size="m" (closed)="tplOpen = false">
+        <fvdr-br-rules picker="dropdown" [(rules)]="rules" [(templateId)]="templateId" (manageTemplates)="manageTemplates.emit()"></fvdr-br-rules>
         <div class="rv-mfoot">
           <fvdr-btn label="Cancel" variant="secondary" (clicked)="tplOpen = false"></fvdr-btn>
           <fvdr-btn label="Mark for redaction" variant="primary" [disabled]="!rules.categories.length && !rules.keywords.length" (clicked)="runTemplates()"></fvdr-btn>
@@ -223,6 +231,7 @@ interface Section { key: string; label: string; count: number; groups: MarkGroup
     .rv-panel__title { font-size: var(--font-size-base); font-weight: var(--font-weight-semi); }
     .rv-x { display: inline-flex; border: none; background: transparent; cursor: pointer; color: var(--color-stone-700); }
     .rv-x:hover { color: var(--color-text-primary); }
+    .rv-panel__filters { display: flex; gap: var(--space-2); padding: 0 var(--space-4) var(--space-2); }
     .rv-panel__tabs { padding: var(--space-2) var(--space-4); }
     .rv-panel__tabs fvdr-segment { display: block; }
     .rv-panel__tabs fvdr-segment ::ng-deep .seg-table { display: flex; width: 100%; }
@@ -244,10 +253,13 @@ export class BrViewerComponent implements OnInit, OnChanges {
   @Input() ids: string[] = [];
   @Input() index = 0;
   @Input() concept: 'c1' | 'c2' = 'c2';
+  /** Review Files flow: Apply & Open next. Any other way to open the viewer shows a plain Apply. */
+  @Input() reviewFlow = false;
   @Output() closed = new EventEmitter<void>();
   @Output() indexChange = new EventEmitter<number>();
   /** Folder breadcrumb clicked: the host closes the viewer and shows that folder ('' = project root). */
   @Output() openFolder = new EventEmitter<string>();
+  @Output() manageTemplates = new EventEmitter<void>();
   @ViewChild('area') area?: ElementRef<HTMLElement>;
 
   readonly ICON_CLOSE = ICON_CLOSE_VIEWER;
@@ -322,19 +334,16 @@ export class BrViewerComponent implements OnInit, OnChanges {
   get folderPath(): string { return this.node.parent ? pathOf(this.node.parent) : 'Integrations'; }
   get status(): DocStatus { return this.store.status(this.docId); }
   get marks(): Mark[] { return this.store.marks(this.docId); }
-  /** "Draft marks 10" / "Ready for review 10" / "Reviewed marks 10" */
-  get statusText(): string {
-    const s = this.status;
-    return s === 'draft' ? 'Draft marks' : s === 'reviewed' ? 'Reviewed marks' : s === 'applied' ? 'Applied marks' : STATUS_LABEL[s];
-  }
   clamp = (n: number) => Math.min(150, Math.max(45, n));
   trackKey = (_: number, x: { key: string }) => x.key;
 
   // ── Marks panel ──────────────────────────────────────────────────────────
+  markFilter: 'applied' | 'draft' | null = null;
+  markCount(s: 'applied' | 'draft'): number { return this.marks.filter(m => m.state === s).length; }
   get sections(): Section[] {
     const out = new Map<string, Mark[]>();
     const keyOf = (m: Mark) => (this.groupBy === 'category' ? m.kind : `p${String(m.page).padStart(3, '0')}`);
-    [...this.marks].sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x).forEach(m => out.set(keyOf(m), [...(out.get(keyOf(m)) ?? []), m]));
+    [...this.marks].filter(m => !this.markFilter || m.state === this.markFilter).sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x).forEach(m => out.set(keyOf(m), [...(out.get(keyOf(m)) ?? []), m]));
     const order = [...PII_CATEGORIES.map(c => c.id as string), 'keyword', 'manual'];
     const keys = [...out.keys()].sort((a, b) => this.groupBy === 'category' ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b));
     return keys.map(k => {

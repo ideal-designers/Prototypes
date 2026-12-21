@@ -17,9 +17,9 @@ import { DS_COMPONENTS } from '../../shared/ds';
              (keydown)="onKey($event)" (paste)="onPaste($event)" (blur)="focused = false; commit()" (focus)="focused = true" />
     </div>
     <div class="foot">
-      <span class="foot__hint">Use comma or enter to separate</span>
+      <span class="foot__hint">Use enter to separate</span>
       <button type="button" class="foot__import" (click)="file.click()">
-        <fvdr-icon name="upload"></fvdr-icon>Import
+        Import
       </button>
       <input #file type="file" accept=".txt,.csv" hidden (change)="onFile($event)" />
     </div>

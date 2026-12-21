@@ -30,7 +30,7 @@ const LABELS: Record<StatusChipState, string> = {
   template: `
     <span class="wrap">
       <button type="button" class="st" [ngClass]="'st--' + status" [class.st--btn]="menu" [disabled]="!menu"
-              [fvdrTooltip]="status === 'detecting' ? 'Detection in progress' : ''" [tooltipDisabled]="status !== 'detecting'"
+              [fvdrTooltip]="status === 'detecting' ? 'Detection in progress' : ''" [tooltipDisabled]="status !== 'detecting' || !!label"
               aria-haspopup="listbox" [attr.aria-expanded]="menu ? open : null" (click)="toggle($event)">
         <span class="dot"></span>
         <span class="lbl">{{ text }}</span>
@@ -39,7 +39,7 @@ const LABELS: Record<StatusChipState, string> = {
       </button>
       <div class="panel" *ngIf="open" role="listbox" (click)="$event.stopPropagation()">
         <div class="opt" *ngFor="let o of options" role="option" tabindex="0" [class.opt--on]="o === status"
-             (click)="pick(o)" (keydown.enter)="pick(o)">
+             (click)="pick(o, $event)" (keydown.enter)="pick(o, $event)">
           <span class="dot dot--{{ o }}"></span>{{ labels[o] }}
         </div>
       </div>
@@ -104,7 +104,9 @@ export class StatusChipComponent {
     e.stopPropagation();
     this.open = !this.open;
   }
-  pick(o: StatusChipPick): void {
+  pick(o: StatusChipPick, e: Event): void {
+    // the panel is destroyed right after this handler, so its own stopPropagation would be gone before the click reaches a clickable row
+    e.stopPropagation();
     this.open = false;
     if (o !== this.status) this.picked.emit(o);
   }
