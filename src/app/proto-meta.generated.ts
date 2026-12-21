@@ -258,5 +258,9 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
   "qna-access-onboarding": {
     "updated": "2026-12-21T12:20:17+02:00",
     "author": "Yuliia Porokhivnyk"
+  },
+  "ai-assistant-chat": {
+    "updated": "2026-12-21T23:56:08+01:00",
+    "author": "Olena Zhyvodorova"
   }
 };
