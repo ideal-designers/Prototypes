@@ -11,6 +11,7 @@ interface ShareLink {
   title: string;
   created_at: string;
   expires_at: string;
+  created_by?: string | null;
 }
 
 /**
@@ -49,7 +50,8 @@ interface ShareLink {
                 [class.links__row--new]="link.id === justCreated">
               <div class="links__main">
                 <code class="links__url">{{ link.url }}</code>
-                <span class="links__meta">Expires {{ link.expires_at | date: 'd MMM, HH:mm' }}</span>
+                <span class="links__meta">Expires {{ link.expires_at | date: 'd MMM, HH:mm' }}<ng-container
+                  *ngIf="link.created_by && link.created_by !== 'team-password'"> · {{ link.created_by }}</ng-container></span>
               </div>
               <fvdr-btn variant="ghost" size="s" iconName="copy" [iconOnly]="true"
                         ariaLabel="Copy link" (clicked)="copy(link)" />

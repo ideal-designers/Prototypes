@@ -20,3 +20,6 @@ create index if not exists share_links_path on share_links (path, expires_at des
 alter table share_links enable row level security;   -- no policies: anon/authenticated see nothing
 
 grant all on table share_links to service_role;
+
+-- Who created the link (work email from the sign-in, or 'team-password')
+alter table share_links add column if not exists created_by text;

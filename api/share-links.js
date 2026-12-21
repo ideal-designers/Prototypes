@@ -5,8 +5,9 @@
  *   POST   /api/share-links              → { path, title?, days } → new link
  *   DELETE /api/share-links?id=<uuid>    → deactivate a link
  *
- * The team password (middleware.js) already guards this endpoint; it checks the
- * Basic Auth header again here so it can never be reached without it.
+ * middleware.js already guards this endpoint; it checks the team session cookie
+ * (email sign-in) or the Basic Auth password again here so it can never be reached
+ * without them. The signer's email is stored as created_by.
  * The service-role key stays on the server, designers never touch Supabase.
  *
  * Env: SITE_PASSWORD, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
@@ -28,8 +29,9 @@ module.exports = async (req, res) => {
     res.status(503).json({ error: 'Test links are not set up on this deployment' });
     return;
   }
-  if (!hasTeamPassword(req, password)) {
-    res.status(401).json({ error: 'Team password required' });
+  const signedIn = readSession(req) || (hasTeamPassword(req, password) ? 'team-password' : null);
+  if (!signedIn) {
+    res.status(401).json({ error: 'Sign in required' });
     return;
   }
 
@@ -52,7 +54,7 @@ module.exports = async (req, res) => {
       const now = new Date().toISOString();
       const r = await db(
         `?path=eq.${encodeURIComponent(path)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(now)}` +
-          '&select=id,token,path,title,created_at,expires_at&order=created_at.desc',
+          '&select=*&order=created_at.desc',
       );
       if (!r.ok) throw new Error(await r.text());
       const rows = await r.json();
@@ -73,7 +75,9 @@ module.exports = async (req, res) => {
         title: String(body?.title || '').slice(0, 200),
         expires_at: new Date(Date.now() + days * 86400000).toISOString(),
       };
-      const r = await db('', { method: 'POST', body: JSON.stringify(row) });
+      let r = await db('', { method: 'POST', body: JSON.stringify({ ...row, created_by: signedIn }) });
+      // Table from before created_by existed: store the link anyway
+      if (!r.ok && r.status === 400) r = await db('', { method: 'POST', body: JSON.stringify(row) });
       if (!r.ok) throw new Error(await r.text());
       const [created] = await r.json();
       return res.status(201).json({ link: withUrl(created, req) });
@@ -100,6 +104,21 @@ module.exports = async (req, res) => {
 function withUrl(row, req) {
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   return { ...row, url: `https://${host}/s/${row.token}` };
+}
+
+/** Email of the team session set by middleware.js (same signature scheme), or null */
+function readSession(req) {
+  const match = String(req.headers.cookie || '').match(/(?:^|;\s*)proto_session=([^;]+)/);
+  if (!match) return null;
+  const parts = match[1].split('|');
+  if (parts.length !== 3) return null;
+  const [emailEnc, expStr, sig] = parts;
+  const payload = `${emailEnc}|${expStr}`;
+  const secret = `share-cookie:${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}:${process.env.SITE_PASSWORD || ''}`;
+  const expected = crypto.createHmac('sha256', secret).update(`session:${payload}`).digest('base64url');
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  if (Number(expStr) * 1000 <= Date.now()) return null;
+  return decodeURIComponent(emailEnc);
 }
 
 function hasTeamPassword(req, password) {
