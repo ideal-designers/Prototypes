@@ -208,7 +208,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin"
   },
   "bulk-redaction": {
-    "updated": "2026-10-14T11:40:03+02:00",
+    "updated": "2026-12-21T12:08:38Z",
     "author": "Nikita Tonkonozhenko"
   },
   "project-index-menu": {
