@@ -24,7 +24,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Olena Zhyvodorova"
   },
   "mcp-tools-v0": {
-    "updated": "2026-12-21T12:48:26+01:00",
+    "updated": "2026-12-21T13:05:03+01:00",
     "author": "Olena Zhyvodorova"
   },
   "ca-settings-integrations": {
