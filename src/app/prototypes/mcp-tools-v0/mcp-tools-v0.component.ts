@@ -222,8 +222,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
           <!-- Search (v0: sits where "How it works" used to be) -->
           <div class="search-row">
-            <a class="learn-link" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
             <fvdr-search placeholder="Search" [(ngModel)]="query" data-track="search" />
+            <a class="learn-link" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
           </div>
 
           <!-- ── Table ── -->
@@ -386,7 +386,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
               display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
 
     .content { flex: 1; overflow-y: auto; padding: 24px; }
-    .search-row { display: flex; justify-content: flex-end; align-items: center; gap: 24px; margin: 24px 0 16px; }
+    .search-row { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 24px 0 16px; }
     .learn-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-primary-500); text-decoration: none; white-space: nowrap; }
     .learn-link:hover { color: var(--color-primary-600); }
     .learn-link fvdr-icon { font-size: 14px; }
