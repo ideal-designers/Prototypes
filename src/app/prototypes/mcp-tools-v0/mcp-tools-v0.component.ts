@@ -418,10 +418,12 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     fvdr-tabs ::ng-deep .tab-item:disabled { opacity: 1; cursor: default; }
 
     .bulk { position: relative; margin-left: auto; width: var(--status-w); }
-    .bulk-btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    .bulk-btn { width: 100%; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-align: left;
                 border: 1px solid var(--color-stone-500); background: #fff; border-radius: 4px; font: inherit; font-size: 14px; }
     .bulk-btn--open { background: var(--color-stone-300, #ECEEF9); }
     .bulk-btn fvdr-icon { font-size: 14px; }
+    .bulk-btn fvdr-icon { flex-shrink: 0; }
+    .bulk-btn .btn-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bulk-menu { position: absolute; top: 36px; left: 0; z-index: 20; width: 172px; padding: 4px 0; background: #fff;
                  border-radius: 4px; box-shadow: 0 4px 16px rgba(31,33,41,.16); }
     .bulk-opt { width: 100%; height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border: 0;
@@ -488,7 +490,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .page--compact .tool-row--groups .icon-btn { width: 24px; height: 24px; }
     .page--compact .btn-text { display: none; }
     .page--compact .seg-btn { flex: 1; justify-content: center; padding: 0; gap: 0; }
-    .page--compact .bulk-btn { padding: 0 8px; gap: 4px; }
+    .page--compact .bulk-btn { padding: 0 8px; gap: 4px; justify-content: center; }
     .page--compact .bulk-menu { left: auto; right: 0; }
     .empty { padding: 48px; text-align: center; color: var(--color-text-secondary); }
 
