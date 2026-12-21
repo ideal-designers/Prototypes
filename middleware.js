@@ -49,6 +49,14 @@ export default async function middleware(request) {
   if (path === '/auth/password') return passwordSignIn(request, url, password);
 
   const session = await readSession(request);
+
+  // Who is signed in — for the dashboard header
+  if (path === '/auth/me') {
+    if (session) return json({ email: session.email === 'team-password' ? null : session.email, method: session.email === 'team-password' ? 'password' : 'email' });
+    if (hasTeamPassword(request, password)) return json({ email: null, method: 'password' });
+    return json({ error: 'Sign in required' }, 401);
+  }
+
   if (session || hasTeamPassword(request, password)) {
     // A teammate who tried a test link themselves: drop its cookies when they leave
     // the shared page, so the app stops keeping them on it
