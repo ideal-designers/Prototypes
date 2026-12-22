@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuditItem, AuditReport, AuditService, AuditSeverity, auditVariant, esqBand, isOutdated, seriousIssues } from '../../services/audit.service';
+import { AuditStatusComponent } from '../audit-status/audit-status.component';
 import { PROTO_REGISTRY } from '../../proto-registry';
 import { DS_COMPONENTS } from '../../shared/ds';
 import type { BadgeVariant } from '../../shared/ds';
@@ -30,7 +31,7 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
 @Component({
   selector: 'fvdr-audit-report',
   standalone: true,
-  imports: [CommonModule, RouterLink, ...DS_COMPONENTS],
+  imports: [CommonModule, RouterLink, AuditStatusComponent, ...DS_COMPONENTS],
   template: `
     <article class="report">
       <a class="report__back" routerLink="/"><fvdr-icon name="chevron-left" /> Prototypes</a>
@@ -39,6 +40,7 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
       <p *ngIf="loading" class="muted" role="status">Loading the report…</p>
       <fvdr-inline-message *ngIf="error" variant="error" [message]="error" />
       <p *ngIf="!loading && !error && !audit" class="muted">This prototype has no usability audit yet.</p>
+      <fvdr-audit-status *ngIf="!loading && !error && !audit && audits.canRun()" [slug]="slug" />
 
       <ng-container *ngIf="audit as a">
         <p class="muted">
@@ -57,7 +59,10 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
         </div>
         <p class="report__lead">{{ a.report.summary }}</p>
         <p class="muted">Checked: {{ a.report.scope }}</p>
-        <a class="report__link" [routerLink]="['/', a.slug]">Open the prototype</a>
+        <div class="report__actions">
+          <a class="report__link" [routerLink]="['/', a.slug]">Open the prototype</a>
+          <fvdr-audit-status *ngIf="audits.canRun()" [slug]="a.slug" [runOnly]="true" />
+        </div>
 
         <h2>What to fix first</h2>
         <ol class="fixes"><li *ngFor="let r of a.report.recommendations">{{ r }}</li></ol>
@@ -104,6 +109,7 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
     .muted { color: var(--color-text-secondary); }
     .report__note { display: block; margin-top: var(--space-4); }
     .report__lead { font-size: var(--text-body1-size); }
+    .report__actions { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
     .report__link { color: var(--color-primary-600); }
     .score { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-6) 0; }
     .score__value { font-size: var(--space-12); line-height: 1; font-weight: var(--font-weight-semi); font-variant-numeric: tabular-nums; }
@@ -123,8 +129,8 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
   `],
 })
 export class AuditReportComponent implements OnInit {
-  private readonly audits = inject(AuditService);
-  private readonly slug = inject(ActivatedRoute).snapshot.paramMap.get('slug') ?? '';
+  readonly audits = inject(AuditService);
+  readonly slug = inject(ActivatedRoute).snapshot.paramMap.get('slug') ?? '';
 
   readonly heuristics = HEURISTICS;
   readonly title = PROTO_REGISTRY.find(p => p.slug === this.slug)?.title ?? this.slug;
@@ -137,6 +143,7 @@ export class AuditReportComponent implements OnInit {
   error = '';
 
   async ngOnInit(): Promise<void> {
+    this.audits.load();
     try {
       this.audit = await this.audits.report(this.slug);
       if (this.audit) {

@@ -49,6 +49,9 @@ export default async function middleware(request) {
   if (path === '/auth/logout') return logout(url);
   if (path === '/auth/password') return passwordSignIn(request, url, password);
 
+  // A cloud audit publishing its report: api/audits.js checks the token itself
+  if (path === '/api/audits' && request.method === 'POST' && request.headers.get('x-audit-token')) return;
+
   const session = await readSession(request);
 
   // Who is signed in — for the dashboard header

@@ -6,8 +6,11 @@
  *   node scripts/proto-audit.js check <slug>     validate .audits/<slug>.json and print the ESQ
  *   node scripts/proto-audit.js publish [slug]   publish it to the dashboard (no slug = all unpublished)
  *   node scripts/proto-audit.js login <email>    sign in once, lasts 30 days (code from the email)
+ *   node scripts/proto-audit.js fail <slug> <why> cloud run only: report that the audit could not be done
+ *   node scripts/proto-audit.js refresh          re-audit prototypes that changed since their audit (production builds)
  *   node scripts/proto-audit.js hashes           write src/app/proto-hashes.generated.ts (runs in build:proto)
  *
+ * A cloud run publishes with PROTO_AUDIT_TOKEN instead of a login.
  * Reports never go into git: the repo is public. .audits/ is gitignored.
  */
 const fs = require('fs');
@@ -25,6 +28,8 @@ const ITEM_COUNTS = [9, 9, 8, 10, 10, 4, 4, 3, 6, 7];
 const PERSONAS = ['Chris', 'Jim', 'Catarina', 'Paul', 'Michael'];
 /** Quality points: Yes = 4, S1 = 3 … S4 = 0 (esq-scoring.md) */
 const POINTS = { S1: 3, S2: 2, S3: 1, S4: 0 };
+
+const MAX_REFRESH = 5;
 
 const fail = (msg, code = 1) => { console.error(msg); process.exit(code); };
 const fileFor = (slug) => path.join(AUDITS, `${slug}.json`);
@@ -80,9 +85,21 @@ function load(slug) {
 const line = (slug, r) =>
   `${slug}: ESQ ${r.esq} · ` + Object.entries(r.issues).reverse().map(([s, n]) => `${s} ${n}`).join(' · ');
 
+const post = (body) =>
+  fetch(`${SITE}/api/audits`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(process.env.PROTO_AUDIT_TOKEN
+        ? { 'X-Audit-Token': process.env.PROTO_AUDIT_TOKEN }
+        : { Cookie: `proto_session=${fs.readFileSync(SESSION, 'utf8').trim()}` }),
+    },
+    body: JSON.stringify(body),
+  });
+
 async function publish(slug) {
   const { audit, result } = load(slug);
-  if (!fs.existsSync(SESSION)) fail(LOGIN_HINT, 2);
+  if (!process.env.PROTO_AUDIT_TOKEN && !fs.existsSync(SESSION)) fail(LOGIN_HINT, 2);
   const sourceHash = audit.sourceHash || hashFor(slug);
   const report = {
     persona: audit.persona,
@@ -93,15 +110,35 @@ async function publish(slug) {
     issues: result.issues,
     items: audit.items,
   };
-  const res = await fetch(`${SITE}/api/audits`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: `proto_session=${fs.readFileSync(SESSION, 'utf8').trim()}` },
-    body: JSON.stringify({ slug, esq: result.esq, sourceHash, report }),
-  });
-  if (res.status === 401) fail(LOGIN_HINT, 2);
+  const res = await post({ slug, esq: result.esq, sourceHash, report });
+  if (res.status === 401) fail(process.env.PROTO_AUDIT_TOKEN ? 'The run token is wrong or has expired.' : LOGIN_HINT, 2);
   if (!res.ok) fail(`Could not publish ${slug}: ${res.status} ${(await res.text()).slice(0, 300)}`);
   fs.writeFileSync(fileFor(slug), JSON.stringify({ ...audit, sourceHash, publishedAt: new Date().toISOString() }, null, 2));
   console.log(`Published ${line(slug, result)}\n${SITE}/audits/${slug}`);
+}
+
+/** Runs at the end of a production build. Never fails the build: a missed audit is only "Outdated". */
+async function refresh() {
+  const { canRun, db, startRun } = require('../api/_audit-run');
+  if (process.env.VERCEL_ENV !== 'production' || !canRun()) return console.log('audit refresh: skipped');
+  try {
+    const registry = fs.readFileSync(path.join(ROOT, 'src/app/proto-registry.ts'), 'utf8');
+    const noAudit = (slug) => /audit:\s*false/.test(registry.split(`slug: '${slug}'`)[1]?.split(/slug:\s*'/)[0] ?? '');
+    const latest = new Map();
+    for (const a of await db('prototype_audits?select=slug,source_hash&order=created_at.desc&limit=1000')) {
+      if (!latest.has(a.slug)) latest.set(a.slug, a.source_hash);
+    }
+    const changed = [...latest].filter(([slug, hash]) => slugs.includes(slug) && !noAudit(slug) && hashFor(slug) && hashFor(slug) !== hash);
+    // A sweeping change must not start dozens of audits; the rest stay "Outdated" with a button
+    for (const [slug] of changed.slice(0, MAX_REFRESH)) {
+      const started = await startRun({ slug, reason: 'new-version' });
+      console.log(`audit refresh: ${slug} ${started ? 'started' : 'already running'}`);
+    }
+    if (changed.length > MAX_REFRESH) console.log(`audit refresh: ${changed.length - MAX_REFRESH} more left for the button`);
+    if (!changed.length) console.log('audit refresh: nothing changed');
+  } catch (e) {
+    console.warn(`audit refresh: ${String(e.message).slice(0, 200)}`);
+  }
 }
 
 async function login(email) {
@@ -145,6 +182,11 @@ async function main() {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd === 'hashes') return writeHashes();
   if (cmd === 'login') return login(arg);
+  if (cmd === 'refresh') return refresh();
+  if (cmd === 'fail' && arg && process.env.PROTO_AUDIT_TOKEN) {
+    const res = await post({ action: 'fail', slug: arg, error: process.argv.slice(4).join(' ') });
+    return console.log(res.ok ? 'Reported.' : `Could not report: ${res.status}`);
+  }
   if (cmd === 'check' && arg) {
     const { audit, result } = load(arg);
     // Remember which code was audited, in case the prototype changes before publishing
