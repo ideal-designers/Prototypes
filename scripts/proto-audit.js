@@ -107,16 +107,23 @@ async function publish(slug) {
 async function login(email) {
   if (!email) fail('Usage: node scripts/proto-audit.js login <work email>');
   if (!process.stdin.isTTY) fail('Run this in your own terminal: it asks for the code from the email.', 2);
-  const post = async (p, body) => {
-    const res = await fetch(SITE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!res.ok) fail((await res.json().catch(() => ({}))).error || `Request failed (${res.status})`);
-    return res;
-  };
-  await post('/auth/send', { email });
+  const send = (p, body) =>
+    fetch(SITE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const errorOf = async (r) => (await r.json().catch(() => ({}))).error || `Request failed (${r.status}).`;
+  const sent = await send('/auth/send', { email });
+  if (!sent.ok) fail(await errorOf(sent));
   const rl = require('readline/promises').createInterface({ input: process.stdin, output: process.stdout });
-  const code = await rl.question(`Code sent to ${email}. Enter it: `);
+  // Ask again on anything that isn't a code (a command pasted twice) or a mistyped one
+  let res;
+  let question = `Code sent to ${email}. Enter it: `;
+  for (let tries = 0; !res?.ok; tries++) {
+    if (tries === 5) fail('Too many attempts. Run the command again for a new code.');
+    const code = (await rl.question(question)).replace(/\s/g, '');
+    if (!/^\d{6,10}$/.test(code)) { question = 'That is not a code. Enter only the digits from the email: '; continue; }
+    res = await send('/auth/verify', { email, code });
+    if (!res.ok) question = `${await errorOf(res)} Enter the code again: `;
+  }
   rl.close();
-  const res = await post('/auth/verify', { email, code });
   const cookie = res.headers.getSetCookie().find(c => c.startsWith('proto_session='));
   if (!cookie) fail('The site did not return a session.');
   fs.mkdirSync(path.dirname(SESSION), { recursive: true, mode: 0o700 });
