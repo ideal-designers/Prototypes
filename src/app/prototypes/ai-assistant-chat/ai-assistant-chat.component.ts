@@ -10,13 +10,14 @@ import { AiMarkComponent } from '../ai-motion/ai-mark.component';
 import { VdrProtoSwitcherComponent, ProtoGroup } from '../_shared/proto-switcher.component';
 import {
   CHAT_THREADS, PROJECT_MARK, PROJECT_NAME, REVENUE_QUESTION, TOTAL_DOCS, buildProjectTree,
+  buildTrace, TraceStep,
 } from './ai-assistant-chat.data';
 
 /** Picker node: the DS tree node plus the partially-ticked state the picker needs. */
 type TreeNode = Omit<DsTreeNode, 'children'> & { indeterminate?: boolean; children?: TreeNode[] };
 /** A document attached to a question — what the scope held when it was sent. */
 interface ScopeFile { id: string; index: string; title: string; type: FvdrFileType }
-interface Turn { id: string; role: 'user' | 'assistant'; text: string; steps?: string; busy?: boolean; verbs?: string[]; vi?: number; sec?: number; files?: ScopeFile[]; scoped?: boolean }
+interface Turn { id: string; role: 'user' | 'assistant'; text: string; trace?: TraceStep[]; stepsOpen?: boolean; busy?: boolean; verbs?: string[]; vi?: number; sec?: number; files?: ScopeFile[]; scoped?: boolean }
 interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; index: string; title: string }
 
 /**
@@ -47,10 +48,14 @@ interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; inde
             <button type="button" class="fly__new" (click)="newChat()">
               <span class="fly__new-ico"><fvdr-icon name="chat-add"></fvdr-icon></span><span class="fly__new-txt">New</span><span class="fly__kbd">⌘N</span></button>
             <div class="fly__list">
-              <div class="fly__sec">Pinned <fvdr-icon name="chevron-down"></fvdr-icon></div>
-              <button type="button" class="fly__chat" *ngFor="let t of pinnedThreads"><span>{{ t.title }}</span></button>
-              <div class="fly__sec">Recents <fvdr-icon name="chevron-down"></fvdr-icon></div>
-              <button type="button" class="fly__chat" *ngFor="let t of recentThreads" [class.fly__chat--on]="t.id === 'current' && turns.length"><span>{{ t.id === 'current' && turns.length ? chatTitle : t.title }}</span></button>
+              <button type="button" class="fly__sec" [attr.aria-expanded]="pinnedOpen" (click)="pinnedOpen = !pinnedOpen">Pinned <fvdr-icon [name]="pinnedOpen ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
+              <ng-container *ngIf="pinnedOpen">
+                <button type="button" class="fly__chat" *ngFor="let t of pinnedThreads" [class.fly__chat--on]="t.id === activeId && turns.length" (click)="openChat(t.id)"><span>{{ t.title }}</span></button>
+              </ng-container>
+              <button type="button" class="fly__sec" [attr.aria-expanded]="recentsOpen" (click)="recentsOpen = !recentsOpen">Recents <fvdr-icon [name]="recentsOpen ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
+              <ng-container *ngIf="recentsOpen">
+                <button type="button" class="fly__chat" *ngFor="let t of recentThreads" [class.fly__chat--on]="t.id === activeId && turns.length" (click)="openChat(t.id)"><span>{{ t.id === 'current' && currentTitle ? currentTitle : t.title }}</span></button>
+              </ng-container>
             </div>
             </div>
           </aside>
@@ -90,12 +95,25 @@ interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; inde
                         <ai-motion-mark mode="flow" skin="outline" [size]="16" [active]="true"></ai-motion-mark>
                         <span class="verb shimmer">{{ t.verbs![t.vi!] }}…</span><span class="timer">{{ t.sec }}s</span>
                       </ng-container>
-                      <ng-template #plainSteps>Completed 4 steps · 34 s<fvdr-icon name="chevron-right"></fvdr-icon></ng-template>
+                      <ng-template #plainSteps>
+                        <button type="button" class="steps__toggle" [attr.aria-expanded]="!!t.stepsOpen" (click)="t.stepsOpen = !t.stepsOpen">
+                          Completed 4 steps · 34 s<fvdr-icon [name]="t.stepsOpen ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
+                      </ng-template>
                     </div>
                     <ng-container *ngIf="!t.busy">
+                      <div class="steps" *ngIf="t.stepsOpen">
+                        <div class="step" *ngFor="let st of t.trace">
+                          <button type="button" class="step__head" [attr.aria-expanded]="st.open" (click)="st.open = !st.open">
+                            {{ st.title }}<fvdr-icon [name]="st.open ? 'chevron-down' : 'chevron-right'"></fvdr-icon></button>
+                          <div class="step__text" *ngIf="st.open">{{ st.text }}</div>
+                        </div>
+                      </div>
                       <div class="a__body">
-                        {{ t.scoped ? 'According to the documents in scope, I found FY2025 revenue was' : 'FY2025 revenue was' }} <strong>$448M</strong>, up 12% from $400M in FY2024<span class="a__cites"><span class="cite">1</span><span class="cite">2</span></span>.
-                        Growth came mainly from direct-to-consumer sales (+21%) and price increases in Europe (+4%). Wholesale was flat.
+                        <ng-container *ngIf="t.text; else revenue">{{ t.text }}</ng-container>
+                        <ng-template #revenue>
+                          {{ t.scoped ? 'According to the documents in scope, I found FY2025 revenue was' : 'FY2025 revenue was' }} <strong>$448M</strong>, up 12% from $400M in FY2024<span class="a__cites"><span class="cite">1</span><span class="cite">2</span></span>.
+                          Growth came mainly from direct-to-consumer sales (+21%) and price increases in Europe (+4%). Wholesale was flat.
+                        </ng-template>
                       </div>
 
                       
@@ -263,7 +281,9 @@ interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; inde
     .fly__list { flex: 1; min-height: 0; overflow-y: auto; margin-top: var(--space-2); }
     .fly__sec { display: flex; align-items: center; gap: var(--space-1); height: 32px; padding: 0 var(--space-2) 0 var(--space-6); font-size: var(--text-caption1-size, 12px);
       line-height: 16px; font-weight: var(--font-weight-semi, 600); color: var(--color-text-secondary); }
-    .fly__chat + .fly__sec { margin-top: var(--space-4); }
+    .fly__sec ~ .fly__sec { margin-top: var(--space-4); }
+    .fly__sec { width: 100%; border: none; background: transparent; cursor: pointer; font-family: inherit; text-align: left; }
+    .fly__sec:hover { background: var(--color-hover-bg); }
     .fly__sec fvdr-icon { font-size: var(--font-size-base); }
     .fly__chat { display: block; width: 100%; height: 40px; padding: 0 var(--space-6); border: none; background: transparent; cursor: pointer; text-align: left;
       font-size: var(--font-size-base, 14px); color: var(--color-text-primary); }
@@ -289,6 +309,15 @@ interface Row { n: TreeNode; level: number; folder: boolean; open: boolean; inde
     .a { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-6); }
     .a__steps { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; height: 20px; color: var(--color-text-secondary); }
     .a__steps fvdr-icon { font-size: var(--font-size-lg, 16px); }
+    .steps__toggle, .step__head { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: none; background: transparent; cursor: pointer;
+      font-family: inherit; font-size: var(--font-size-base); line-height: 20px; color: var(--color-text-secondary); }
+    .steps__toggle:hover, .step__head:hover { color: var(--color-text-primary); }
+    .steps { border: 1px solid var(--color-stone-200); border-radius: var(--radius-sm); margin-bottom: var(--space-2); }
+    .step { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: 10px var(--space-4); }
+    .step + .step { border-top: 1px solid var(--color-stone-200); }
+    .step__head { width: 100%; text-align: left; }
+    .step__head fvdr-icon { font-size: var(--font-size-lg, 16px); }
+    .step__text { font-size: var(--font-size-base); line-height: 20px; }
     .a__body { font-size: var(--font-size-md, 15px); line-height: 24px; margin-top: 0; }
     .a__cites { display: inline-flex; gap: var(--space-1); margin-left: var(--space-1); vertical-align: middle; }
     .cite { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 2px 8px; box-sizing: border-box; border-radius: var(--radius-sm);
@@ -604,6 +633,12 @@ export class AiAssistantChatComponent implements OnInit, OnDestroy {
   focused = false;
   chatTitle = 'What was our revenue growth in FY2025?';
   lastPrompt = '';
+  activeId = '';
+  /** Title of the chat started in this session; it takes the first Recents row. */
+  currentTitle = '';
+  pinnedOpen = true;
+  recentsOpen = true;
+  private saved = new Map<string, Turn[]>();
   private seq = 0;
   private timers: ReturnType<typeof setTimeout>[] = [];
   get streaming(): boolean { return this.turns.some(t => t.busy); }
@@ -613,15 +648,22 @@ export class AiAssistantChatComponent implements OnInit, OnDestroy {
   ask(prompt: string): void {
     if (this.streaming || !prompt.trim()) return;
     if (!this.turns.length) {
+      this.activeId = 'current';
       this.chatTitle = prompt === REVENUE_QUESTION ? 'What was our revenue growth in FY2025?' : (prompt.length > 38 ? prompt.slice(0, 38) + '…' : prompt);
+      this.currentTitle = this.chatTitle;
       // as in the mockup, the first message lands in the chat layout (menu collapsed, Chats panel open) — after that each toggles on its own
       this.flyoutOpen = window.innerWidth >= 768;
       this.sidebarCollapsed = true;
     }
     this.lastPrompt = prompt;
+    // chats from the sample history answer with their own canned text
+    const thread = CHAT_THREADS.find(t => t.id === this.activeId);
+    const reply = !thread?.a ? '' : prompt === thread.q ? thread.a : 'This is a sample answer: in the real product the assistant would search the project documents and reply to your follow-up.';
     const a = 'a' + ++this.seq;
-    this.turns = [...this.turns, { id: 'u' + this.seq, role: 'user', text: prompt, files: this.appliedFiles() },
-      { id: a, role: 'assistant', text: '', busy: true, verbs: this.verbs(), vi: 0, sec: 0 }];
+    const files = this.appliedFiles();
+    const trace = buildTrace(this.activeId, prompt, (files ?? []).map(f => [f.index, f.title].filter(Boolean).join(' ')));
+    this.turns = [...this.turns, { id: 'u' + this.seq, role: 'user', text: prompt, files },
+      { id: a, role: 'assistant', text: reply, trace, busy: true, verbs: this.verbs(), vi: 0, sec: 0 }];
     this.scrollDown();
     const patch = (p: Partial<Turn>) => { this.turns = this.turns.map(t => t.id === a ? { ...t, ...p } : t); };
     // rotating verbs every 0.9 s, a seconds counter, answer after ~2.8 s
@@ -639,10 +681,28 @@ export class AiAssistantChatComponent implements OnInit, OnDestroy {
       ? [`Searching ${n} selected ${n === 1 ? 'document' : 'documents'}`, 'Reading the matching files', 'Cross-checking figures', 'Checking the answer against your scope']
       : ['Searching the entire project', 'Reading the matching files', 'Cross-checking figures', 'Drafting the answer'];
   }
-  newChat(): void { this.closePanel(); this.closePanel(); this.timers.forEach(clearTimeout); this.turns = []; this.draft = ''; }
+  newChat(): void { this.stash(); this.closePanel(); this.closePanel(); this.activeId = ''; this.turns = []; this.draft = ''; }
+  openChat(id: string): void {
+    if (window.innerWidth < 768) this.flyoutOpen = false;
+    if (id === this.activeId && this.turns.length) return;
+    this.newChat();
+    const t = CHAT_THREADS.find(x => x.id === id)!;
+    this.activeId = id;
+    this.chatTitle = id === 'current' && this.currentTitle ? this.currentTitle : t.title;
+    const q = t.q ?? REVENUE_QUESTION;
+    this.turns = this.saved.get(id) ?? [{ id: 'u-' + id, role: 'user', text: q }, { id: 'a-' + id, role: 'assistant', text: t.a ?? '', trace: buildTrace(id, q, []) }];
+    this.lastPrompt = [...this.turns].reverse().find(x => x.role === 'user')!.text;
+    this.sidebarCollapsed = true;
+    this.scrollDown();
+  }
+  /** Keep the open chat before leaving it; an answer still being written is finished at once. */
+  private stash(): void {
+    this.timers.forEach(clearTimeout); this.timers = [];
+    if (this.turns.length) this.saved.set(this.activeId, this.turns.map(t => t.busy ? { ...t, busy: false, scoped: this.limited } : t));
+  }
   private scrollDown(): void { setTimeout(() => { const el = this.scrollEl?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }); }
 
-  reset(): void { this.preset = 'all'; this.syncSwitcher(); this.newChat(); this.resetScope(); this.pickerOpen = false; this.flyoutOpen = false; this.sidebarCollapsed = false; }
+  reset(): void { this.preset = 'all'; this.syncSwitcher(); this.newChat(); this.saved.clear(); this.currentTitle = ''; this.pinnedOpen = this.recentsOpen = true; this.resetScope(); this.pickerOpen = false; this.flyoutOpen = false; this.sidebarCollapsed = false; }
 
   @HostListener('document:keydown.escape') onEsc(): void { this.pickerOpen ? this.cancel() : this.closePanel(); }
   /** Click outside the popover closes it (the chip and the popover itself are excluded). */
