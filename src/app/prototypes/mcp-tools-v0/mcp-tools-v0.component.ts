@@ -185,6 +185,66 @@ const TOOL_CODES: Record<string, string[]> = {
 const GROUP_ICON = '#6D81DC';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
+type FlowId = 'project' | 'ca' | 'template';
+interface FlowDef { crumbs: string[]; mobileTitle: string; tabs: TabItem[]; banner?: string; }
+
+const tabList = (...labels: string[]): TabItem[] => [
+  ...labels.map(label => ({ id: slug(label), label, disabled: true })),
+  { id: 'mcp', label: 'MCP tools' },
+];
+
+const FLOWS: Record<FlowId, FlowDef> = {
+  project: {
+    crumbs: ['Settings', 'Integrations & AI', 'MCP tools'],
+    mobileTitle: 'Integrations & AI',
+    tabs: [
+      { id: 'integrations', label: 'Integrations', disabled: true },
+      { id: 'mcp', label: 'MCP tools' },
+      { id: 'ai', label: 'AI features', disabled: true },
+    ],
+  },
+  ca: {
+    crumbs: ['Settings', 'MCP tools'],
+    mobileTitle: 'Settings',
+    tabs: tabList('Security', 'Integrations'),
+    banner: 'These settings apply to all projects. Tools blocked here can’t be used in any project.',
+  },
+  template: {
+    crumbs: ['Projects', 'Template', 'MCP tools'],
+    mobileTitle: 'Template',
+    tabs: tabList('General', 'Branding', 'Labels', 'Terms of use', 'Watermarks', 'Participants', 'Security', 'AI tools', 'Integrations'),
+    banner: 'This applies to new projects only and doesn’t affect the ones created before the settings update.',
+  },
+};
+
+const accountNav = (active: string): SidebarNavItem[] => ([
+  ['overview', 'Overview', 'nav-overview'],
+  ['projects', 'Projects', 'nav-projects'],
+  ['participants', 'Participants', 'nav-participants'],
+  ['reports', 'Reports', 'nav-reports'],
+  ['billing', 'Billing', 'nav-billing'],
+  ['settings', 'Settings', 'nav-settings'],
+] as const).map(([id, label, icon]) => ({ id, label, icon, iconActive: `${icon}-active` as const, active: id === active }));
+
+/** Tools blocked by default in the account-level mockups */
+const ACCOUNT_BLOCKED = ['Delete documents', 'Delete permanently', 'Remove participants', 'Delete groups', 'Close project'];
+
+/** Corporate account and template have no project groups, so "Get document content" is a plain tool */
+const accountModules = (): Module[] => {
+  const tool = (name: string): Tool => ({
+    id: slug(name), name, codes: TOOL_CODES[name]?.slice(0, 1),
+    status: ACCOUNT_BLOCKED.includes(name) ? 'blocked' : 'allow',
+  });
+  const docTool: Tool = {
+    id: 'get-document-content', name: 'Get document content', codes: ['read_file_content'],
+    hint: 'Available to users with download permission by default', status: 'allow',
+  };
+  return [
+    { id: 'read', title: 'Read-only', open: false, menuOpen: false, tools: [docTool, ...READ_TOOLS.map(tool)] },
+    { id: 'write', title: 'Write and delete', open: false, menuOpen: false, tools: WRITE_TOOLS.map(tool) },
+  ];
+};
+
 @Component({
   selector: 'fvdr-mcp-tools-v0',
   standalone: true,
@@ -221,8 +281,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
       <!-- ── Sidebar ── -->
       <fvdr-sidebar-nav
-        variant="vdr"
-        accountName="Project Alpha"
+        [variant]="isProject ? 'vdr' : 'ca'"
+        [accountName]="isProject ? 'Project Alpha' : 'Acme account'"
         accountMark="PA"
         [items]="navItems"
         [(collapsed)]="sidebarCollapsed"
@@ -233,11 +293,12 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
         <!-- ── Header ── -->
         <header class="top-bar" *ngIf="!(mobile && activeMod)">
-          <strong class="m-top-title" *ngIf="mobile">Integrations &amp; AI</strong>
+          <strong class="m-top-title" *ngIf="mobile">{{ flowDef.mobileTitle }}</strong>
           <nav class="crumbs" *ngIf="!mobile">
-            <span>Settings</span><fvdr-icon name="chevron-right" />
-            <span>Integrations &amp; AI</span><fvdr-icon name="chevron-right" />
-            <strong>MCP tools</strong>
+            <ng-container *ngFor="let c of flowDef.crumbs; let last = last">
+              <span *ngIf="!last">{{ c }}</span><fvdr-icon name="chevron-right" *ngIf="!last" />
+              <strong *ngIf="last">{{ c }}</strong>
+            </ng-container>
           </nav>
           <div class="hdr-actions" *ngIf="!mobile">
             <button class="ic-btn" fvdrTooltip="Help" tooltipPosition="bottom" aria-label="Help"><fvdr-icon name="help" /></button>
@@ -246,13 +307,19 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         </header>
 
         <div class="content">
-          <fvdr-tabs *ngIf="!mobile" [tabs]="tabs" [(activeId)]="activeTab" />
+          <div class="tabs-wrap" *ngIf="!mobile"><fvdr-tabs [tabs]="tabs" [activeId]="'mcp'" /></div>
           <fvdr-dropdown *ngIf="mobile && !activeMod" class="m-section" size="l" [options]="sectionOptions" value="mcp" />
+
+          <!-- Account-level flows: scope banner -->
+          <div class="scope-banner" *ngIf="flowDef.banner && !activeMod">
+            <fvdr-icon name="toast-info" />
+            <span>{{ flowDef.banner }} <a class="learn-link" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more</a></span>
+          </div>
 
           <!-- Search (v0: sits where "How it works" used to be) -->
           <div class="search-row" *ngIf="!mobile">
             <fvdr-search placeholder="Search" [(ngModel)]="query" data-track="search" />
-            <a class="learn-link" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
+            <a class="learn-link" *ngIf="isProject" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
           </div>
 
           <!-- ── Mobile: main page = one card per tool category + help link ── -->
@@ -264,7 +331,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
               </span>
               <fvdr-icon name="chevron-right" />
             </button>
-            <a class="learn-link m-learn" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
+            <a class="learn-link m-learn" *ngIf="isProject" href="#" (click)="$event.preventDefault()" data-track="learn-more">Learn more <fvdr-icon name="link" /></a>
           </div>
 
           <!-- ── Mobile: category page header (back + title + search) ── -->
@@ -371,10 +438,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         </div>
       </div>
 
-      <!-- Prototype scenarios -->
+      <!-- Prototype controls: flow switcher + scenarios -->
       <div class="proto-panel" (click)="$event.stopPropagation()">
-        <span class="proto-title">Prototype</span>
-        <label><input type="checkbox" [checked]="docTool.disabledInCA" (change)="toggleCA()" data-track="scenario-ca" />
+        <span class="proto-title">Prototype · flow</span>
+        <fvdr-segment [items]="flowItems" [activeId]="flow" (activeIdChange)="setFlow($event)" />
+        <label *ngIf="isProject"><input type="checkbox" [checked]="docTool.disabledInCA" (change)="toggleCA()" data-track="scenario-ca" />
           “Get document content” disabled in CA</label>
       </div>
     </div>
@@ -621,9 +689,16 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     .picker-foot { display: flex; flex-direction: column; gap: 16px; padding: 24px 16px; border-top: 1px solid var(--color-divider); }
     .picker-btn { display: block; width: 100%; }
     .picker-btn ::ng-deep button { width: 100%; }
+    .tabs-wrap { overflow-x: auto; }
+    .scope-banner { display: inline-flex; align-items: flex-start; gap: var(--space-2, 8px); margin-top: var(--space-6, 24px); padding: var(--space-2, 8px) var(--space-3, 12px);
+                    background: var(--color-stone-200, #F7F7F7); border-radius: var(--radius-sm, 4px); font-size: 14px; line-height: 24px; }
+    .scope-banner fvdr-icon { font-size: 16px; margin-top: 4px; flex-shrink: 0; color: var(--color-info-500, #358CEB); }
+    .page--mobile .scope-banner { display: flex; margin: 0 0 16px; line-height: 20px; }
+    .page--mobile .scope-banner fvdr-icon { margin-top: 2px; }
+
     .empty { padding: 48px; text-align: center; color: var(--color-text-secondary); }
 
-    .proto-panel { position: fixed; right: 16px; bottom: 16px; z-index: 30; padding: 10px 12px; background: #fff; border-radius: 8px;
+    .proto-panel { position: fixed; right: 80px; bottom: 16px; z-index: 30; padding: 10px 12px; background: #fff; border-radius: 8px;
                    box-shadow: 0 2px 12px rgba(31,33,41,.18); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
     .proto-title { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-secondary); }
     .proto-panel label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -649,14 +724,38 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
 
   sidebarCollapsed = false;
   query = '';
-  tabs: TabItem[] = [
-    { id: 'integrations', label: 'Integrations', disabled: true },
-    { id: 'mcp', label: 'MCP tools' },
-    { id: 'ai', label: 'AI features', disabled: true },
-  ];
-  activeTab = 'mcp';
 
-  navItems: SidebarNavItem[] = [
+  /** Three flows of the same settings: a single project, the corporate account, the project template */
+  flow: FlowId = 'project';
+  readonly flowItems = [
+    { id: 'project', label: 'Project' },
+    { id: 'ca', label: 'CA settings' },
+    { id: 'template', label: 'Template' },
+  ];
+  get flowDef(): FlowDef { return FLOWS[this.flow]; }
+  get isProject(): boolean { return this.flow === 'project'; }
+  get tabs(): TabItem[] { return this.flowDef.tabs; }
+  get navItems(): SidebarNavItem[] {
+    return this.isProject ? this.projectNav : this.flow === 'ca' ? this.caNav : this.templateNav;
+  }
+
+  setFlow(id: string): void {
+    if (!(id in FLOWS) || id === this.flow) return;
+    this.closeMenus();
+    this.flow = id as FlowId;
+    this.query = '';
+    this.activeMod = null;
+    this.groupsTool = null;
+    this.sidebarCollapsed = !this.isProject;
+    const url = new URL(window.location.href);
+    this.isProject ? url.searchParams.delete('flow') : url.searchParams.set('flow', id);
+    window.history.replaceState(window.history.state, '', url);
+  }
+
+  private readonly caNav = accountNav('settings');
+  private readonly templateNav = accountNav('projects');
+
+  private readonly projectNav: SidebarNavItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: 'nav-overview', iconActive: 'nav-overview-active' },
     { id: 'documents', label: 'Documents', icon: 'documents', iconActive: 'documents-active' },
     { id: 'checklist', label: 'Due diligence checklist', icon: 'nav-checklist', iconActive: 'nav-checklist' },
@@ -711,7 +810,7 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
     hint: 'Available to users with download permission by default', status: 'allow', groups: [],
   };
 
-  modules: Module[] = [
+  private readonly projectModules: Module[] = [
     {
       id: 'read', title: 'Read-only', open: true, menuOpen: false,
       tools: [this.docTool, ...READ_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n]?.slice(0, 1), status: 'allow' as ToolStatus }))],
@@ -721,6 +820,13 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
       tools: WRITE_TOOLS.map(n => ({ id: slug(n), name: n, codes: TOOL_CODES[n]?.slice(0, 1), status: 'allow' as ToolStatus })),
     },
   ];
+
+  private readonly modulesByFlow: Record<FlowId, Module[]> = {
+    project: this.projectModules,
+    ca: accountModules(),
+    template: accountModules(),
+  };
+  get modules(): Module[] { return this.modulesByFlow[this.flow]; }
 
   groupsTool: Tool | null = null;
   draftGroups: string[] = [];
@@ -839,6 +945,8 @@ export class McpToolsV0Component implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.tracker.trackPageView('mcp-tools-v0');
+    const fromUrl = new URL(window.location.href).searchParams.get('flow');
+    if (fromUrl) this.setFlow(fromUrl);
     if (typeof window !== 'undefined' && window.matchMedia) {
       this.mql = window.matchMedia('(max-width: 767px)');
       this.setMobile(this.mql.matches);
