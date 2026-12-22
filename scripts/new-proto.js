@@ -26,10 +26,11 @@ const title  = get('--title');
 const figma  = get('--figma')  ?? '';
 const status = get('--status') ?? 'wip';
 const desc   = get('--description') ?? '';
+const noAudit = args.includes('--no-audit'); // animation / visual experiment — no usability audit
 const protoModule = get('--module') ?? 'General Exploration';
 
 if (!slug || !title) {
-  console.error('Usage: node scripts/new-proto.js --slug <slug> --title "<title>" [--figma <url>] [--status wip|live|archived] [--description "<text>"] [--module "<Documents|Permissions|Q&A|…>"]');
+  console.error('Usage: node scripts/new-proto.js --slug <slug> --title "<title>" [--figma <url>] [--status wip|live|archived] [--description "<text>"] [--module "<Documents|Permissions|Q&A|…>"] [--no-audit]');
   process.exit(1);
 }
 
@@ -153,7 +154,7 @@ const entry = `  {
     module: '${protoModule}',
     figma: '${figma}',
     status: '${status}',
-    description: '${desc.replace(/'/g, "\\'")}',
+    description: '${desc.replace(/'/g, "\\'")}',${noAudit ? '\n    audit: false,' : ''}
   },
   // REGISTRY_PLACEHOLDER`;
 

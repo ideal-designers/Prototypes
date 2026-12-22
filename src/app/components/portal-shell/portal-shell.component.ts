@@ -55,6 +55,8 @@ const SECTION_ROUTES: Record<PortalSection, string> = {
       max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     @media (max-width: 767px) { .account__name { display: none; } }
+    /* Phones: no room for the name next to Log out; the Prototypes icon leads to the same page */
+    @media (max-width: 479px) { .portal__header ::ng-deep .header__logo { display: none; } }
     .portal__header {
       display: block;
       position: sticky; top: 0;

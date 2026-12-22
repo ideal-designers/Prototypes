@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PrototypeService, PrototypeDef } from '../../services/prototype.service';
 import { ProtoToolsService } from '../../services/proto-tools.service';
+import { AuditService, AuditSummary, auditVariant, esqBand, isOutdated, seriousIssues } from '../../services/audit.service';
 import { PROTO_MODULES, ProtoModule } from '../../proto-registry';
 import { DS_COMPONENTS, ToastService } from '../../shared/ds';
 import { ShareLinkModalComponent } from '../share-link-modal/share-link-modal.component';
@@ -66,7 +67,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
         <!-- ── List view (grouped by module) ── -->
         <div *ngIf="!loading && viewMode === 'list' && filteredProtos.length" class="list">
           <div class="list__head" aria-hidden="true">
-            <span></span><span>Name</span><span>Route</span><span>Last updated</span><span class="list__head-tools">Tools</span>
+            <span></span><span>Name</span><span>Route</span><span>Last updated</span><span>Usability</span><span class="list__head-tools">Tools</span>
           </div>
           <section *ngFor="let group of groups; trackBy: byModule" class="group"
                    [class.group--drop]="dropTarget === group.module"
@@ -97,6 +98,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
                   <span class="row__date">{{ relativeDate(proto.updated_at) }}</span>
                   <span *ngIf="proto.author" class="row__author">{{ proto.author }}</span>
                 </span>
+                <span class="row__audit"><ng-container *ngTemplateOutlet="auditBadge; context: { $implicit: proto }" /></span>
                 <ng-container *ngTemplateOutlet="actions; context: { $implicit: proto }" />
               </div>
             </div>
@@ -138,6 +140,9 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
                   <p *ngIf="proto.description" class="card__desc">{{ proto.description }}</p>
                   <div class="card__foot">
                     <span class="card__slug">/{{ proto.slug }}</span>
+                    <ng-container *ngIf="audits?.has(proto.slug)">
+                      <ng-container *ngTemplateOutlet="auditBadge; context: { $implicit: proto }" />
+                    </ng-container>
                     <span *ngIf="proto.updated_at" class="card__updated" [attr.title]="updatedTitle(proto)">
                       {{ relativeDate(proto.updated_at) }}<ng-container *ngIf="proto.author"> · {{ proto.author }}</ng-container>
                     </span>
@@ -162,6 +167,19 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
           </ng-template>
         </div>
       </div>
+
+      <!-- ── Usability audit score → report (shared by list + cards) ── -->
+      <ng-template #auditBadge let-proto>
+        <a *ngIf="audits?.get(proto.slug) as audit; else noAudit" class="audit" draggable="false"
+           [routerLink]="['/audits', proto.slug]" (click)="$event.stopPropagation()"
+           [fvdrTooltip]="auditTooltip(audit)" [attr.aria-label]="'Usability audit: ' + auditTooltip(audit)">
+          <fvdr-badge [label]="outdated(audit) ? audit.esq + ' · Outdated' : '' + audit.esq"
+                      [variant]="outdated(audit) ? 'stone' : variant(audit.esq, audit.issues)" />
+        </a>
+        <ng-template #noAudit>
+          <span *ngIf="audits" class="audit__none">{{ proto.noAudit ? 'Not needed' : 'No audit' }}</span>
+        </ng-template>
+      </ng-template>
 
       <!-- ── Row actions (shared by list + cards) ── -->
       <ng-template #actions let-proto>
@@ -345,7 +363,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
     /* ── List ── */
     .list__head, .row {
       display: grid;
-      grid-template-columns: 16px minmax(0, 1fr) minmax(0, 220px) 160px 120px;
+      grid-template-columns: 16px minmax(0, 1fr) minmax(0, 220px) 160px 112px 120px;
       align-items: center;
       gap: var(--space-3);
       padding: 0 var(--space-3) 0 var(--space-1);
@@ -397,6 +415,9 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
       color: var(--color-text-secondary);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+
+    .audit { display: inline-flex; text-decoration: none; border-radius: var(--radius-sm); }
+    .audit__none { font-size: var(--text-caption1-size); color: var(--color-text-secondary); }
 
     /* ── Cards ── */
     .grid {
@@ -513,7 +534,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
       .home__inner { padding: var(--space-6) var(--space-4) var(--space-10); }
       .list__head { display: none; }
       .row { grid-template-columns: 16px minmax(0, 1fr) auto; }
-      .row__slug, .row__updated, .skel--meta { display: none; }
+      .row__slug, .row__updated, .row__audit, .skel--meta { display: none; }
       .toolbar__sort { flex: 1 1 200px; }
     }
   `],
@@ -522,6 +543,7 @@ export class HomeComponent implements OnInit {
   readonly svc = inject(PrototypeService);
   readonly tools = inject(ProtoToolsService);
   readonly router = inject(Router);
+  private readonly auditSvc = inject(AuditService);
   private readonly toast = inject(ToastService);
 
   protos: PrototypeDef[] = [];
@@ -572,11 +594,17 @@ export class HomeComponent implements OnInit {
   menuItems: DroplistItem[] = [];
   shareTarget: PrototypeDef | null = null;
 
+  /** Latest usability audit per slug; null until loaded or when audits can't be read */
+  audits: Map<string, AuditSummary> | null = null;
+  readonly variant = auditVariant;
+  readonly outdated = isOutdated;
+
   async ngOnInit(): Promise<void> {
     this.viewMode = this.readViewMode();
     this.sortMode = this.readSortMode();
     this.collapsed = this.readCollapsed();
     this.loading = true;
+    this.auditSvc.list().then(audits => (this.audits = audits));
     this.protos = await this.svc.list();
     this.loading = false;
   }
@@ -695,6 +723,12 @@ export class HomeComponent implements OnInit {
     if (!p.updated_at) return null;
     const full = new Date(p.updated_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
     return p.author ? `Updated ${full} by ${p.author}` : `Updated ${full}`;
+  }
+
+  auditTooltip(a: AuditSummary): string {
+    return isOutdated(a)
+      ? `${a.esq} out of 100, but the prototype changed after the audit`
+      : `${a.esq} out of 100, ${seriousIssues(a.issues) || esqBand(a.esq).label.toLowerCase()}. Open the report`;
   }
 
   resetFilters(): void {

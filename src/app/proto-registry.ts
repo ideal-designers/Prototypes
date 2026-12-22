@@ -24,6 +24,8 @@ export interface ProtoMeta {
   figma?: string;
   status: 'wip' | 'live' | 'archived';
   description?: string;
+  /** false = no usability audit needed (animation, illustration, pure visual experiment) */
+  audit?: false;
 }
 
 // This array is managed by scripts/new-proto.js

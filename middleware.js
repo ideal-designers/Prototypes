@@ -72,8 +72,8 @@ export default async function middleware(request) {
 
   const share = await readShareCookie(request);
   if (share) {
-    // The dashboard's share-link API is for the team only
-    if (path.startsWith('/api/share-links')) return challenge();
+    // The dashboard's own APIs (share links, audit reports) are for the team only
+    if (path.startsWith('/api/share-links') || path.startsWith('/api/audits')) return challenge();
     // Static files (hashed chunks, images, fonts) and the prototypes' own API calls
     if (isAsset(path) || path.startsWith('/api/')) return;
 

@@ -14,11 +14,10 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { slugs, dirFor } = require('./proto-dir');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'src/app/proto-meta.generated.ts');
-const ROUTES = path.join(ROOT, 'src/app/app.routes.ts');
-const REGISTRY = path.join(ROOT, 'src/app/proto-registry.ts');
 const PREVIEWS = path.join(ROOT, 'src/assets/previews');
 const BOT_AUTHORS = new Set(['Claude']);
 
@@ -35,18 +34,6 @@ try {
 if (!usable) {
   console.log('proto-meta: no full git history — keeping committed proto-meta.generated.ts');
   process.exit(0);
-}
-
-const slugs = [...fs.readFileSync(REGISTRY, 'utf8').matchAll(/slug:\s*'([^']+)'/g)].map(m => m[1]);
-const routes = fs.readFileSync(ROUTES, 'utf8');
-
-/** Folder of the component the route lazy-loads, e.g. src/app/prototypes/docs-ai-search */
-function dirFor(slug) {
-  const re = new RegExp(`path:\\s*'${slug.replace(/[-]/g, '\\-')}'[\\s\\S]{0,300}?import\\('\\./([^']+)'\\)`);
-  const m = routes.match(re);
-  if (m) return path.posix.dirname(`src/app/${m[1]}`);
-  const fallback = `src/app/prototypes/${slug}`;
-  return fs.existsSync(path.join(ROOT, fallback)) ? fallback : null;
 }
 
 const meta = {};
