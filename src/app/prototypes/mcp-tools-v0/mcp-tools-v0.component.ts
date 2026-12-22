@@ -692,7 +692,7 @@ const accountModules = (): Module[] => {
     .tabs-wrap { overflow-x: auto; }
     .scope-banner { display: inline-flex; align-items: flex-start; gap: var(--space-2, 8px); margin-top: var(--space-6, 24px); padding: var(--space-2, 8px) var(--space-3, 12px);
                     background: var(--color-stone-200, #F7F7F7); border-radius: var(--radius-sm, 4px); font-size: 14px; line-height: 24px; }
-    .scope-banner fvdr-icon { font-size: 16px; margin-top: 4px; flex-shrink: 0; color: var(--color-info-500, #358CEB); }
+    .scope-banner fvdr-icon { font-size: 16px; margin-top: 4px; flex-shrink: 0; color: var(--color-stone-900, #40424B); }
     .page--mobile .scope-banner { display: flex; margin: 0 0 16px; line-height: 20px; }
     .page--mobile .scope-banner fvdr-icon { margin-top: 2px; }
 
