@@ -1,7 +1,7 @@
 import { Component, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { AuditService, AuditSummary, auditVariant, esqBand, isOutdated, seriousIssues } from '../../services/audit.service';
+import { AuditService, AuditSummary, auditBand, isOutdated, seriousIssues } from '../../services/audit.service';
 import { DS_COMPONENTS, ToastService } from '../../shared/ds';
 
 /**
@@ -17,7 +17,7 @@ import { DS_COMPONENTS, ToastService } from '../../shared/ds';
       <a *ngIf="!runOnly && audits.get(slug) as audit" class="status__score" draggable="false" [routerLink]="['/audits', slug]"
          [fvdrTooltip]="tooltip(audit)" [attr.aria-label]="'Usability audit: ' + tooltip(audit)">
         <fvdr-badge [label]="outdated(audit) ? audit.esq + ' · Outdated' : '' + audit.esq"
-                    [variant]="outdated(audit) ? 'stone' : variant(audit.esq, audit.issues)" />
+                    [variant]="outdated(audit) ? 'stone' : band(audit.esq, audit.issues).variant" />
       </a>
 
       <span *ngIf="running; else idle" class="status__running" role="status"
@@ -64,7 +64,7 @@ export class AuditStatusComponent {
   @Input() runOnly = false;
 
   starting = false;
-  readonly variant = auditVariant;
+  readonly band = auditBand;
   readonly outdated = isOutdated;
 
   get running(): boolean { return this.svc.runs().get(this.slug)?.status === 'running'; }
@@ -86,8 +86,8 @@ export class AuditStatusComponent {
   }
 
   tooltip(a: AuditSummary): string {
-    return isOutdated(a)
-      ? `${a.esq} out of 100, but the prototype changed after the audit`
-      : `${a.esq} out of 100, ${seriousIssues(a.issues) || esqBand(a.esq).label.toLowerCase()}. Open the report`;
+    if (isOutdated(a)) return `${a.esq} out of 100, but the prototype changed after the audit`;
+    const serious = seriousIssues(a.issues);
+    return `${auditBand(a.esq, a.issues).label}: ${a.esq} out of 100${serious && ', ' + serious}. Open the report`;
   }
 }

@@ -48,20 +48,22 @@ export interface AuditReport extends AuditSummary {
   };
 }
 
-/** ESQ bands from the usability-audit skill */
-export function esqBand(esq: number): { label: string; variant: BadgeVariant } {
-  if (esq >= 90) return { label: 'Excellent', variant: 'green' };
-  if (esq >= 75) return { label: 'Good', variant: 'green' };
-  if (esq >= 60) return { label: 'Fair', variant: 'yellow' };
-  if (esq >= 40) return { label: 'Poor', variant: 'red' };
-  return { label: 'Critical', variant: 'red' };
+/** ESQ bands from the usability-audit skill, best first */
+export const ESQ_BANDS: { min: number; range: string; label: string; variant: BadgeVariant }[] = [
+  { min: 90, range: '90–100', label: 'Excellent', variant: 'green' },
+  { min: 75, range: '75–89', label: 'Good', variant: 'lime' },
+  { min: 60, range: '60–74', label: 'Fair', variant: 'yellow' },
+  { min: 40, range: '40–59', label: 'Poor', variant: 'orange' },
+  { min: 0, range: '0–39', label: 'Critical', variant: 'red' },
+];
+
+export function esqBand(esq: number) {
+  return ESQ_BANDS.find(b => esq >= b.min) ?? ESQ_BANDS[ESQ_BANDS.length - 1];
 }
 
-/** Badge colour: a high average must not hide a serious problem, so S4 is red and S3 at least yellow */
-export function auditVariant(esq: number, issues: AuditSummary['issues']): BadgeVariant {
-  if (issues?.S4) return 'red';
-  const { variant } = esqBand(esq);
-  return issues?.S3 && variant === 'green' ? 'yellow' : variant;
+/** Badge of a whole audit: follows the score; only an S4 (users can't finish the task) overrides it */
+export function auditBand(esq: number, issues: AuditSummary['issues']): { label: string; variant: BadgeVariant } {
+  return issues?.S4 ? { label: 'Task blocked', variant: 'red' } : esqBand(esq);
 }
 
 /** "1 serious issue" / "3 serious issues" (S3 + S4), or '' */

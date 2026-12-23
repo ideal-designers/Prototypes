@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AuditItem, AuditReport, AuditService, AuditSeverity, auditVariant, esqBand, isOutdated, seriousIssues } from '../../services/audit.service';
+import { AuditItem, AuditReport, AuditService, AuditSeverity, ESQ_BANDS, auditBand, esqBand, isOutdated, seriousIssues } from '../../services/audit.service';
 import { AuditStatusComponent } from '../audit-status/audit-status.component';
 import { PROTO_REGISTRY } from '../../proto-registry';
 import { DS_COMPONENTS } from '../../shared/ds';
@@ -53,7 +53,7 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
         <div class="score">
           <span class="score__value">{{ a.esq }}</span>
           <div class="score__text">
-            <span class="score__label"><strong>ESQ out of 100</strong> <fvdr-badge [label]="bandLabel" [variant]="bandVariant" /></span>
+            <span class="score__label"><strong>ESQ out of 100</strong> <fvdr-badge [label]="bandLabel" [variant]="bandVariant" /> <span *ngIf="serious">{{ serious }}</span></span>
             <span class="muted">An expert estimate, not a test with real users.</span>
           </div>
         </div>
@@ -80,11 +80,14 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
         </section>
 
         <h2>Score by heuristic</h2>
+        <ul class="legend" aria-label="Score ranges">
+          <li *ngFor="let b of bands"><fvdr-badge [label]="b.range" [variant]="b.variant" /> {{ b.label }}</li>
+        </ul>
         <ul class="scores">
           <li *ngFor="let name of heuristics; let n = index">
             <span>{{ name }}</span>
-            <span *ngIf="a.report.heuristics[n] as v; else none" class="scores__value">{{ v }}</span>
-            <ng-template #none><span class="muted">{{ a.report.heuristics[n] === 0 ? 0 : 'Not applicable' }}</span></ng-template>
+            <fvdr-badge *ngIf="a.report.heuristics[n] !== null; else none" [label]="'' + a.report.heuristics[n]" [variant]="band(a.report.heuristics[n]!).variant" />
+            <ng-template #none><span class="muted">Not applicable</span></ng-template>
           </li>
         </ul>
       </ng-container>
@@ -114,14 +117,15 @@ const SEVERITY: Record<AuditSeverity, { label: string; variant: BadgeVariant }> 
     .score { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-6) 0; }
     .score__value { font-size: var(--space-12); line-height: 1; font-weight: var(--font-weight-semi); font-variant-numeric: tabular-nums; }
     .score__text { display: flex; flex-direction: column; gap: var(--space-1); }
-    .score__label { display: flex; align-items: center; gap: var(--space-2); }
+    .score__label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
     .fixes { margin: 0; padding-left: var(--space-5); }
     .fixes li { margin-bottom: var(--space-2); }
     .issue { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; gap: var(--space-4); padding: var(--space-3) 0; }
     .issue__body p { margin-bottom: var(--space-1); }
     .scores { list-style: none; margin: 0; padding: 0; }
     .scores li { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-divider); }
-    .scores__value { font-weight: var(--font-weight-semi); font-variant-numeric: tabular-nums; }
+    .legend { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); padding: 0; color: var(--color-text-secondary); }
+    .legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
     @media (max-width: 767px) {
       .report { padding: var(--space-6) var(--space-4) var(--space-10); }
       .issue { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
@@ -137,7 +141,10 @@ export class AuditReportComponent implements OnInit {
   audit: AuditReport | null = null;
   issues: AuditItem[] = [];
   outdated = false;
+  readonly bands = ESQ_BANDS;
+  readonly band = esqBand;
   bandLabel = '';
+  serious = '';
   bandVariant: BadgeVariant = 'stone';
   loading = true;
   error = '';
@@ -148,8 +155,8 @@ export class AuditReportComponent implements OnInit {
       this.audit = await this.audits.report(this.slug);
       if (this.audit) {
         const { esq, report } = this.audit;
-        this.bandLabel = seriousIssues(report.issues) || esqBand(esq).label;
-        this.bandVariant = auditVariant(esq, report.issues);
+        ({ label: this.bandLabel, variant: this.bandVariant } = auditBand(esq, report.issues));
+        this.serious = seriousIssues(report.issues);
         this.outdated = isOutdated(this.audit);
         this.issues = this.audit.report.items
           .filter(i => i.result === 'no')
