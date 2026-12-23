@@ -262,5 +262,10 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
   "ai-assistant-chat": {
     "updated": "2026-12-22T11:16:42+01:00",
     "author": "Olena Zhyvodorova"
+  },
+  "vault-hero": {
+    "updated": "2026-12-23T11:12:16+02:00",
+    "author": "Dmitriy Siniehin",
+    "preview": true
   }
 };
