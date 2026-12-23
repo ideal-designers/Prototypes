@@ -357,6 +357,8 @@
   --primitive-indigo-400:  #6d81dc;
   --primitive-indigo-500:  #656ee2;
   --primitive-pink-400:    #eb5db0;
+  /* ── Project mark in the side navigation ── */
+  --primitive-teal-500:    #009688;
 
   /* ── Muted dark-green (section labels on dark hero) ── */
   --primitive-green-muted-dark: #4a7a68;
