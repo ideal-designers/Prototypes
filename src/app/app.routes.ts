@@ -356,6 +356,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./prototypes/ai-assistant-chat/ai-assistant-chat.component').then(m => m.AiAssistantChatComponent),
   },
+    {
+    path: 'vault-hero',
+    loadComponent: () =>
+      import('./prototypes/vault-hero/vault-hero.component').then(m => m.VaultHeroComponent),
+  },
   // PROTO_ROUTES_PLACEHOLDER
   {
     path: '**',

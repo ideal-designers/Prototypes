@@ -471,5 +471,14 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     status: 'wip',
     description: 'AI assistant chat base: document scope, files attached to the question, file preview and the Scope drawer',
   },
+    {
+    slug: 'vault-hero',
+    title: 'Vault Hero — interactive 3D safe',
+    module: 'General Exploration',
+    figma: '',
+    status: 'wip',
+    description: 'Interactive 3D hero in the spirit of a product landing page: a data room safe on a branch opens on click, with a woodpecker in a suit living inside. Modelled and rendered in Blender, layered as two transparent videos (WebM + HEVC alpha).',
+    audit: false,
+  },
   // REGISTRY_PLACEHOLDER
 ];
