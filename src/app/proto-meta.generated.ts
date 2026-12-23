@@ -20,12 +20,12 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "preview": true
   },
   "group-feature-permissions-v2": {
-    "updated": "2026-12-17T22:41:02+01:00",
-    "author": "Olena Zhyvodorova"
+    "updated": "2026-12-23T11:59:56+02:00",
+    "author": "Dmitriy Siniehin"
   },
   "mcp-tools-v0": {
-    "updated": "2026-12-22T15:27:19+01:00",
-    "author": "Olena Zhyvodorova"
+    "updated": "2026-12-23T11:59:56+02:00",
+    "author": "Dmitriy Siniehin"
   },
   "ca-settings-integrations": {
     "updated": "2026-09-28T12:12:04+03:00",
