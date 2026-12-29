@@ -251,6 +251,14 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     description: 'Documents entry with a File type rules button, then the rules table: rules added and edited inline (no modals) with file type and group pickers, a 7-level permission bar, validation errors and an empty state',
   },
     {
+    slug: 'permissions-file-type-rules-states',
+    title: 'File type rules — states',
+    module: 'Permissions',
+    figma: 'https://www.figma.com/design/E2LJ0seWC3c1bJrgenukSS/%F0%9F%94%90-Permissions?node-id=2801-16031',
+    status: 'wip',
+    description: 'File type rules with the three states together on one screen: conflict error, warning and files-changed counter, in three layouts (Figma stacked, compact footer, inline messages)',
+  },
+    {
     slug: 'added-column-hover',
     title: 'Documents — Added column hover',
     module: 'Documents',

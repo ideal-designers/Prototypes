@@ -215,6 +215,11 @@ export const routes: Routes = [
       import('./prototypes/permissions-file-type-rules/permissions-file-type-rules.component').then(m => m.PermissionsFileTypeRulesComponent),
   },
     {
+    path: 'permissions-file-type-rules-states',
+    loadComponent: () =>
+      import('./prototypes/permissions-file-type-rules-states/permissions-file-type-rules-states.component').then(m => m.PermissionsFileTypeRulesStatesComponent),
+  },
+    {
     path: 'added-column-hover',
     loadComponent: () =>
       import('./prototypes/added-column-hover/added-column-hover.component').then(m => m.AddedColumnHoverComponent),
