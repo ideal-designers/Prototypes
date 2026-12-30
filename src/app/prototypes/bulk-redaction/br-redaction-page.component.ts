@@ -239,7 +239,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <fvdr-filter-btn label="Reviewed" size="S" color="purple" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.reviewed" [selected]="docFilter === 'reviewed'" (clicked)="toggleFilter('reviewed')"></fvdr-filter-btn>
             <fvdr-filter-btn label="Applied" size="S" color="default" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.applied" [selected]="docFilter === 'applied'" (clicked)="toggleFilter('applied')"></fvdr-filter-btn>
             <fvdr-filter-btn label="No marks" size="S" [showIcon]="false" [showCounter]="true" [counter]="'' + v.counts.none" [selected]="docFilter === 'none'" (clicked)="toggleFilter('none')"></fvdr-filter-btn>
-            <fvdr-chip *ngIf="runFilterRun as rf" [label]="'Run ' + rf.seq" variant="indigo" size="m" [removable]="true" (removed)="runFilter = null"></fvdr-chip>
             <span class="grow"></span>
           </div>
           <div class="chips" *ngIf="tab === 'marks'">
@@ -285,24 +284,36 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </div>
 
           <!-- ───────── Runs tab: every bulk redaction run ───────── -->
-          <div class="tbl tbl--runs" *ngIf="tab === 'runs'">
-           <div class="runs__tbl" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48">
+          <div class="tbl" *ngIf="tab === 'runs'" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48">
             <div class="grid grid--head grid--runs">
               <span class="h">Run</span><span class="h">Template</span><span class="h">Status</span><span class="h">Files</span><span class="h">Marks</span><span class="h">Started</span><span class="h">Started by</span><span></span><span class="h h--end"></span>
             </div>
-            <div class="grid grid--row grid--runs" *ngFor="let ru of runRows(); trackBy: trackTl">
+            <div class="grid grid--row grid--runs" *ngFor="let ru of runRows(); trackBy: trackTl" [class.grid--on]="tplPop === 'run:' + ru.id">
               <span class="rname">Run {{ ru.seq }}</span>
-              <span class="tpls"><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></span>
+              <!-- the template chip opens what the template contains -->
+              <span class="tpls" (click)="$event.stopPropagation()">
+                <button type="button" class="tpl" (click)="tplPop = tplPop === 'run:' + ru.id ? null : 'run:' + ru.id"><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></button>
+                <div class="tplpop" *ngIf="tplPop === 'run:' + ru.id" role="dialog">
+                  <div class="tplpop__blk">
+                    <div class="run__chips">
+                      <fvdr-chip *ngFor="let c of runCats(ru.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
+                      <fvdr-chip *ngIf="ru.rules.doNotRedact.length" [label]="ru.rules.doNotRedact.length + (ru.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
+                      <fvdr-chip *ngIf="ru.rules.keywords.length" [label]="ru.rules.keywords.length + (ru.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
+                      <small class="tplpop__none" *ngIf="!ru.rules.categories.length && !ru.rules.keywords.length">No rules</small>
+                    </div>
+                    <button type="button" class="tplpop__link" *ngIf="store.template(ru.templateId)" (click)="tplPop = null; manageTemplates.emit()">Manage this template<fvdr-icon name="arrow-right"></fvdr-icon></button>
+                  </div>
+                </div>
+              </span>
               <span><fvdr-chip *ngIf="runBusy(ru); else done" label="In progress" variant="grey" size="m"></fvdr-chip>
                 <ng-template #done><fvdr-chip label="Completed" variant="green" size="m"></fvdr-chip></ng-template></span>
-              <span><button type="button" class="rlink" fvdrTooltip="Show these files in Documents" tooltipPosition="top" (click)="showRun(ru)">{{ ru.files.length }} {{ ru.files.length === 1 ? 'file' : 'files' }}</button></span>
-              <span class="mk">{{ runMarks(ru) }}</span>
+              <span class="marks"><span class="mk">{{ ru.files.length }}</span></span>
+              <span class="marks"><span class="mk">{{ runMarks(ru) }}</span></span>
               <span class="upd">{{ store.runWhen(ru) }}</span>
               <span class="upd">{{ ru.user }}</span>
               <span></span><span></span>
             </div>
             <p class="none" *ngIf="!runRows().length">{{ query ? 'Nothing matches your search.' : 'No runs yet. Start a redaction to see it here.' }}</p>
-           </div>
           </div>
 
           <!-- ───────── Marks tab ───────── -->
@@ -697,11 +708,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
     .rules__tbl { min-height: 320px; }
-    .tbl--runs { padding: var(--space-4) var(--space-6) var(--space-12); overflow: auto; flex: 1; min-height: 0; }
     .grid--runs.grid--row { cursor: default; }
     .rname { font-weight: var(--font-weight-semi); }
-    .rlink { padding: 0; border: 0; background: transparent; cursor: pointer; font: inherit; color: var(--color-primary-600); }
-    .rlink:hover { color: var(--color-primary-700); text-decoration: underline; }
     .tplpop__when { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
     .tplpop__tpl { color: var(--color-text-secondary); }
     .tpls { min-width: 0; position: relative; display: flex; align-items: center; gap: var(--space-1); flex-wrap: nowrap; }
@@ -1046,16 +1054,13 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     { id: 'run', def: 96, min: 88, max: 320 }, { id: 'template', def: 192, min: 160, max: 480 }, { id: 'status', def: 128, min: 120, max: 300 },
     { id: 'files', def: 96, min: 88, max: 240 }, { id: 'marks', def: 96, min: 88, max: 240 }, { id: 'started', def: 152, min: 128, max: 320 }, { id: 'by', def: 168, min: 144, max: 360 },
   ];
-  /** Documents tab is narrowed to the files of one run. */
-  runFilter: string | null = null;
-  get runFilterRun(): Run | null { return this.runFilter ? this.store.runs.find(r => r.id === this.runFilter) ?? null : null; }
   runRows(): Run[] {
     const q = this.query.trim().toLowerCase();
     return [...this.store.runs].sort((a, b) => b.seq - a.seq).filter(r => !q || r.templateName.toLowerCase().includes(q) || ('run ' + r.seq).includes(q) || r.user.toLowerCase().includes(q));
   }
   runBusy(r: Run): boolean { return r.files.some(i => this.store.status(i) === 'detecting'); }
   runMarks(r: Run): number { return r.files.reduce((n, i) => n + this.store.marks(i).length, 0); }
-  showRun(r: Run): void { this.setTab('documents'); this.runFilter = r.id; }
+
   runBlocks(id: string): { id: string; run: Run; real: boolean }[] { return this.store.runsFor(id).map(r => ({ id: r.id, run: r, real: !!this.store.template(r.templateId) })); }
   trackItem = (_: number, i: HistItem) => i.id;
   toggleGroup(id: string): void { this.openGroups.has(id) ? this.openGroups.delete(id) : this.openGroups.add(id); }
@@ -1146,8 +1151,6 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     if (!files.length) return false;
     const q = this.query.trim().toLowerCase();
     if (this.tab === 'documents' && q && !n.name.toLowerCase().includes(q) && !files.some(i => nodeById(i).name.toLowerCase().includes(q))) return false;
-    const run = this.runFilterRun;
-    if (run && !files.some(i => run.files.includes(i))) return false;
     return !this.docFilter || files.some(i => this.flags(i).includes(this.docFilter!));
   }
   /** Rows with marks that auto-detect found since the last visit go on top under "New"; the rest follows. */
