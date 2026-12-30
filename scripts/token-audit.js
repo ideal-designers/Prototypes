@@ -112,6 +112,9 @@ const COLOR_TOKEN_MAP = {
   // ── Status badges ──
   '#eaf6ed': '--color-status-stable-bg',
   '#EAF6ED': '--color-status-stable-bg',
+  '#009688': '--primitive-teal-500',
+  '#6d81dc': '--primitive-indigo-400',
+  '#6D81DC': '--primitive-indigo-400',
   '#eef0ff': '--color-status-beta-bg',
   '#EEF0FF': '--color-status-beta-bg',
   '#fff0ee': '--color-status-deprecated-bg',

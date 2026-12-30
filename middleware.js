@@ -49,6 +49,9 @@ export default async function middleware(request) {
   if (path === '/auth/logout') return logout(url);
   if (path === '/auth/password') return passwordSignIn(request, url, password);
 
+  // A cloud audit publishing its report: api/audits.js checks the token itself
+  if (path === '/api/audits' && request.method === 'POST' && request.headers.get('x-audit-token')) return;
+
   const session = await readSession(request);
 
   // Who is signed in — for the dashboard header
@@ -72,8 +75,8 @@ export default async function middleware(request) {
 
   const share = await readShareCookie(request);
   if (share) {
-    // The dashboard's share-link API is for the team only
-    if (path.startsWith('/api/share-links')) return challenge();
+    // The dashboard's own APIs (share links, audit reports) are for the team only
+    if (path.startsWith('/api/share-links') || path.startsWith('/api/audits')) return challenge();
     // Static files (hashed chunks, images, fonts) and the prototypes' own API calls
     if (isAsset(path) || path.startsWith('/api/')) return;
 

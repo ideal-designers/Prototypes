@@ -24,6 +24,8 @@ export interface ProtoMeta {
   figma?: string;
   status: 'wip' | 'live' | 'archived';
   description?: string;
+  /** false = no usability audit needed (animation, illustration, pure visual experiment) */
+  audit?: false;
 }
 
 // This array is managed by scripts/new-proto.js
@@ -249,6 +251,14 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     description: 'Documents entry with a File type rules button, then the rules table: rules added and edited inline (no modals) with file type and group pickers, a 7-level permission bar, validation errors and an empty state',
   },
     {
+    slug: 'permissions-file-type-rules-states',
+    title: 'File type rules — states',
+    module: 'Permissions',
+    figma: 'https://www.figma.com/design/E2LJ0seWC3c1bJrgenukSS/%F0%9F%94%90-Permissions?node-id=2801-16031',
+    status: 'wip',
+    description: 'File type rules with the three states together on one screen: conflict error, warning and files-changed counter, in three layouts (Figma stacked, compact footer, inline messages)',
+  },
+    {
     slug: 'added-column-hover',
     title: 'Documents — Added column hover',
     module: 'Documents',
@@ -460,6 +470,23 @@ export const PROTO_REGISTRY: ProtoMeta[] = [
     figma: 'https://www.figma.com/design/Ozvxv10oZM9KwGlCcjmOFO/Q-A-set-up?node-id=9282-338892',
     status: 'wip',
     description: 'Admin not in Q&A: empty state → question/answer side → role with role-specific fields → notifications → Q&A tab (Threads + Set up). Admin activation: workflow → notifications → activate',
+  },
+    {
+    slug: 'ai-assistant-chat',
+    title: 'AI Assistant — Chat',
+    module: 'Documents',
+    figma: 'https://www.figma.com/design/Vhy3jLaJ9nasbzTtqbu3qB/AI-assistant?node-id=1620-151965',
+    status: 'wip',
+    description: 'AI assistant chat base: document scope, files attached to the question, file preview and the Scope drawer',
+  },
+    {
+    slug: 'vault-hero',
+    title: 'Vault Hero — interactive 3D safe',
+    module: 'General Exploration',
+    figma: '',
+    status: 'wip',
+    description: 'Interactive 3D hero in the spirit of a product landing page: a data room safe on a branch opens on click, with a woodpecker in a suit living inside. Modelled and rendered in Blender, layered as two transparent videos (WebM + HEVC alpha).',
+    audit: false,
   },
   // REGISTRY_PLACEHOLDER
 ];

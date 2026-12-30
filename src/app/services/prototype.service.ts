@@ -47,6 +47,8 @@ export interface PrototypeDef {
   author?: string;
   /** Thumbnail under assets/previews, when captured */
   previewUrl?: string;
+  /** Marked `audit: false` in proto-registry.ts (animation, visual experiment) */
+  noAudit?: boolean;
 }
 
 function asModule(v: string | null | undefined): ProtoModule | undefined {
@@ -62,6 +64,7 @@ function withMeta(p: Omit<PrototypeDef, 'module'> & { module?: string | null }):
     module: asModule(p.module) ?? local?.module ?? DEFAULT_PROTO_MODULE,
     updated_at: meta.updated ?? p.created_at,
     author: meta.author,
+    noAudit: local?.audit === false,
     previewUrl: meta.preview ? `assets/previews/${p.slug}.jpg` : undefined,
   };
 }

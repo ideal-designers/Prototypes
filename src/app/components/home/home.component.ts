@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PrototypeService, PrototypeDef } from '../../services/prototype.service';
 import { ProtoToolsService } from '../../services/proto-tools.service';
+import { AuditService } from '../../services/audit.service';
+import { AuditStatusComponent } from '../audit-status/audit-status.component';
 import { PROTO_MODULES, ProtoModule } from '../../proto-registry';
 import { DS_COMPONENTS, ToastService } from '../../shared/ds';
 import { ShareLinkModalComponent } from '../share-link-modal/share-link-modal.component';
@@ -21,7 +23,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
 @Component({
   selector: 'fvdr-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ShareLinkModalComponent, ...DS_COMPONENTS],
+  imports: [CommonModule, FormsModule, RouterLink, ShareLinkModalComponent, AuditStatusComponent, ...DS_COMPONENTS],
   template: `
     <div class="home">
       <div class="home__inner">
@@ -66,7 +68,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
         <!-- ── List view (grouped by module) ── -->
         <div *ngIf="!loading && viewMode === 'list' && filteredProtos.length" class="list">
           <div class="list__head" aria-hidden="true">
-            <span></span><span>Name</span><span>Route</span><span>Last updated</span><span class="list__head-tools">Tools</span>
+            <span></span><span>Name</span><span>Route</span><span>Last updated</span><span>Usability</span><span class="list__head-tools">Tools</span>
           </div>
           <section *ngFor="let group of groups; trackBy: byModule" class="group"
                    [class.group--drop]="dropTarget === group.module"
@@ -97,6 +99,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
                   <span class="row__date">{{ relativeDate(proto.updated_at) }}</span>
                   <span *ngIf="proto.author" class="row__author">{{ proto.author }}</span>
                 </span>
+                <span class="row__audit"><fvdr-audit-status [slug]="proto.slug" [noAudit]="!!proto.noAudit" /></span>
                 <ng-container *ngTemplateOutlet="actions; context: { $implicit: proto }" />
               </div>
             </div>
@@ -136,6 +139,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
                     <ng-container *ngTemplateOutlet="actions; context: { $implicit: proto }" />
                   </div>
                   <p *ngIf="proto.description" class="card__desc">{{ proto.description }}</p>
+                  <fvdr-audit-status *ngIf="!proto.noAudit" class="card__audit" [slug]="proto.slug" />
                   <div class="card__foot">
                     <span class="card__slug">/{{ proto.slug }}</span>
                     <span *ngIf="proto.updated_at" class="card__updated" [attr.title]="updatedTitle(proto)">
@@ -345,7 +349,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
     /* ── List ── */
     .list__head, .row {
       display: grid;
-      grid-template-columns: 16px minmax(0, 1fr) minmax(0, 220px) 160px 120px;
+      grid-template-columns: 16px minmax(0, 1fr) minmax(0, 220px) 160px 144px 120px;
       align-items: center;
       gap: var(--space-3);
       padding: 0 var(--space-3) 0 var(--space-1);
@@ -397,6 +401,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
       color: var(--color-text-secondary);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+
 
     /* ── Cards ── */
     .grid {
@@ -452,6 +457,8 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
       color: var(--color-text-secondary);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
+    .card__audit { margin-top: auto; }
+    .card__audit + .card__foot { margin-top: 0; }
     .card__foot {
       margin-top: auto; padding-top: var(--space-2);
       display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
@@ -513,7 +520,7 @@ interface ModuleGroup { module: ProtoModule; protos: PrototypeDef[]; }
       .home__inner { padding: var(--space-6) var(--space-4) var(--space-10); }
       .list__head { display: none; }
       .row { grid-template-columns: 16px minmax(0, 1fr) auto; }
-      .row__slug, .row__updated, .skel--meta { display: none; }
+      .row__slug, .row__updated, .row__audit, .skel--meta { display: none; }
       .toolbar__sort { flex: 1 1 200px; }
     }
   `],
@@ -522,6 +529,7 @@ export class HomeComponent implements OnInit {
   readonly svc = inject(PrototypeService);
   readonly tools = inject(ProtoToolsService);
   readonly router = inject(Router);
+  private readonly auditSvc = inject(AuditService);
   private readonly toast = inject(ToastService);
 
   protos: PrototypeDef[] = [];
@@ -577,6 +585,7 @@ export class HomeComponent implements OnInit {
     this.sortMode = this.readSortMode();
     this.collapsed = this.readCollapsed();
     this.loading = true;
+    this.auditSvc.load();
     this.protos = await this.svc.list();
     this.loading = false;
   }

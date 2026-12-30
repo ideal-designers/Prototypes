@@ -37,3 +37,6 @@ src/environments/environment.prod.ts
 !.claude/agents/
 !.claude/commands/
 !.claude/skills/
+
+# Usability audit reports — the repo is public, they are published to Supabase instead
+/.audits/

@@ -41,6 +41,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./components/stats/stats.component').then(m => m.StatsComponent),
       },
+      {
+        path: 'audits/:slug',
+        loadComponent: () =>
+          import('./components/audit-report/audit-report.component').then(m => m.AuditReportComponent),
+      },
     ],
   },
   // Prototype routes are registered here dynamically via new-proto.js
@@ -210,6 +215,11 @@ export const routes: Routes = [
       import('./prototypes/permissions-file-type-rules/permissions-file-type-rules.component').then(m => m.PermissionsFileTypeRulesComponent),
   },
     {
+    path: 'permissions-file-type-rules-states',
+    loadComponent: () =>
+      import('./prototypes/permissions-file-type-rules-states/permissions-file-type-rules-states.component').then(m => m.PermissionsFileTypeRulesStatesComponent),
+  },
+    {
     path: 'added-column-hover',
     loadComponent: () =>
       import('./prototypes/added-column-hover/added-column-hover.component').then(m => m.AddedColumnHoverComponent),
@@ -345,6 +355,16 @@ export const routes: Routes = [
     path: 'qna-access-onboarding',
     loadComponent: () =>
       import('./prototypes/qna-access-onboarding/qna-access-onboarding.component').then(m => m.QnaAccessOnboardingComponent),
+  },
+    {
+    path: 'ai-assistant-chat',
+    loadComponent: () =>
+      import('./prototypes/ai-assistant-chat/ai-assistant-chat.component').then(m => m.AiAssistantChatComponent),
+  },
+    {
+    path: 'vault-hero',
+    loadComponent: () =>
+      import('./prototypes/vault-hero/vault-hero.component').then(m => m.VaultHeroComponent),
   },
   // PROTO_ROUTES_PLACEHOLDER
   {

@@ -20,12 +20,12 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "preview": true
   },
   "group-feature-permissions-v2": {
-    "updated": "2026-12-17T22:41:02+01:00",
-    "author": "Olena Zhyvodorova"
+    "updated": "2026-12-23T11:59:56+02:00",
+    "author": "Dmitriy Siniehin"
   },
   "mcp-tools-v0": {
-    "updated": "2026-12-21T13:05:03+01:00",
-    "author": "Olena Zhyvodorova"
+    "updated": "2026-12-23T11:59:56+02:00",
+    "author": "Dmitriy Siniehin"
   },
   "ca-settings-integrations": {
     "updated": "2026-09-28T12:12:04+03:00",
@@ -142,6 +142,10 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "updated": "2026-12-03T15:56:51+02:00",
     "author": "Yuliia Porokhivnyk"
   },
+  "permissions-file-type-rules-states": {
+    "updated": "2026-12-29T15:06:02+02:00",
+    "author": "Yuliia Porokhivnyk"
+  },
   "added-column-hover": {
     "updated": "2026-09-02T15:37:22+03:00",
     "author": "Yuliia Porokhivnyk",
@@ -208,7 +212,7 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
     "author": "Dmitriy Siniehin"
   },
   "bulk-redaction": {
-    "updated": "2026-10-14T11:40:03+02:00",
+    "updated": "2026-12-21T12:08:38Z",
     "author": "Nikita Tonkonozhenko"
   },
   "project-index-menu": {
@@ -258,5 +262,14 @@ export const PROTO_META: Record<string, ProtoMetaInfo> = {
   "qna-access-onboarding": {
     "updated": "2026-12-21T12:20:17+02:00",
     "author": "Yuliia Porokhivnyk"
+  },
+  "ai-assistant-chat": {
+    "updated": "2026-12-22T11:16:42+01:00",
+    "author": "Olena Zhyvodorova"
+  },
+  "vault-hero": {
+    "updated": "2026-12-23T11:12:16+02:00",
+    "author": "Dmitriy Siniehin",
+    "preview": true
   }
 };
