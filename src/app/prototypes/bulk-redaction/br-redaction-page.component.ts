@@ -137,7 +137,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <button type="button" class="fork__chip" *ngFor="let e of promptExamples" (click)="prompt = e">{{ e }}</button>
         </div>
         <div class="fork__box" [class.fork__box--busy]="thinking">
-          <div class="fork__scope"><fvdr-icon name="folder"></fvdr-icon>{{ scopeText }}</div>
           <div class="fork__field">
             <input class="fork__in" type="text" [(ngModel)]="prompt" placeholder="Describe what to redact" aria-label="Describe what to redact"
                    [disabled]="thinking" (keydown.enter)="submitPrompt()" />
@@ -575,7 +574,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .fork__chip { height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: var(--chip-bg-indigo, var(--color-stone-300)); color: var(--color-text-primary); font: inherit; cursor: pointer; }
     .fork__chip:hover { filter: brightness(0.96); }
     .fork__box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--color-stone-200); border-radius: var(--radius-md); text-align: left; }
-    .fork__scope { display: inline-flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-2); color: var(--color-text-secondary); }
     .fork__field { display: flex; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-2) 0 var(--space-4); background: var(--color-stone-0); border: 1px solid var(--color-stone-500); border-radius: var(--radius-sm); }
     .fork__field:focus-within { border-color: var(--color-primary-500); }
     .fork__in { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; color: var(--color-text-primary); }
@@ -944,12 +942,6 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   /** Breadcrumb "Redaction" / "Redactions" while in the wizard. */
   backToList(): void { if (this.view === 'files' || this.view === 'rules') this.cancelWizard(); }
 
-  /** What the description is about: a single picked item by name, otherwise the number of items. */
-  get scopeText(): string {
-    const r = this.minimalRoots();
-    if (r.length === 1) return nodeById(r[0]).name;
-    return `${r.length} items · ${this.selectedFiles.size} ${this.selectedFiles.size === 1 ? 'file' : 'files'}`;
-  }
   chooseManually(): void { this.rulesMode = 'edit'; this.fromPrompt = false; }
   backFromRules(): void {
     if (this.rulesMode === 'edit' && this.fromPrompt) { this.rulesMode = 'fork'; return; }
