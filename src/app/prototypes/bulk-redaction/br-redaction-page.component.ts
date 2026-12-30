@@ -723,7 +723,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .rules__tbl { min-height: 320px; }
     .tbl--runs { min-height: 360px; }
     .grid--runs.grid--row { cursor: pointer; }
-    .rname { font-weight: var(--font-weight-semi); }
     .tplpop__when { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
     .tplpop__tpl { color: var(--color-text-secondary); }
     .tpls { min-width: 0; position: relative; display: flex; align-items: center; gap: var(--space-1); flex-wrap: nowrap; }
