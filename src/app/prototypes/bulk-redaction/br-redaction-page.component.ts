@@ -284,7 +284,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </div>
 
           <!-- ───────── Runs tab: every bulk redaction run ───────── -->
-          <div class="tbl" *ngIf="tab === 'runs'" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48">
+          <div class="tbl tbl--runs" *ngIf="tab === 'runs'" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48">
             <div class="grid grid--head grid--runs">
               <span class="h">Run</span><span class="h">Template</span><span class="h">Status</span><span class="h">Files</span><span class="h">Marks</span><span class="h">Started</span><span class="h">Started by</span><span></span><span class="h h--end"></span>
             </div>
@@ -708,6 +708,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
     .rules__tbl { min-height: 320px; }
+    .tbl--runs { min-height: 360px; }
     .grid--runs.grid--row { cursor: default; }
     .rname { font-weight: var(--font-weight-semi); }
     .tplpop__when { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
