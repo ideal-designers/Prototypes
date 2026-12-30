@@ -5,17 +5,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, TabItem, ToastService } from '../../shared/ds';
 import type { StatusChipPick } from '../../shared/ds';
-import { AUTO_USER, BrStore, HistItem, MarkCat, MarkWord, SyncRule } from './br-store.service';
+import { AUTO_USER, BrStore, HistItem, MarkCat, MarkWord, Run } from './br-store.service';
 import { BrRulesComponent } from './br-rules.component';
 import { BrStatusComponent } from './br-status.component';
 import { BrTrayComponent } from './br-tray.component';
 import { Memo, StartRequest, ViewRequest } from './br-types';
 import {
-  CATEGORY_LABEL, DocNode, MarkKind, NODES, PII_CATEGORIES, RuleSet, STATUS_LABEL, StView, childrenOf, emptyRules, fileIconOf, filesUnder, nodeById, pathOf, sameRules,
+  CATEGORY_LABEL, DocNode, MarkKind, NODES, PII_CATEGORIES, PiiCategory, RuleSet, STATUS_LABEL, StView, childrenOf, emptyRules, fileIconOf, filesUnder, nodeById, pathOf, sameRules,
 } from './bulk-redaction.data';
 
 type View = 'empty' | 'files' | 'rules' | 'main';
-type Tab = 'documents' | 'marks' | 'sync';
+type Tab = 'documents' | 'marks' | 'runs';
 type DocFilter = 'draft' | 'ready' | 'reviewed' | 'applied' | 'none';
 type ColKey = 'status' | 'marks' | 'templates' | 'last' | 'added' | 'pages' | 'exceptions';
 type ActId = 'apply' | 'unredact' | 'review' | 'redact' | 'status' | 'history';
@@ -26,6 +26,26 @@ type Drawer =
   | { kind: 'history'; title: string; nodeId: string };
 
 const DRAWER_W = 440;
+
+const WORDS: [PiiCategory, RegExp][] = [
+  ['personal-name', /\b(names?|person|people|individuals?|employees?)\b/], ['address', /\b(address(es)?|location|street)\b/],
+  ['date-time', /\b(dates?|times?|birthdays?|birth)\b/], ['email', /\be-?mails?\b/], ['phone', /\b(phones?|telephones?|mobiles?)\b/],
+  ['iban', /\b(iban|bank|accounts?|payments?|financial)\b/], ['ssn', /\b(ssn|social security|tax ids?)\b/],
+  ['passport', /\b(passports?|id cards?|id documents?)\b/], ['signature', /\bsignatures?\b/],
+];
+/** Prototype stand-in for "describe what to redact": category words pick categories, quoted text becomes a term or (after except/not) an exception. */
+function suggestRules(text: string): RuleSet {
+  const low = text.toLowerCase();
+  const out = emptyRules();
+  const all = /\b(everything|all (the )?(personal|pii|sensitive)|pii|personal data|sensitive)\b/.test(low);
+  out.categories = PII_CATEGORIES.map(c => c.id).filter(id => all || WORDS.find(w => w[0] === id)![1].test(low.replace(/["“'‘][^"”'’]+["”'’]/g, ' ')));
+  for (const m of text.matchAll(/["“'‘]([^"”'’]+)["”'’]/g)) {
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 28), m.index).toLowerCase();
+    const list = /(except|exclud|but not|don['’]?t|do not|without|keep|leave)/.test(before) ? out.doNotRedact : out.keywords;
+    if (!list.includes(m[1].trim())) list.push(m[1].trim());
+  }
+  return out;
+}
 const COLS: { id: ColKey; label: string; width: string; locked?: boolean }[] = [
   { id: 'status', label: 'Status', width: '200px', locked: true }, { id: 'marks', label: 'Marks', width: '90px' },
   { id: 'templates', label: 'Source', width: '280px' }, { id: 'last', label: 'Last run', width: '120px' },
@@ -98,11 +118,40 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-checkbox [checked]="isChecked(r.node)" [indeterminate]="isPartial(r.node)" (checkedChange)="toggleNode(r.node, $event)"></fvdr-checkbox>
           <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
           <span class="tidx">{{ r.node.index }}</span><span class="tname">{{ r.node.name }}</span>
+          <!-- redaction applied: the file shows a "redacted" icon, a folder shows how many of its files are redacted -->
+          <ng-container *ngIf="redactedOf(r.node) as rd">
+            <span class="rdc" *ngIf="r.node.kind === 'folder' && rd.done" [fvdrTooltip]="rd.done + '/' + rd.total + ' redacted'" tooltipPosition="top">
+              <fvdr-icon name="redacted-area"></fvdr-icon>{{ rd.done }}/{{ rd.total }}</span>
+            <span class="rdc rdc--file" *ngIf="r.node.kind === 'file' && rd.done" fvdrTooltip="Redacted" tooltipPosition="top"><fvdr-icon name="redacted-area"></fvdr-icon></span>
+          </ng-container>
         </div>
       </div>
 
       <!-- Step 2 -->
-      <div class="wiz__body wiz__body--rules" [class.wiz__body--solo]="fromDocs" *ngIf="view === 'rules'">
+      <!-- Step 2 starts with a fork: describe what to redact (rules are suggested), or choose everything by hand -->
+      <div class="fork" *ngIf="view === 'rules' && rulesMode === 'fork'">
+        <span class="fork__logo"><fvdr-icon name="vdr-mark"></fvdr-icon></span>
+        <h2 class="fork__title">Describe what to redact</h2>
+        <p class="fork__sub">Redaction rules are suggested for you to review before detection starts</p>
+        <div class="fork__chips">
+          <button type="button" class="fork__chip" *ngFor="let e of promptExamples" (click)="prompt = e">{{ e }}</button>
+        </div>
+        <div class="fork__box" [class.fork__box--busy]="thinking">
+          <div class="fork__scope"><fvdr-icon name="folder"></fvdr-icon>{{ scopeText }}</div>
+          <div class="fork__field">
+            <input class="fork__in" type="text" [(ngModel)]="prompt" placeholder="Describe what to redact" aria-label="Describe what to redact"
+                   [disabled]="thinking" (keydown.enter)="submitPrompt()" />
+            <button type="button" class="fork__send" [class.fork__send--on]="prompt.trim() && !thinking" [disabled]="!prompt.trim() || thinking"
+                    aria-label="Suggest rules" (click)="submitPrompt()"><fvdr-icon [name]="thinking ? 'spinner' : 'arrow-up'"></fvdr-icon></button>
+          </div>
+        </div>
+        <div class="fork__or"><span>or</span></div>
+        <fvdr-btn label="Choose manually" variant="secondary" iconName="edit" (clicked)="chooseManually()"></fvdr-btn>
+      </div>
+
+      <div class="wiz__body wiz__body--rules" [class.wiz__body--solo]="fromDocs" *ngIf="view === 'rules' && rulesMode === 'edit'">
+        <fvdr-inline-message *ngIf="fromPrompt" class="fork__note" variant="info" size="m"
+          text="These rules are suggested from your description. Review and adjust them before you start detection."></fvdr-inline-message>
         <fvdr-br-rules #rulesCmp picker="dropdown" chipSize="S" label="Templates" saveMode="modal" [(rules)]="rules" [(templateId)]="templateId" (manageTemplates)="manageTemplates.emit()"></fvdr-br-rules>
       </div>
 
@@ -113,8 +162,9 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-checkbox *ngIf="pickedFolders > 0" label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
         </ng-container>
         <ng-container *ngIf="view === 'rules'">
-          <fvdr-btn *ngIf="!fromDocs" label="Back" variant="secondary" (clicked)="view = 'files'; crumbs()"></fvdr-btn>
+          <fvdr-btn *ngIf="!fromDocs" label="Back" variant="secondary" (clicked)="backFromRules()"></fvdr-btn>
           <fvdr-btn *ngIf="fromDocs" label="Cancel" variant="secondary" (clicked)="cancelWizard()"></fvdr-btn>
+          <ng-container *ngIf="rulesMode === 'edit'">
           <fvdr-btn *ngIf="!templateId" label="Save as template" variant="secondary" (clicked)="saveAsTemplate()"></fvdr-btn>
           <!-- Template changed (3.7–3.9): Update the template, or save the rules as a new one -->
           <span class="savemenu" *ngIf="templateModified" (click)="$event.stopPropagation()">
@@ -126,6 +176,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </span>
           <fvdr-btn label="Start detection" variant="primary" (clicked)="start()"></fvdr-btn>
           <fvdr-checkbox *ngIf="fromDocs && pickedFolders > 0" label="Automatically detect marks in new files added to selected folders" [(ngModel)]="autoDetect"></fvdr-checkbox>
+          </ng-container>
         </ng-container>
       </footer>
     </div>
@@ -136,7 +187,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
         <fvdr-tabs class="tabs" [tabs]="tabs" [activeId]="tab" (tabChange)="setTab($any($event))"></fvdr-tabs>
 
         <div class="body" [class.body--fit]="tab === 'documents'" *ngIf="vm as v">
-          <div class="tools" #tools *ngIf="tab !== 'sync'">
+          <div class="tools" #tools >
             <fvdr-btn label="New redaction" variant="primary" iconName="plus" (clicked)="startWizard()"></fvdr-btn>
 
             <!-- Documents: actions of the selected (or menu-opened) rows -->
@@ -188,6 +239,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <fvdr-filter-btn label="Reviewed" size="S" color="purple" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.reviewed" [selected]="docFilter === 'reviewed'" (clicked)="toggleFilter('reviewed')"></fvdr-filter-btn>
             <fvdr-filter-btn label="Applied" size="S" color="default" [showIcon]="false" [showStatus]="true" [showCounter]="true" [counter]="'' + v.counts.applied" [selected]="docFilter === 'applied'" (clicked)="toggleFilter('applied')"></fvdr-filter-btn>
             <fvdr-filter-btn label="No marks" size="S" [showIcon]="false" [showCounter]="true" [counter]="'' + v.counts.none" [selected]="docFilter === 'none'" (clicked)="toggleFilter('none')"></fvdr-filter-btn>
+            <fvdr-chip *ngIf="runFilterRun as rf" [label]="'Run ' + rf.seq" variant="indigo" size="m" [removable]="true" (removed)="runFilter = null"></fvdr-chip>
             <span class="grow"></span>
           </div>
           <div class="chips" *ngIf="tab === 'marks'">
@@ -232,6 +284,27 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
            </div>
           </div>
 
+          <!-- ───────── Runs tab: every bulk redaction run ───────── -->
+          <div class="tbl tbl--runs" *ngIf="tab === 'runs'">
+           <div class="runs__tbl" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48">
+            <div class="grid grid--head grid--runs">
+              <span class="h">Run</span><span class="h">Template</span><span class="h">Status</span><span class="h">Files</span><span class="h">Marks</span><span class="h">Started</span><span class="h">Started by</span><span></span><span class="h h--end"></span>
+            </div>
+            <div class="grid grid--row grid--runs" *ngFor="let ru of runRows(); trackBy: trackTl">
+              <span class="rname">Run {{ ru.seq }}</span>
+              <span class="tpls"><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></span>
+              <span><fvdr-chip *ngIf="runBusy(ru); else done" label="In progress" variant="grey" size="m"></fvdr-chip>
+                <ng-template #done><fvdr-chip label="Completed" variant="green" size="m"></fvdr-chip></ng-template></span>
+              <span><button type="button" class="rlink" fvdrTooltip="Show these files in Documents" tooltipPosition="top" (click)="showRun(ru)">{{ ru.files.length }} {{ ru.files.length === 1 ? 'file' : 'files' }}</button></span>
+              <span class="mk">{{ runMarks(ru) }}</span>
+              <span class="upd">{{ store.runWhen(ru) }}</span>
+              <span class="upd">{{ ru.user }}</span>
+              <span></span><span></span>
+            </div>
+            <p class="none" *ngIf="!runRows().length">{{ query ? 'Nothing matches your search.' : 'No runs yet. Start a redaction to see it here.' }}</p>
+           </div>
+          </div>
+
           <!-- ───────── Marks tab ───────── -->
           <div class="tbl" *ngIf="tab === 'marks'" [brCols]="markCols" brColsKey="marks-v1" [brColsLead]="1" [brColsLeadPx]="32" [brColsTailPx]="48" [brColsVisible]="drawer ? ['mark', 'status', 'docs'] : null">
             <div class="grid grid--head grid--marks">
@@ -253,49 +326,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             <p class="none" *ngIf="!v.cats.length">No marks yet.</p>
           </div>
 
-          <!-- ───────── Auto-detect tab ───────── -->
-          <div class="tbl" *ngIf="tab === 'sync'">
-           <div class="rules__tbl" [brCols]="ruleCols" brColsKey="rules-v1" [brColsLead]="0" [brColsTailPx]="104">
-            <fvdr-inline-message class="sync__lead" variant="info" size="m"
-              text="A rule checks new files in its folders with the template it was created with. To add one, tick “Automatically detect marks in new files” when you start a redaction."></fvdr-inline-message>
-            <div class="grid grid--head grid--sync">
-              <span class="h">Folders</span><span class="h">Template</span><span class="h">Status</span><span class="h">Since</span><span></span><span class="h h--end"></span>
-            </div>
-            <div class="grid grid--row grid--sync" *ngFor="let ru of store.syncRules; trackBy: trackRule">
-              <span class="sname"><fvdr-icon name="folder"></fvdr-icon><span class="sname__t">{{ scopeLabel(ru) }}</span>
-                <span class="sname__pop" *ngIf="!ru.project && ru.scope.length > 2"><span *ngFor="let f of scopeNames(ru)"><fvdr-icon name="folder"></fvdr-icon>{{ f }}</span></span>
-              </span>
-              <span class="tpls" (click)="$event.stopPropagation()">
-                <button type="button" class="tpl" (click)="menuRow = null; tplPop = tplPop === ru.id ? null : ru.id"><fvdr-chip [label]="ru.templateName" variant="indigo" size="m"></fvdr-chip></button>
-                <div class="tplpop" *ngIf="tplPop === ru.id" role="dialog">
-                  <div class="tplpop__blk">
-                    <div class="run__chips">
-                      <fvdr-chip *ngFor="let c of runCats(ru.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
-                      <fvdr-chip *ngIf="ru.rules.doNotRedact.length" [label]="ru.rules.doNotRedact.length + (ru.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
-                      <fvdr-chip *ngIf="ru.rules.keywords.length" [label]="ru.rules.keywords.length + (ru.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
-                      <small class="tplpop__none" *ngIf="!ru.rules.categories.length && !ru.rules.keywords.length">No rules</small>
-                    </div>
-                    <button type="button" class="tplpop__link" *ngIf="ru.templateId" (click)="tplPop = null; manageTemplates.emit()">Manage this template<fvdr-icon name="arrow-right"></fvdr-icon></button>
-                  </div>
-                </div>
-              </span>
-              <span class="sst">
-                <fvdr-chip *ngIf="ru.enabled" label="Active" variant="green" size="m"></fvdr-chip>
-                <fvdr-chip *ngIf="!ru.enabled" label="Paused" variant="grey" size="m"></fvdr-chip>
-              </span>
-              <span class="since">{{ ru.enabled ? ru.since : 'Paused ' + ru.pausedAt }}</span>
-              <span></span>
-              <span class="sact">
-                <!-- re-created after a cancelled confirmation so it falls back to the real state of the rule -->
-                <fvdr-toggle *ngFor="let k of [toggleRev]" size="s" [checked]="ru.enabled" (checkedChange)="onRuleToggle(ru, $event)" [fvdrTooltip]="ru.enabled ? 'Pause auto-detect' : 'Turn auto-detect on'" tooltipPosition="top"></fvdr-toggle>
-                <button type="button" class="ico" fvdrTooltip="Remove rule" tooltipPosition="top" (click)="askRemove(ru)"><fvdr-icon name="trash"></fvdr-icon></button>
-              </span>
-            </div>
-            <div class="none" *ngIf="!store.syncRules.length">
-              No auto-detect rules yet. Start a redaction and tick “Detect marks in new files added to selected folders”.
-            </div>
-           </div>
-          </div>
         </div>
       </div>
 
@@ -377,7 +407,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <fvdr-file-icon [type]="icon(r.node)"></fvdr-file-icon>
           <span class="tidx">{{ r.node.index }}</span><span class="nm" [title]="r.node.parent ? path(r.node.id) + ' / ' + r.node.name : r.node.name">{{ r.node.name }}</span>
           <!-- detected automatically because the document was uploaded into a folder with an auto-detection rule -->
-          <span class="auto" *ngIf="store.autoBy(r.node.id) as by" [fvdrTooltip]="'Detected automatically by an auto-detection rule · ' + by" tooltipPosition="top" (click)="setTab('sync')">
+          <span class="auto" *ngIf="store.autoBy(r.node.id) as by" [fvdrTooltip]="'Detected automatically by an auto-detection rule · ' + by" tooltipPosition="top" (click)="openRules.emit()">
             <fvdr-chip label="Auto" variant="green" size="s"></fvdr-chip>
           </span>
         </span>
@@ -390,23 +420,25 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
             </ng-container>
           </span>
           <span *ngSwitchCase="'templates'" class="tpls" (click)="$event.stopPropagation()">
-            <ng-container *ngIf="store.templatesFor(r.node.id) as tn">
-              <button type="button" class="tpl" *ngIf="tn.length" (click)="menuRow = null; tplPop = tplPop === r.node.id ? null : r.node.id"><fvdr-chip [label]="tn[0]" variant="indigo" size="m"></fvdr-chip>
-                <fvdr-chip *ngIf="tn.length > 1" [label]="'+' + (tn.length - 1)" variant="grey" size="m"></fvdr-chip></button>
+            <ng-container *ngIf="store.runsFor(r.node.id) as rs">
+              <button type="button" class="tpl" *ngIf="rs.length" (click)="menuRow = null; tplPop = tplPop === r.node.id ? null : r.node.id"><fvdr-chip [label]="'Run ' + rs[0].seq" variant="indigo" size="m"></fvdr-chip>
+                <fvdr-chip *ngIf="rs.length > 1" [label]="'+' + (rs.length - 1)" variant="grey" size="m"></fvdr-chip></button>
               <span class="manual" *ngIf="store.hasManual(r.node.id)" fvdrTooltip="Marks were added manually" tooltipPosition="top"><fvdr-chip label="Manual" variant="grey" size="m"></fvdr-chip></span>
-              <ng-container *ngIf="!tn.length && !store.hasManual(r.node.id)"><ng-container *ngTemplateOutlet="dash"></ng-container></ng-container>
-              <!-- what the template (or custom rules) contains -->
+              <ng-container *ngIf="!rs.length && !store.hasManual(r.node.id)"><ng-container *ngTemplateOutlet="dash"></ng-container></ng-container>
+              <!-- the runs that checked this file, with the template each one used -->
               <div class="tplpop" *ngIf="tplPop === r.node.id" role="dialog">
-                <div class="tplpop__blk" *ngFor="let t of tplBlocks(r.node.id); trackBy: trackTpl">
-                  <b class="tplpop__name" *ngIf="tn.length > 1">{{ t.name }}</b>
+                <div class="tplpop__blk" *ngFor="let t of runBlocks(r.node.id); trackBy: trackTl">
+                  <b class="tplpop__name">Run {{ t.run.seq }}<small class="tplpop__when"> · {{ t.run.at }}</small></b>
+                  <span class="tplpop__tpl">Template: {{ t.run.templateName }}</span>
                   <div class="run__chips">
-                    <fvdr-chip *ngFor="let c of runCats(t.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
-                    <fvdr-chip *ngIf="t.rules.doNotRedact.length" [label]="t.rules.doNotRedact.length + (t.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
-                    <fvdr-chip *ngIf="t.rules.keywords.length" [label]="t.rules.keywords.length + (t.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
-                    <small class="tplpop__none" *ngIf="!t.rules.categories.length && !t.rules.keywords.length">No rules</small>
+                    <fvdr-chip *ngFor="let c of runCats(t.run.rules)" [label]="c" variant="indigo" size="m"></fvdr-chip>
+                    <fvdr-chip *ngIf="t.run.rules.doNotRedact.length" [label]="t.run.rules.doNotRedact.length + (t.run.rules.doNotRedact.length === 1 ? ' exception' : ' exceptions')" variant="orange" size="m"></fvdr-chip>
+                    <fvdr-chip *ngIf="t.run.rules.keywords.length" [label]="t.run.rules.keywords.length + (t.run.rules.keywords.length === 1 ? ' term' : ' terms')" variant="indigo" size="m"></fvdr-chip>
+                    <small class="tplpop__none" *ngIf="!t.run.rules.categories.length && !t.run.rules.keywords.length">No rules</small>
                   </div>
                   <button type="button" class="tplpop__link" *ngIf="t.real" (click)="tplPop = null; manageTemplates.emit()">Manage this template<fvdr-icon name="arrow-right"></fvdr-icon></button>
                 </div>
+                <button type="button" class="tplpop__link" (click)="tplPop = null; setTab('runs')">All runs<fvdr-icon name="arrow-right"></fvdr-icon></button>
               </div>
             </ng-container>
           </span>
@@ -466,26 +498,6 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
       <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="confirmUpdate = false"></fvdr-btn><fvdr-btn label="Update" variant="primary" (clicked)="doUpdate()"></fvdr-btn></div>
     </fvdr-modal>
 
-    <!-- Auto-detect: turning a rule on. Tells how many files in its folders were not checked with the template yet -->
-    <fvdr-modal [visible]="!!gapRule" title="Turn auto-detect on" size="s" (closed)="cancelGap()">
-      <p class="mtxt" *ngIf="gapRule as ru">
-        <b>{{ ru.missed }} {{ ru.missed === 1 ? 'file' : 'files' }}</b> in <b>{{ scopeLabel(ru) }}</b> {{ ru.missed === 1 ? 'was' : 'were' }} added while auto-detect was off and {{ ru.missed === 1 ? 'hasn’t' : 'haven’t' }} been checked with <b>{{ ru.templateName }}</b>.
-        The redaction will be applied to {{ ru.missed === 1 ? 'it' : 'them' }} now, and new files will be checked automatically.
-      </p>
-      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelGap()"></fvdr-btn><fvdr-btn label="Turn on" variant="primary" (clicked)="confirmGap()"></fvdr-btn></div>
-    </fvdr-modal>
-
-    <!-- Auto-detect: turning a rule off (error prevention) -->
-    <fvdr-modal [visible]="!!pauseRuleFor" title="Turn auto-detect off?" size="s" (closed)="cancelPause()">
-      <p class="mtxt" *ngIf="pauseRuleFor as ru">New files added to <b>{{ scopeLabel(ru) }}</b> will no longer get marks from <b>{{ ru.templateName }}</b> automatically. Files that were already checked keep their marks. You can turn it back on any time.</p>
-      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="cancelPause()"></fvdr-btn><fvdr-btn label="Turn off" variant="danger" (clicked)="confirmPause()"></fvdr-btn></div>
-    </fvdr-modal>
-
-    <fvdr-modal [visible]="!!removeRuleFor" title="Remove auto-detect rule" size="s" (closed)="removeRuleFor = null">
-      <p class="mtxt" *ngIf="removeRuleFor as ru">New files in <b>{{ scopeLabel(ru) }}</b> will no longer be checked with {{ ru.templateName }}. Marks that were already created stay as they are.</p>
-      <div class="mfoot"><fvdr-btn label="Cancel" variant="secondary" (clicked)="removeRuleFor = null"></fvdr-btn><fvdr-btn label="Remove" variant="danger" (clicked)="doRemoveRule()"></fvdr-btn></div>
-    </fvdr-modal>
-
     <!-- Template cards shared by both marks modals: checkbox on the left, name, main categories below -->
     <ng-template #tplCards>
       <div class="tcards">
@@ -543,6 +555,27 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .stepper__s--on .stepper__n, .stepper__s--done .stepper__n { background: var(--color-primary-500); color: var(--color-text-inverse); }
     .stepper__line { width: 16px; height: 1px; background: var(--color-divider); }
     .learn { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-primary-600); font-size: var(--font-size-base); cursor: pointer; }
+    .fork { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--space-6); }
+    .fork > * { width: 100%; max-width: 760px; }
+    .fork__logo { display: inline-flex; justify-content: center; font-size: 64px; color: var(--color-primary-500); margin-bottom: var(--space-4); width: auto; }
+    .fork__title { margin: 0 0 var(--space-2); font-size: var(--font-size-xl); font-weight: var(--font-weight-semi); }
+    .fork__sub { margin: 0 0 var(--space-4); color: var(--color-text-secondary); }
+    .fork__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-bottom: var(--space-4); }
+    .fork__chip { height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: var(--chip-bg-indigo, var(--color-stone-300)); color: var(--color-text-primary); font: inherit; cursor: pointer; }
+    .fork__chip:hover { filter: brightness(0.96); }
+    .fork__box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--color-stone-200); border-radius: var(--radius-md); text-align: left; }
+    .fork__scope { display: inline-flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-2); color: var(--color-text-secondary); }
+    .fork__field { display: flex; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-2) 0 var(--space-4); background: var(--color-stone-0); border: 1px solid var(--color-stone-500); border-radius: var(--radius-sm); }
+    .fork__field:focus-within { border-color: var(--color-primary-500); }
+    .fork__in { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; color: var(--color-text-primary); }
+    .fork__in::placeholder { color: var(--color-text-placeholder); }
+    .fork__send { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-stone-500); cursor: default; }
+    .fork__send--on { background: var(--color-primary-500); color: var(--color-stone-0); cursor: pointer; }
+    .fork__send--on:hover { background: var(--color-primary-600); }
+    .fork__or { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-6) 0; color: var(--color-text-secondary); }
+    .fork__or::before, .fork__or::after { content: ''; flex: 1; height: 1px; background: var(--color-divider); }
+    .fork > fvdr-btn { width: auto; }
+    .fork__note { display: block; margin-bottom: var(--space-4); }
     .wiz__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-6) var(--space-6); }
     .wiz__body--rules.wiz__body--solo { padding-top: var(--space-6); }
     .wiz__body--rules { padding-top: var(--space-2); max-width: calc(520px + var(--space-12)); }
@@ -554,15 +587,12 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .tchev--btn:hover { background: var(--color-hover-bg); }
     .badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--color-primary-600); color: var(--color-text-inverse); font-size: var(--font-size-3xs); font-weight: var(--font-weight-semi); }
     .tidx { color: var(--color-text-secondary); min-width: 28px; }
+    .rdc { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-base); }
+    .rdc fvdr-icon { color: var(--color-icon); }
     .tname, .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .foot fvdr-checkbox { margin-left: var(--space-3); }
     .foot__hint { color: var(--color-text-secondary); font-size: var(--font-size-base); }
-    .grid.grid--sync > span:first-child { visibility: visible; }
-    .grid--row.grid--sync { cursor: default; min-height: 48px; }
-    /* the remove icon shows only while the row is hovered or focused */
-    .grid--sync .sact .ico { visibility: hidden; }
-    .grid--sync:hover .sact .ico, .grid--sync .sact .ico:focus-visible { visibility: visible; }
-    .sync__lead { display: block; margin: 0 0 var(--space-4); }
+    .grid.grid--runs > span:first-child { visibility: visible; }
     .sname { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; position: relative; }
     /* every folder of the rule, shown while the name is hovered */
     .sname__pop { display: none; position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; min-width: 220px; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); font-weight: var(--font-weight-regular); white-space: nowrap; }
@@ -667,6 +697,13 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .fresh { color: var(--color-primary-600); font-weight: var(--font-weight-semi); }
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
     .rules__tbl { min-height: 320px; }
+    .tbl--runs { padding: var(--space-4) var(--space-6) var(--space-12); overflow: auto; flex: 1; min-height: 0; }
+    .grid--runs.grid--row { cursor: default; }
+    .rname { font-weight: var(--font-weight-semi); }
+    .rlink { padding: 0; border: 0; background: transparent; cursor: pointer; font: inherit; color: var(--color-primary-600); }
+    .rlink:hover { color: var(--color-primary-700); text-decoration: underline; }
+    .tplpop__when { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
+    .tplpop__tpl { color: var(--color-text-secondary); }
     .tpls { min-width: 0; position: relative; display: flex; align-items: center; gap: var(--space-1); flex-wrap: nowrap; }
     .manual { display: inline-flex; }
     .tplpop { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 40; width: 300px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); background: var(--color-stone-0); border-radius: var(--radius-sm); box-shadow: var(--shadow-popup); }
@@ -769,16 +806,25 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   @Output() manageTemplates = new EventEmitter<void>();
   /** Cancel in a wizard that was opened from Documents › All goes back there. */
   @Output() backToDocuments = new EventEmitter<void>();
+  /** "Auto" chip: the rules now live in Redaction › Templates › Auto-detection rules. */
+  @Output() openRules = new EventEmitter<void>();
   @ViewChild('rulesCmp') rulesCmp!: BrRulesComponent;
   @ViewChild('tools') set toolsEl(e: ElementRef<HTMLElement> | undefined) { this.observe(e?.nativeElement); }
 
   view: View = 'empty';
   tab: Tab = 'documents';
-  readonly tabs: TabItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }, { id: 'sync', label: 'Auto-detection rules' }];
+  readonly tabs: TabItem[] = [{ id: 'documents', label: 'Documents' }, { id: 'marks', label: 'Marks' }, { id: 'runs', label: 'Runs' }];
   rules: RuleSet = emptyRules();
   templateId: string | null = null;
   autoDetect = false;
   fromDocs = false;
+  /** Step 2: the describe-or-choose fork first, then the rules editor. */
+  rulesMode: 'fork' | 'edit' = 'fork';
+  prompt = '';
+  thinking = false;
+  /** The rules in the editor were suggested from a description. */
+  fromPrompt = false;
+  readonly promptExamples = ['Names, emails and phone numbers', 'Bank details and addresses', 'All personal data except “Acme Inc.”'];
   saveMenu = false;
   confirmUpdate = false;
   /** Add files — selected file ids. */
@@ -874,6 +920,7 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     this.selectedFiles = new Set(files);
     this.rules = emptyRules();
     this.templateId = null;
+    this.rulesMode = 'fork'; this.prompt = ''; this.thinking = false; this.fromPrompt = false;
     this.autoDetect = false;
     this.open = new Set();
     this.closeDrawer();
@@ -887,6 +934,30 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   }
   /** Breadcrumb "Redaction" / "Redactions" while in the wizard. */
   backToList(): void { if (this.view === 'files' || this.view === 'rules') this.cancelWizard(); }
+
+  /** What the description is about: a single picked item by name, otherwise the number of items. */
+  get scopeText(): string {
+    const r = this.minimalRoots();
+    if (r.length === 1) return nodeById(r[0]).name;
+    return `${r.length} items · ${this.selectedFiles.size} ${this.selectedFiles.size === 1 ? 'file' : 'files'}`;
+  }
+  chooseManually(): void { this.rulesMode = 'edit'; this.fromPrompt = false; }
+  backFromRules(): void {
+    if (this.rulesMode === 'edit' && this.fromPrompt) { this.rulesMode = 'fork'; return; }
+    this.view = 'files'; this.crumbs();
+  }
+  /** Turns the description into rules (a prototype stand-in for the AI: it looks for category words and quoted terms). */
+  submitPrompt(): void {
+    const text = this.prompt.trim();
+    if (!text || this.thinking) return;
+    const rules = suggestRules(text);
+    if (!rules.categories.length && !rules.keywords.length) {
+      this.toast.show({ variant: 'error', message: 'Couldn’t find what to redact in the description. Name categories like names, emails or phone numbers, or choose manually', duration: 6000 });
+      return;
+    }
+    this.thinking = true;
+    setTimeout(() => { this.rules = rules; this.templateId = null; this.fromPrompt = true; this.rulesMode = 'edit'; this.thinking = false; this.cdr.detectChanges(); }, 1100);
+  }
 
   next(): void {
     if (!this.selectedFiles.size) { this.toast.show({ variant: 'error', message: 'Select at least one file or folder to continue', duration: 4000 }); return; }
@@ -924,6 +995,11 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
       const kids = childrenOf(n.id);
       return [{ node: n, level, hasKids: kids.length > 0 }, ...(this.open.has(n.id) ? this.flatten(n.id, level + 1) : [])];
     });
+  }
+  /** Applied files under a node (a file counts as 1 of 1). */
+  redactedOf(n: DocNode): { done: number; total: number } {
+    const f = this.filesOf(n);
+    return { done: f.filter(i => this.store.status(i) === 'applied').length, total: f.length };
   }
   toggleOpen(id: string): void { this.open.has(id) ? this.open.delete(id) : this.open.add(id); }
   private filesOf(n: DocNode): string[] { return filesUnder(n.id).map(f => f.id); }
@@ -965,6 +1041,22 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     return out;
   }
   trackTl = (_: number, r: { id: string }) => r.id;
+  // ── Runs tab ─────────────────────────────────────────────────────────────
+  readonly runCols: BrCol[] = [
+    { id: 'run', def: 96, min: 88, max: 320 }, { id: 'template', def: 192, min: 160, max: 480 }, { id: 'status', def: 128, min: 120, max: 300 },
+    { id: 'files', def: 96, min: 88, max: 240 }, { id: 'marks', def: 96, min: 88, max: 240 }, { id: 'started', def: 152, min: 128, max: 320 }, { id: 'by', def: 168, min: 144, max: 360 },
+  ];
+  /** Documents tab is narrowed to the files of one run. */
+  runFilter: string | null = null;
+  get runFilterRun(): Run | null { return this.runFilter ? this.store.runs.find(r => r.id === this.runFilter) ?? null : null; }
+  runRows(): Run[] {
+    const q = this.query.trim().toLowerCase();
+    return [...this.store.runs].sort((a, b) => b.seq - a.seq).filter(r => !q || r.templateName.toLowerCase().includes(q) || ('run ' + r.seq).includes(q) || r.user.toLowerCase().includes(q));
+  }
+  runBusy(r: Run): boolean { return r.files.some(i => this.store.status(i) === 'detecting'); }
+  runMarks(r: Run): number { return r.files.reduce((n, i) => n + this.store.marks(i).length, 0); }
+  showRun(r: Run): void { this.setTab('documents'); this.runFilter = r.id; }
+  runBlocks(id: string): { id: string; run: Run; real: boolean }[] { return this.store.runsFor(id).map(r => ({ id: r.id, run: r, real: !!this.store.template(r.templateId) })); }
   trackItem = (_: number, i: HistItem) => i.id;
   toggleGroup(id: string): void { this.openGroups.has(id) ? this.openGroups.delete(id) : this.openGroups.add(id); }
   /** Newest first; two or more editing sessions in a row fold into one expandable line (like autosave versions). */
@@ -1054,6 +1146,8 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     if (!files.length) return false;
     const q = this.query.trim().toLowerCase();
     if (this.tab === 'documents' && q && !n.name.toLowerCase().includes(q) && !files.some(i => nodeById(i).name.toLowerCase().includes(q))) return false;
+    const run = this.runFilterRun;
+    if (run && !files.some(i => run.files.includes(i))) return false;
     return !this.docFilter || files.some(i => this.flags(i).includes(this.docFilter!));
   }
   /** Rows with marks that auto-detect found since the last visit go on top under "New"; the rest follows. */
@@ -1065,43 +1159,8 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   }
   toggleFilter(f: DocFilter): void { this.docFilter = this.docFilter === f ? null : f; }
   // ── Auto-detect rules ────────────────────────────────────────────────────
-  readonly trackRule = (_: number, r: SyncRule) => r.id;
-  scopeNames(r: SyncRule): string[] { return r.scope.map(i => nodeById(i).name); }
-  scopeLabel(r: SyncRule): string {
-    if (r.project) return 'Whole project';
-    const n = r.scope.map(i => nodeById(i).name);
-    return n.length > 2 ? `${n[0]}, ${n[1]} +${n.length - 2}` : n.join(', ');
-  }
   /** Folders ticked in step 1 (a rule watches folders; loose files in the project root cannot receive uploads). */
   get pickedFolders(): number { return this.minimalRoots().filter(i => nodeById(i).kind === 'folder').length; }
-  gapRule: SyncRule | null = null;
-  pauseRuleFor: SyncRule | null = null;
-  removeRuleFor: SyncRule | null = null;
-  /** Switching a rule off asks first; switching it on asks only when files piled up while it was off. */
-  onRuleToggle(r: SyncRule, on: boolean): void {
-    if (!on) { this.pauseRuleFor = r; return; }
-    if (!r.missed) { this.store.enableRule(r.id, 'new'); this.toast.show({ variant: 'success', message: 'Auto-detect is on', duration: 4000 }); return; }
-    this.gapRule = r;
-  }
-  confirmGap(): void {
-    const r = this.gapRule; if (!r) return;
-    const n = r.missed;
-    this.store.enableRule(r.id, 'catch');
-    this.gapRule = null; this.toggleRev++;
-    this.toast.show({ variant: 'success', message: `Auto-detect is on. Checking ${n} ${n === 1 ? 'file' : 'files'} now`, duration: 5000 });
-  }
-  toggleRev = 0;
-  cancelGap(): void { this.gapRule = null; this.toggleRev++; }
-  confirmPause(): void {
-    const r = this.pauseRuleFor; if (!r) return;
-    this.store.pauseRule(r.id);
-    this.pauseRuleFor = null; this.toggleRev++;
-    this.toast.show({ variant: 'success', message: 'Auto-detect is off', duration: 4000 });
-  }
-  cancelPause(): void { this.pauseRuleFor = null; this.toggleRev++; }
-  askRemove(r: SyncRule): void { this.removeRuleFor = r; }
-  doRemoveRule(): void { if (this.removeRuleFor) this.store.removeRule(this.removeRuleFor.id); this.removeRuleFor = null; this.toast.show({ variant: 'success', message: 'Auto-detect rule removed', duration: 4000 }); }
-
   // columns
   get shownCols() { return COLS.filter(c => this.colsOn[c.id] && (!this.drawer || COMPACT_COLS.includes(c.id))); }
   get gridCols(): string { return `32px ${this.colWidths['name']}px ${this.shownCols.map(c => this.colWidths[c.id] + 'px').join(' ')} minmax(0, 1fr) 48px`; }
@@ -1112,10 +1171,6 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
   readonly markCols: BrCol[] = [
     { id: 'mark', def: 320, min: 176, max: 640, compact: 200 }, { id: 'status', def: 340, min: 232, max: 560, compact: 272 },
     { id: 'docs', def: 144, min: 120, max: 240, compact: 112 }, { id: 'added', def: 168, min: 128, max: 280 },
-  ];
-  readonly ruleCols: BrCol[] = [
-    { id: 'folders', def: 360, min: 208, max: 720 }, { id: 'template', def: 272, min: 176, max: 480 },
-    { id: 'status', def: 168, min: 128, max: 300 }, { id: 'since', def: 208, min: 144, max: 320 },
   ];
   hoverCol: { id: string; left: number; width: number; height: number } | null = null;
   private colX = 0;

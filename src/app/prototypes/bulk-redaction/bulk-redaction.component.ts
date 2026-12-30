@@ -37,8 +37,8 @@ type Page = 'documents' | 'redactions' | 'templates';
         <ng-container *ngFor="let e of [epoch + '|' + (docRedact ? 'redactions' : page) + '|' + inlineRev]">
           <fvdr-br-documents-page *ngIf="page === 'documents' && !docRedact" (crumbsChange)="setCrumbs($event)" (redactRequest)="onRedact($event)"></fvdr-br-documents-page>
           <fvdr-br-redaction-page #rp *ngIf="page === 'redactions' || docRedact" (crumbsChange)="setCrumbs($event)" (startRequest)="onStart($event)"
-                                  (viewRequest)="onView($event)" (manageTemplates)="go('templates')" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
-          <fvdr-br-templates-page #tp *ngIf="page === 'templates'" (crumbsChange)="setCrumbs($event)"></fvdr-br-templates-page>
+                                  (viewRequest)="onView($event)" (manageTemplates)="go('templates')" (openRules)="rulesTab = true; go('templates')" (backToDocuments)="go('documents')"></fvdr-br-redaction-page>
+          <fvdr-br-templates-page #tp *ngIf="page === 'templates'" [initialTab]="rulesTab ? 'rules' : undefined" (crumbsChange)="setCrumbs($event)"></fvdr-br-templates-page>
         </ng-container>
       </div>
 
@@ -86,6 +86,8 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
   @ViewChild('tp') tp?: BrTemplatesPageComponent;
 
   page: Page = 'redactions';
+  /** The next visit to Templates opens on Auto-detection rules. */
+  rulesTab = false;
   templates: 'saved' | 'none' = 'saved';
   epoch = 0;
   sidebarCollapsed = false;
@@ -177,6 +179,7 @@ export class BulkRedactionComponent implements OnInit, OnDestroy, DoCheck {
     this.viewer = null;
     if (this.docRedact && p === 'redactions' && !keepInline) this.inlineRev++;   // the menu opens a fresh Redactions page
     this.docRedact = false;
+    if (p !== 'templates') this.rulesTab = false;
     this.page = p;
     this.navItems.forEach(i => { i.active = false; i.children?.forEach(c => (c.active = false)); });
     const sec = this.navItems.find(i => i.id === (p === 'documents' ? 'documents' : 'redaction'));

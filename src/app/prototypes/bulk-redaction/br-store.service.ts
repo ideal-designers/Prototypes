@@ -202,9 +202,8 @@ export class BrStore {
     return this.runs.filter(r => r.files.some(f => files.has(f))).sort((a, b) => b.seq - a.seq);
   }
   templatesFor(id: string): string[] { return [...new Set(this.runsFor(id).map(r => r.templateName))]; }
-  lastRun(id: string): string {
-    const r = this.runsFor(id)[0];
-    if (!r) return '—';
+  lastRun(id: string): string { const r = this.runsFor(id)[0]; return r ? this.runWhen(r) : '—'; }
+  runWhen(r: Run): string {
     if (r.at.startsWith(TODAY)) { const d = new Date(r.ts); return `Today, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
     return r.at.replace(', 2026', '');
   }

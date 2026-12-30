@@ -1,11 +1,12 @@
-import { Component, EventEmitter, HostListener, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, ToastService } from '../../shared/ds';
+import { BreadcrumbItem, DS_COMPONENTS, DroplistItem, TabItem, ToastService } from '../../shared/ds';
 import { BrStore } from './br-store.service';
 import { BrFitChipsComponent } from './br-fit-chips.component';
 import { BrColsDirective, BrCol } from './br-cols.directive';
 import { BrRulesComponent } from './br-rules.component';
+import { BrSyncRulesComponent } from './br-sync-rules.component';
 import { CATEGORY_LABEL, PII_CATEGORIES, RuleSet, RuleTemplate, cloneRules, emptyRules } from './bulk-redaction.data';
 
 type View = 'list' | 'form';
@@ -16,17 +17,20 @@ type View = 'list' | 'form';
 @Component({
   selector: 'fvdr-br-templates-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrColsDirective, BrFitChipsComponent],
+  imports: [CommonModule, FormsModule, ...DS_COMPONENTS, BrRulesComponent, BrColsDirective, BrFitChipsComponent, BrSyncRulesComponent],
   template: `
+    <fvdr-tabs class="tabs" *ngIf="view === 'list'" [tabs]="tabs" [activeId]="tpTab" (tabChange)="tpTab = $any($event)"></fvdr-tabs>
+    <fvdr-br-sync-rules *ngIf="view === 'list' && tpTab === 'rules'" (manageTemplates)="tpTab = 'templates'"></fvdr-br-sync-rules>
+
     <!-- ═══ Empty state (Templates: None) ═══ -->
-    <div class="empty" *ngIf="view === 'list' && !store.templates.length">
+    <div class="empty" *ngIf="view === 'list' && tpTab === 'templates' && !store.templates.length">
       <h2 class="empty__title">You have no templates yet</h2>
       <p class="empty__sub">Save redaction rules as a template to reuse them in every new redaction</p>
       <fvdr-btn label="New template" variant="primary" iconName="plus" (clicked)="openNew()"></fvdr-btn>
     </div>
 
     <!-- ═══ List ═══ -->
-    <div class="list" *ngIf="view === 'list' && store.templates.length">
+    <div class="list" *ngIf="view === 'list' && tpTab === 'templates' && store.templates.length">
       <div class="tools">
         <fvdr-btn label="New template" variant="primary" iconName="plus" (clicked)="openNew()"></fvdr-btn>
         <span class="grow"></span>
@@ -79,6 +83,7 @@ type View = 'list' | 'form';
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; font-family: var(--font-family); color: var(--color-text-primary); }
     .grow { flex: 1; }
+    .tabs { display: block; padding: var(--space-4) var(--space-6) 0; flex-shrink: 0; }
     .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-8); text-align: center; }
     .empty__title { margin: 0; font-size: var(--font-size-xl); font-weight: var(--font-weight-semi); }
     .empty__sub { margin: 0 0 var(--space-6); color: var(--color-text-secondary); }
@@ -114,6 +119,10 @@ type View = 'list' | 'form';
   `],
 })
 export class BrTemplatesPageComponent implements OnInit {
+  /** Which tab opens first (the "Auto" chip in Redactions › Documents jumps straight to the rules). */
+  @Input() set initialTab(t: 'templates' | 'rules' | undefined) { if (t) this.tpTab = t; }
+  tpTab: 'templates' | 'rules' = 'templates';
+  readonly tabs: TabItem[] = [{ id: 'templates', label: 'Templates' }, { id: 'rules', label: 'Auto-detection rules' }];
   store = inject(BrStore);
   private toast = inject(ToastService);
 
