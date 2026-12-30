@@ -122,8 +122,8 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           <!-- redaction applied: the file shows a "redacted" icon, a folder shows how many of its files are redacted -->
           <ng-container *ngIf="redactedOf(r.node) as rd">
             <span class="rdc" *ngIf="r.node.kind === 'folder' && rd.total" [class.rdc--zero]="!rd.done" [fvdrTooltip]="rd.done + '/' + rd.total + ' redacted'" tooltipPosition="top">
-              <fvdr-icon name="redacted-area"></fvdr-icon>{{ rd.done }}/{{ rd.total }}</span>
-            <span class="rdc rdc--file" *ngIf="r.node.kind === 'file' && rd.done" fvdrTooltip="Redacted" tooltipPosition="top"><fvdr-icon name="redacted-area"></fvdr-icon></span>
+              <fvdr-icon name="redact"></fvdr-icon>{{ rd.done }}/{{ rd.total }}</span>
+            <span class="rdc rdc--file" *ngIf="r.node.kind === 'file' && rd.done" fvdrTooltip="Redacted" tooltipPosition="top"><fvdr-icon name="redact"></fvdr-icon></span>
           </ng-container>
         </div>
       </div>
@@ -611,7 +611,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--color-primary-600); color: var(--color-text-inverse); font-size: var(--font-size-3xs); font-weight: var(--font-weight-semi); }
     .tidx { color: var(--color-text-secondary); min-width: 28px; }
     .rdc { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-base); }
-    .rdc fvdr-icon { color: var(--color-icon); }
+    .rdc fvdr-icon { color: var(--color-text-secondary); }
     .rdc--zero { color: var(--color-text-placeholder); }
     .tname, .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .foot fvdr-checkbox { margin-left: var(--space-3); }
