@@ -23,7 +23,8 @@ interface Row { node: DocNode; level: number; hasKids: boolean }
 interface Act { id: ActId; label: string; icon: 'check' | 'undo' | 'eye' | 'redact' | 'edit' | 'clock' }
 type Drawer =
   | { kind: 'marks'; title: string; markKind: MarkKind; text: string | null }
-  | { kind: 'history'; title: string; nodeId: string };
+  | { kind: 'history'; title: string; nodeId: string }
+  | { kind: 'run'; title: string; runId: string };
 
 const DRAWER_W = 440;
 
@@ -283,11 +284,11 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </div>
 
           <!-- ───────── Runs tab: every bulk redaction run ───────── -->
-          <div class="tbl tbl--runs" *ngIf="tab === 'runs'" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48">
+          <div class="tbl tbl--runs" *ngIf="tab === 'runs'" [brCols]="runCols" brColsKey="runs-v1" [brColsLead]="0" [brColsTailPx]="48" [brColsVisible]="drawer ? ['run', 'template', 'status', 'files', 'marks'] : null">
             <div class="grid grid--head grid--runs">
               <span class="h">Run</span><span class="h">Template</span><span class="h">Status</span><span class="h">Files</span><span class="h">Marks</span><span class="h">Started</span><span class="h">Started by</span><span></span><span class="h h--end"></span>
             </div>
-            <div class="grid grid--row grid--runs" *ngFor="let ru of runRows(); trackBy: trackTl" [class.grid--on]="tplPop === 'run:' + ru.id">
+            <div class="grid grid--row grid--runs" *ngFor="let ru of runRows(); trackBy: trackTl" [class.grid--on]="tplPop === 'run:' + ru.id || isDrawerRun(ru)" (click)="openRunDrawer(ru)">
               <span class="rname">Run {{ ru.seq }}</span>
               <!-- the template chip opens what the template contains -->
               <span class="tpls" (click)="$event.stopPropagation()">
@@ -306,7 +307,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
               </span>
               <span><fvdr-chip *ngIf="runBusy(ru); else done" label="In progress" variant="grey" size="m"></fvdr-chip>
                 <ng-template #done><fvdr-chip label="Completed" variant="green" size="m"></fvdr-chip></ng-template></span>
-              <span class="marks"><span class="mk">{{ ru.files.length }}</span></span>
+              <span class="marks"><button type="button" class="cnt" [fvdrTooltip]="'Show the ' + (ru.files.length === 1 ? 'file' : 'files')" tooltipPosition="top" (click)="$event.stopPropagation(); openRunDrawer(ru)"><span class="mk">{{ ru.files.length }}</span></button></span>
               <span class="marks"><span class="mk">{{ runMarks(ru) }}</span></span>
               <span class="upd">{{ store.runWhen(ru) }}</span>
               <span class="upd">{{ ru.user }}</span>
@@ -348,6 +349,19 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
           </div>
           <div class="drawer__body">
             <!-- 7.6 Documents of a mark -->
+            <ng-container *ngIf="d.kind === 'run'">
+              <p class="drawer__sub">{{ runFiles(d).length }} {{ runFiles(d).length === 1 ? 'document' : 'documents' }}</p>
+              <button type="button" class="dr" *ngFor="let id of runFiles(d); trackBy: trackFile" (click)="openViewer([id], 0)">
+                <fvdr-file-icon class="dr__ico" [type]="icon(node(id))"></fvdr-file-icon>
+                <span class="dr__txt">
+                  <b class="dr__name">{{ node(id).name }}</b>
+                  <small class="dr__path">{{ path(id) }}</small>
+                  <span class="dr__chips"><fvdr-br-status [v]="store.docView(id)" [readonly]="true"></fvdr-br-status>
+                    <span class="mk">{{ store.marks(id).length }} {{ store.marks(id).length === 1 ? 'mark' : 'marks' }}</span></span>
+                </span>
+                <fvdr-icon name="chevron-right" class="dr__go"></fvdr-icon>
+              </button>
+            </ng-container>
             <ng-container *ngIf="d.kind === 'marks'">
               <p class="drawer__sub">{{ markDocs(d).length }} {{ markDocs(d).length === 1 ? 'document' : 'documents' }}</p>
               <button type="button" class="dr" *ngFor="let x of markDocs(d); trackBy: trackDoc" (click)="openViewer([x.docId], 0)">
@@ -673,6 +687,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     /* with the drawer open the table keeps its core columns: Added on goes away */
     .page--drawer .grid--marks > :nth-child(5), .page--drawer .grid--marks > :nth-child(6) { display: none; }
     .page--drawer .grid--marks .mchips { flex-wrap: nowrap; }
+    .page--drawer .grid--runs > :nth-child(6), .page--drawer .grid--runs > :nth-child(7) { display: none; }
     .grid--head { position: relative; min-height: 48px; background: var(--color-stone-200); border-radius: var(--radius-sm); font-weight: var(--font-weight-semi); }
     .h { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .h--end { justify-content: flex-end; position: relative; }
@@ -707,7 +722,7 @@ const MARK_COLS = [{ id: 'mark', label: 'Mark', locked: true }, { id: 'status', 
     .upd { color: var(--color-text-secondary); white-space: nowrap; }
     .rules__tbl { min-height: 320px; }
     .tbl--runs { min-height: 360px; }
-    .grid--runs.grid--row { cursor: default; }
+    .grid--runs.grid--row { cursor: pointer; }
     .rname { font-weight: var(--font-weight-semi); }
     .tplpop__when { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
     .tplpop__tpl { color: var(--color-text-secondary); }
@@ -1051,6 +1066,10 @@ export class BrRedactionPageComponent implements OnInit, AfterViewInit, OnDestro
     const q = this.query.trim().toLowerCase();
     return [...this.store.runs].sort((a, b) => b.seq - a.seq).filter(r => !q || r.templateName.toLowerCase().includes(q) || ('run ' + r.seq).includes(q) || r.user.toLowerCase().includes(q));
   }
+  readonly trackFile = (_: number, id: string) => id;
+  openRunDrawer(r: Run): void { this.tplPop = null; this.drawer = { kind: 'run', title: 'Run ' + r.seq, runId: r.id }; }
+  isDrawerRun(r: Run): boolean { const d = this.drawer; return !!d && d.kind === 'run' && d.runId === r.id; }
+  runFiles(d: Drawer): string[] { return d.kind === 'run' ? this.store.runs.find(r => r.id === d.runId)?.files ?? [] : []; }
   runBusy(r: Run): boolean { return r.files.some(i => this.store.status(i) === 'detecting'); }
   runMarks(r: Run): number { return r.files.reduce((n, i) => n + this.store.marks(i).length, 0); }
 
